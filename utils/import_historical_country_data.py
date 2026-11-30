@@ -637,11 +637,10 @@ def read_historical_land_metric_records(path: Path, country_ids: set[str]) -> li
     return rows
 
 
-def main() -> None:
-    country_dir = DATA / "countries"
-    with (country_dir / "countries.tsv").open(encoding="utf-8-sig") as stream:
-        countries = {row["id"]: {"id": row["id"]} for row in csv.DictReader(stream, delimiter="\t")}
-    provenance = []
+def _apply_protected_areas_and_parks(
+    countries: dict[str, dict],
+    provenance: list[dict],
+) -> None:
     protected_areas = historical_protected_area_records(set(countries))
     for code, (source_name, value) in protected_areas.items():
         countries[code]["terrestrial_protected_area_pct_2000"] = value
@@ -713,6 +712,12 @@ def main() -> None:
                 ),
                 url=record["source_url"],
             ))
+
+
+def _apply_faostat_other_land(
+    countries: dict[str, dict],
+    provenance: list[dict],
+) -> None:
     other_land = faostat_land_use_records(set(countries), write_manifest=True)
     for code, record in other_land.items():
         countries[code]["other_land_pct"] = record["other_land_pct"]
@@ -731,6 +736,12 @@ def main() -> None:
             ),
             url="https://www.fao.org/faostat/en/#data/RL",
         ))
+
+
+def _apply_factbook_and_climate(
+    countries: dict[str, dict],
+    provenance: list[dict],
+) -> None:
     factbook = factbook_records()
     for code, source_values in factbook.items():
         values = {key: value for key, value in source_values.items()
@@ -771,6 +782,12 @@ def main() -> None:
             source_note=record["source_note"],
             url=record["url"],
         ))
+
+
+def _apply_wdi_and_land_supplements(
+    countries: dict[str, dict],
+    provenance: list[dict],
+) -> None:
     for record in observations("SI.POV.NAHC"):
         code = record["countryiso3code"]
         if (code not in countries or record["value"] is None or record["date"] != "2001"
@@ -803,6 +820,12 @@ def main() -> None:
     land_metric_rows.extend(factbook_land_metric_supplement_records(country_ids))
     land_metric_rows.extend(national_land_metric_supplement_records(country_ids))
     provenance.extend(apply_land_metric_supplements(countries, land_metric_rows))
+
+
+def _apply_human_development(
+    countries: dict[str, dict],
+    provenance: list[dict],
+) -> None:
     for code, values in human_development_records().items():
         if code not in countries:
             continue
@@ -856,7 +879,12 @@ def main() -> None:
                 ),
                 url=record["source_url"],
             ))
-    rows = list(countries.values())
+
+
+def _finalize_historical_rows(
+    rows: list[dict],
+    provenance: list[dict],
+) -> tuple[list[str], dict[tuple[str, str], dict]]:
     for row in rows:
         land, total = row.get("reference_land_area_km2"), row.get("reference_total_area_km2")
         if (
@@ -891,19 +919,31 @@ def main() -> None:
         "reference_human_dev_source", "reference_human_dev_source_url",
         "historical_metric_provenance_json",
     ]
+    provenance_fields = (
+        "birth_rate", "death_rate", "fertility_rate", "life_expectancy", "arable_land_pct",
+        "forest_area_pct", "reference_land_area_km2", "reference_total_area_km2",
+        "reference_water_area_km2", "national_park_land_area_km2_2001",
+        "national_park_land_coverage_pct_2001", "other_land_pct", "reference_human_dev",
+        "reference_life_expectancy", "expected_years_schooling", "mean_years_schooling",
+        "gross_national_income_per_capita_ppp", "terrestrial_protected_area_pct_2000",
+        "historical_poverty_rate_pct", "climate_description",
+    )
+    metadata_by_field = {
+        "other_land_pct": ("other_land_source_flag", "other_land_source_flag_description"),
+        "terrestrial_protected_area_pct_2000": (
+            "terrestrial_protected_area_source", "terrestrial_protected_area_method",
+        ),
+        "national_park_land_area_km2_2001": ("national_park_status", "national_park_notes"),
+        "national_park_land_coverage_pct_2001": ("national_park_status", "national_park_notes"),
+        "reference_human_dev": (
+            "reference_human_dev_status", "reference_human_dev_method", "reference_human_dev_source",
+        ),
+    }
     for row in rows:
         for field in metrics:
             row[f"{field}_available"] = field in row
         historical_provenance = {}
-        for field in (
-            "birth_rate", "death_rate", "fertility_rate", "life_expectancy", "arable_land_pct",
-            "forest_area_pct", "reference_land_area_km2", "reference_total_area_km2",
-            "reference_water_area_km2", "national_park_land_area_km2_2001",
-            "national_park_land_coverage_pct_2001", "other_land_pct", "reference_human_dev",
-            "reference_life_expectancy", "expected_years_schooling", "mean_years_schooling",
-            "gross_national_income_per_capita_ppp", "terrestrial_protected_area_pct_2000",
-            "historical_poverty_rate_pct", "climate_description",
-        ):
+        for field in provenance_fields:
             source = selected_sources.get((row["id"], field))
             if source is None:
                 continue
@@ -914,17 +954,6 @@ def main() -> None:
                     "source_note", "url",
                 )
             }
-            metadata_by_field = {
-                "other_land_pct": ("other_land_source_flag", "other_land_source_flag_description"),
-                "terrestrial_protected_area_pct_2000": (
-                    "terrestrial_protected_area_source", "terrestrial_protected_area_method",
-                ),
-                "national_park_land_area_km2_2001": ("national_park_status", "national_park_notes"),
-                "national_park_land_coverage_pct_2001": ("national_park_status", "national_park_notes"),
-                "reference_human_dev": (
-                    "reference_human_dev_status", "reference_human_dev_method", "reference_human_dev_source",
-                ),
-            }
             for metadata_field in metadata_by_field.get(field, ()):
                 value = row.get(metadata_field)
                 if value not in (None, ""):
@@ -934,12 +963,10 @@ def main() -> None:
             historical_provenance, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         )
     fields = ["id", "reference_year", *metrics, *metadata_fields, *(f"{field}_available" for field in metrics)]
-    historical_rows = [{key: row[key] for key in fields if key in row} for row in rows]
-    write_table(country_dir / "countries_historical.tsv", historical_rows, fields)
-    # WDI overrides Factbook estimates for matching metrics, so retain the selected source only.
-    write_table(DATA / "sources/2001/provenance.tsv", list(selected_sources.values()),
-                ["id", "field", "year", "observation_year", "source", "source_year",
-                 "source_scope", "source_note", "url"])
+    return fields, selected_sources
+
+
+def _update_demographics_table(country_dir: Path, countries: dict[str, dict]) -> None:
     # Demographic parameters drive population growth; fix the original source rather than only the UI.
     path = country_dir / "countries_dem.tsv"
     with path.open(encoding="utf-8-sig") as stream:
@@ -953,6 +980,28 @@ def main() -> None:
         if "historical_poverty_rate_pct" in countries[row["id"]]:
             row["poverty_rate"] = countries[row["id"]]["historical_poverty_rate_pct"] / 100.0
     write_table(path, demographics, dem_fields)
+
+
+def main() -> None:
+    country_dir = DATA / "countries"
+    with (country_dir / "countries.tsv").open(encoding="utf-8-sig") as stream:
+        countries = {row["id"]: {"id": row["id"]} for row in csv.DictReader(stream, delimiter="\t")}
+    provenance: list[dict] = []
+    _apply_protected_areas_and_parks(countries, provenance)
+    _apply_faostat_other_land(countries, provenance)
+    _apply_factbook_and_climate(countries, provenance)
+    _apply_wdi_and_land_supplements(countries, provenance)
+    _apply_human_development(countries, provenance)
+
+    rows = list(countries.values())
+    fields, selected_sources = _finalize_historical_rows(rows, provenance)
+    historical_rows = [{key: row[key] for key in fields if key in row} for row in rows]
+    write_table(country_dir / "countries_historical.tsv", historical_rows, fields)
+    # WDI overrides Factbook estimates for matching metrics, so retain the selected source only.
+    write_table(DATA / "sources/2001/provenance.tsv", list(selected_sources.values()),
+                ["id", "field", "year", "observation_year", "source", "source_year",
+                 "source_scope", "source_note", "url"])
+    _update_demographics_table(country_dir, countries)
     print(f"Imported {len(provenance)} sourced country fields for {len(rows)} game countries.")
 
 

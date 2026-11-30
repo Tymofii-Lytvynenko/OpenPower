@@ -293,6 +293,217 @@ class PoliticsSystem(ISystem):
                 "political_effects", pl.DataFrame(effect_rows, schema=effects.schema, strict=False)
             )
 
+    _ACTIVE_CRISIS_STATUSES = frozenset({"pending", "active", "open", "escalated"})
+
+    def _open_threshold_crisis(
+        self,
+        state: GameState,
+        runtime: DeterministicRuntime,
+        country_id: str,
+        transition: object,
+        crises: list[dict],
+        country_crises: list[dict],
+        effects: list[dict],
+        history: list[dict],
+        messages: list[dict],
+        news: list[dict],
+        now: int,
+    ) -> tuple[bool, bool, bool]:
+        crisis_id = runtime.next_id("political-crisis", int(state.globals.get("tick", 0)))
+        rule = transition.rule
+        support_distance = (
+            rule.threshold - transition.metric_value
+            if rule.direction == "below"
+            else transition.metric_value - rule.threshold
+        )
+        crisis = {
+            "id": crisis_id,
+            "country_id": country_id,
+            "crisis_type": rule.crisis_type,
+            "trigger": rule.rule_id,
+            "evidence_json": self._json(
+                {
+                    "metric": rule.metric,
+                    "value": transition.metric_value,
+                    "threshold": rule.threshold,
+                    "direction": rule.direction,
+                    "recovery_threshold": rule.recovery_threshold,
+                    "priority": rule.priority,
+                }
+            ),
+            "created_at_minute": now,
+            "deadline_at_minute": 0,
+            "resolved_at_minute": 0,
+            "support": min(1.0, max(0.0, support_distance / 100.0)),
+            "proposed_form_id": "",
+            "proposed_ruling_party_id": "",
+            "status": "active",
+            "outcome": "",
+            "reason": transition.reason,
+        }
+        crises.append(crisis)
+        country_crises.append(crisis)
+
+        effects_changed = False
+        for effect_name, value in (
+            ("approval_delta", rule.approval_delta),
+            ("stability_delta", rule.stability_delta),
+            ("corruption_delta", rule.corruption_delta),
+        ):
+            if value == 0.0:
+                continue
+            effects.append(
+                {
+                    "id": f"{crisis_id}:{effect_name}",
+                    "country_id": country_id,
+                    "source_type": "political_crisis",
+                    "source_id": crisis_id,
+                    "domain": "crisis",
+                    "effect": effect_name,
+                    "value": value,
+                    "effective_at_minute": now,
+                    "expires_at_minute": 0,
+                    "status": "pending",
+                    "reason": transition.reason,
+                }
+            )
+            effects_changed = True
+
+        history.append(
+            {
+                "id": runtime.next_id("political-history", int(state.globals.get("tick", 0))),
+                "country_id": country_id,
+                "event_type": "political_crisis_opened",
+                "source_type": "threshold",
+                "source_id": crisis_id,
+                "game_minute": now,
+                "previous_value": "",
+                "new_value": rule.crisis_type,
+                "reason": transition.reason,
+                "result": "active",
+            }
+        )
+        state.events.append(
+            EventPoliticalCrisisChanged(
+                country_id=country_id,
+                crisis_id=crisis_id,
+                crisis_type=rule.crisis_type,
+                status="active",
+                reason=transition.reason,
+                at_minute=now,
+            )
+        )
+        added_message, added_news = self._notify_crisis(
+            state, messages, news, country_id, crisis_id, "active", rule.crisis_type, transition.reason, now
+        )
+        return effects_changed, added_message, added_news
+
+    def _resolve_threshold_crisis(
+        self,
+        state: GameState,
+        runtime: DeterministicRuntime,
+        country_id: str,
+        transition: object,
+        country_crises: list[dict],
+        history: list[dict],
+        messages: list[dict],
+        news: list[dict],
+        now: int,
+    ) -> tuple[bool, bool, bool]:
+        active = next(
+            (
+                row
+                for row in country_crises
+                if self._tag(row.get("country_id")) == country_id
+                and self._text(row.get("trigger")).casefold() == transition.rule.rule_id
+                and self._text(row.get("status")).casefold() in self._ACTIVE_CRISIS_STATUSES
+            ),
+            None,
+        )
+        if active is None:
+            return False, False, False
+
+        crisis_id = str(active.get("id") or "")
+        crisis_type = str(active.get("crisis_type") or "")
+        active.update(
+            {
+                "status": "resolved",
+                "outcome": "recovered",
+                "resolved_at_minute": now,
+                "reason": transition.reason,
+            }
+        )
+        history.append(
+            {
+                "id": runtime.next_id("political-history", int(state.globals.get("tick", 0))),
+                "country_id": country_id,
+                "event_type": "political_crisis_recovered",
+                "source_type": "threshold",
+                "source_id": crisis_id,
+                "game_minute": now,
+                "previous_value": crisis_type,
+                "new_value": "recovered",
+                "reason": transition.reason,
+                "result": "resolved",
+            }
+        )
+        state.events.append(
+            EventPoliticalCrisisChanged(
+                country_id=country_id,
+                crisis_id=crisis_id,
+                crisis_type=crisis_type,
+                status="resolved",
+                reason=transition.reason,
+                at_minute=now,
+            )
+        )
+        added_message, added_news = self._notify_crisis(
+            state, messages, news, country_id, crisis_id, "resolved", crisis_type, transition.reason, now
+        )
+        return True, added_message, added_news
+
+    def _sync_government_crisis_status(
+        self,
+        government: dict,
+        country_crises: list[dict],
+        rules: tuple,
+        now: int,
+    ) -> bool:
+        active_crises = [
+            row
+            for row in country_crises
+            if self._text(row.get("status")).casefold() in self._ACTIVE_CRISIS_STATUSES
+        ]
+        current_crisis_status = "none"
+        if active_crises:
+            priority_by_rule = {rule.rule_id: rule.priority for rule in rules}
+            selected = max(
+                active_crises,
+                key=lambda row: (
+                    priority_by_rule.get(self._text(row.get("trigger")).casefold(), -1),
+                    self._text(row.get("crisis_type")),
+                    self._text(row.get("id")),
+                ),
+            )
+            current_crisis_status = self._text(selected.get("crisis_type"), "none")
+        if self._text(government.get("crisis_status"), "none").casefold() != current_crisis_status:
+            government["crisis_status"] = current_crisis_status
+            government["updated_at_minute"] = now
+            return True
+        return False
+
+    @staticmethod
+    def _commit_crisis_tables(
+        state: GameState,
+        table_updates: tuple[tuple[str, bool, list[dict]], ...],
+    ) -> None:
+        for table_name, changed, rows in table_updates:
+            if changed:
+                state.update_table(
+                    table_name,
+                    pl.DataFrame(rows, schema=state.tables[table_name].schema, strict=False),
+                )
+
     def _evaluate_crisis_thresholds(self, state: GameState) -> None:
         required = {
             "countries",
@@ -349,229 +560,43 @@ class PoliticsSystem(ISystem):
                 continue
 
             country_crises = crises_by_country.setdefault(country_id, [])
-            transitions = evaluate_crisis_transitions(rules, country, country_crises)
-            for transition in transitions:
+            for transition in evaluate_crisis_transitions(rules, country, country_crises):
                 if transition.status == "active":
-                    crisis_id = runtime.next_id(
-                        "political-crisis", int(state.globals.get("tick", 0))
+                    fx_changed, msg_added, news_added = self._open_threshold_crisis(
+                        state, runtime, country_id, transition, crises, country_crises,
+                        effects, history, messages, news, now,
                     )
-                    rule = transition.rule
-                    support_distance = (
-                        rule.threshold - transition.metric_value
-                        if rule.direction == "below"
-                        else transition.metric_value - rule.threshold
-                    )
-                    crisis = {
-                        "id": crisis_id,
-                        "country_id": country_id,
-                        "crisis_type": rule.crisis_type,
-                        "trigger": rule.rule_id,
-                        "evidence_json": self._json(
-                            {
-                                "metric": rule.metric,
-                                "value": transition.metric_value,
-                                "threshold": rule.threshold,
-                                "direction": rule.direction,
-                                "recovery_threshold": rule.recovery_threshold,
-                                "priority": rule.priority,
-                            }
-                        ),
-                        "created_at_minute": now,
-                        "deadline_at_minute": 0,
-                        "resolved_at_minute": 0,
-                        "support": min(1.0, max(0.0, support_distance / 100.0)),
-                        "proposed_form_id": "",
-                        "proposed_ruling_party_id": "",
-                        "status": "active",
-                        "outcome": "",
-                        "reason": transition.reason,
-                    }
-                    crises.append(crisis)
-                    country_crises.append(crisis)
                     crises_changed = True
-                    for effect_name, value in (
-                        ("approval_delta", rule.approval_delta),
-                        ("stability_delta", rule.stability_delta),
-                        ("corruption_delta", rule.corruption_delta),
-                    ):
-                        if value == 0.0:
-                            continue
-                        effects.append(
-                            {
-                                "id": f"{crisis_id}:{effect_name}",
-                                "country_id": country_id,
-                                "source_type": "political_crisis",
-                                "source_id": crisis_id,
-                                "domain": "crisis",
-                                "effect": effect_name,
-                                "value": value,
-                                "effective_at_minute": now,
-                                "expires_at_minute": 0,
-                                "status": "pending",
-                                "reason": transition.reason,
-                            }
-                        )
-                        effects_changed = True
-                    history.append(
-                        {
-                            "id": runtime.next_id(
-                                "political-history", int(state.globals.get("tick", 0))
-                            ),
-                            "country_id": country_id,
-                            "event_type": "political_crisis_opened",
-                            "source_type": "threshold",
-                            "source_id": crisis_id,
-                            "game_minute": now,
-                            "previous_value": "",
-                            "new_value": rule.crisis_type,
-                            "reason": transition.reason,
-                            "result": "active",
-                        }
-                    )
+                    effects_changed |= fx_changed
                     history_changed = True
-                    state.events.append(
-                        EventPoliticalCrisisChanged(
-                            country_id=country_id,
-                            crisis_id=crisis_id,
-                            crisis_type=rule.crisis_type,
-                            status="active",
-                            reason=transition.reason,
-                            at_minute=now,
-                        )
-                    )
-                    added_message, added_news = self._notify_crisis(
-                        state,
-                        messages,
-                        news,
-                        country_id,
-                        crisis_id,
-                        "active",
-                        rule.crisis_type,
-                        transition.reason,
-                        now,
-                    )
-                    messages_changed |= added_message
-                    news_changed |= added_news
+                    messages_changed |= msg_added
+                    news_changed |= news_added
                 else:
-                    active = next(
-                        (
-                            row
-                            for row in country_crises
-                            if self._tag(row.get("country_id")) == country_id
-                            and self._text(row.get("trigger")).casefold()
-                            == transition.rule.rule_id
-                            and self._text(row.get("status")).casefold()
-                            in {"pending", "active", "open", "escalated"}
-                        ),
-                        None,
+                    resolved, msg_added, news_added = self._resolve_threshold_crisis(
+                        state, runtime, country_id, transition, country_crises,
+                        history, messages, news, now,
                     )
-                    if active is None:
-                        continue
-                    active.update(
-                        {
-                            "status": "resolved",
-                            "outcome": "recovered",
-                            "resolved_at_minute": now,
-                            "reason": transition.reason,
-                        }
-                    )
-                    crises_changed = True
-                    history.append(
-                        {
-                            "id": runtime.next_id(
-                                "political-history", int(state.globals.get("tick", 0))
-                            ),
-                            "country_id": country_id,
-                            "event_type": "political_crisis_recovered",
-                            "source_type": "threshold",
-                            "source_id": str(active.get("id") or ""),
-                            "game_minute": now,
-                            "previous_value": str(active.get("crisis_type") or ""),
-                            "new_value": "recovered",
-                            "reason": transition.reason,
-                            "result": "resolved",
-                        }
-                    )
-                    history_changed = True
-                    state.events.append(
-                        EventPoliticalCrisisChanged(
-                            country_id=country_id,
-                            crisis_id=str(active.get("id") or ""),
-                            crisis_type=str(active.get("crisis_type") or ""),
-                            status="resolved",
-                            reason=transition.reason,
-                            at_minute=now,
-                        )
-                    )
-                    added_message, added_news = self._notify_crisis(
-                        state,
-                        messages,
-                        news,
-                        country_id,
-                        str(active.get("id") or ""),
-                        "resolved",
-                        str(active.get("crisis_type") or ""),
-                        transition.reason,
-                        now,
-                    )
-                    messages_changed |= added_message
-                    news_changed |= added_news
+                    if resolved:
+                        crises_changed = True
+                        history_changed = True
+                        messages_changed |= msg_added
+                        news_changed |= news_added
 
-            active_crises = [
-                row
-                for row in country_crises
-                if self._text(row.get("status")).casefold()
-                in {"pending", "active", "open", "escalated"}
-            ]
-            current_crisis_status = "none"
-            if active_crises:
-                priority_by_rule = {rule.rule_id: rule.priority for rule in rules}
-                selected = max(
-                    active_crises,
-                    key=lambda row: (
-                        priority_by_rule.get(self._text(row.get("trigger")).casefold(), -1),
-                        self._text(row.get("crisis_type")),
-                        self._text(row.get("id")),
-                    ),
-                )
-                current_crisis_status = self._text(selected.get("crisis_type"), "none")
-            if self._text(government.get("crisis_status"), "none").casefold() != current_crisis_status:
-                government["crisis_status"] = current_crisis_status
-                government["updated_at_minute"] = now
-                governments_changed = True
+            governments_changed |= self._sync_government_crisis_status(
+                government, country_crises, rules, now
+            )
 
-        if crises_changed:
-            state.update_table(
-                "political_crises",
-                pl.DataFrame(crises, schema=state.tables["political_crises"].schema, strict=False),
-            )
-        if effects_changed:
-            state.update_table(
-                "political_effects",
-                pl.DataFrame(effects, schema=state.tables["political_effects"].schema, strict=False),
-            )
-        if history_changed:
-            state.update_table(
-                "political_history",
-                pl.DataFrame(history, schema=state.tables["political_history"].schema, strict=False),
-            )
-        if governments_changed:
-            state.update_table(
-                "country_governments",
-                pl.DataFrame(
-                    governments,
-                    schema=state.tables["country_governments"].schema,
-                    strict=False,
-                ),
-            )
-        if messages_changed:
-            state.update_table(
-                "messages", pl.DataFrame(messages, schema=state.tables["messages"].schema, strict=False)
-            )
-        if news_changed:
-            state.update_table(
-                "news_items", pl.DataFrame(news, schema=state.tables["news_items"].schema, strict=False)
-            )
+        self._commit_crisis_tables(
+            state,
+            (
+                ("political_crises", crises_changed, crises),
+                ("political_effects", effects_changed, effects),
+                ("political_history", history_changed, history),
+                ("country_governments", governments_changed, governments),
+                ("messages", messages_changed, messages),
+                ("news_items", news_changed, news),
+            ),
+        )
 
     def _notify_crisis(
         self,

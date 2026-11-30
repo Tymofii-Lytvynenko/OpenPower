@@ -904,6 +904,347 @@ class CampaignSystem(ISystem):
         if state.globals.get("active_scenario_rules") != rules:
             state.globals["active_scenario_rules"] = rules
 
+    _UNSET = object()
+
+    def _add_recommendation(
+        self,
+        *,
+        campaign_id: str,
+        actor: str,
+        signal: str,
+        title: str,
+        reason: str,
+        affected_country_id: str,
+        confidence: float,
+        urgency: float,
+        expires_at_minute: int,
+        now: int,
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        affected_region_id: object = _UNSET,
+    ) -> bool:
+        current_signals.add((campaign_id, signal))
+        recommendation_id = f"advisor:{campaign_id}:{signal}"
+        if recommendation_id in by_id:
+            return False
+        row = self._defaults_for("advisor_recommendations")
+        payload = {
+            "id": recommendation_id,
+            "campaign_id": campaign_id,
+            "actor_country_id": actor,
+            "title": title,
+            "reason": reason,
+            "source_signal": signal,
+            "affected_country_id": affected_country_id,
+            "confidence": confidence,
+            "urgency": urgency,
+            "expires_at_minute": expires_at_minute,
+            "optional_action_json": "",
+            "status": "active",
+            "created_at_minute": now,
+            "stale_reason": "",
+        }
+        if affected_region_id is not self._UNSET:
+            payload["affected_region_id"] = affected_region_id
+        row.update(payload)
+        existing.append(row)
+        by_id[recommendation_id] = row
+        return True
+
+    def _expire_recommendations(self, existing: list[dict], now: int) -> bool:
+        changed = False
+        for item in existing:
+            if item.get("status") == "active" and self._as_int(item.get("expires_at_minute")) <= now:
+                item["status"] = "expired"
+                item["stale_reason"] = "Recommendation expired before it was acted on."
+                changed = True
+        return changed
+
+    def _mark_stale_recommendations(
+        self,
+        existing: list[dict],
+        current_signals: set[tuple[str, str]],
+    ) -> bool:
+        changed = False
+        for item in existing:
+            if item.get("status") == "active" and (
+                str(item.get("campaign_id") or ""),
+                str(item.get("source_signal") or ""),
+            ) not in current_signals:
+                if str(item.get("source_signal") or "").startswith("ai_policy:"):
+                    continue
+                item["status"] = "stale"
+                item["stale_reason"] = "The source signal is no longer active."
+                changed = True
+        return changed
+
+    def _collect_objective_recommendations(
+        self,
+        campaign_id: str,
+        actor: str,
+        all_objectives: list[dict],
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        now: int,
+    ) -> bool:
+        changed = False
+        objectives = [
+            row for row in all_objectives
+            if row.get("campaign_id") == campaign_id and row.get("required", True)
+            and row.get("status") not in {"completed", "failed", "expired", "cancelled"}
+        ]
+        for objective in objectives:
+            status = str(objective.get("status") or "active")
+            deadline = self._as_int(objective.get("deadline_at_minute"), -1)
+            is_due = deadline >= 0 and 0 <= deadline - now <= _RECOMMENDATION_WINDOW_MINUTES
+            if status != "blocked" and not is_due:
+                continue
+            signal = f"objective:{objective.get('id')}:{'blocked' if status == 'blocked' else 'deadline'}"
+            urgent = 0.95 if status == "blocked" else max(0.55, 1.0 - (deadline - now) / _RECOMMENDATION_WINDOW_MINUTES)
+            added = self._add_recommendation(
+                campaign_id=campaign_id,
+                actor=actor,
+                signal=signal,
+                title="Resolve a blocked objective" if status == "blocked" else "Campaign deadline approaching",
+                reason=str(objective.get("missing_data_reason") or objective.get("reason") or "Review the objective status and required next action."),
+                affected_country_id=self._tag(objective.get("actor_id")),
+                affected_region_id=self._safe_int(objective.get("target_id")),
+                confidence=0.8,
+                urgency=min(1.0, max(0.0, urgent)),
+                expires_at_minute=now + 7 * 24 * 60,
+                now=now,
+                existing=existing,
+                by_id=by_id,
+                current_signals=current_signals,
+            )
+            changed = added or changed
+        return changed
+
+    def _collect_crisis_recommendations(
+        self,
+        campaign_id: str,
+        actor: str,
+        crises: list[dict],
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        now: int,
+    ) -> bool:
+        changed = False
+        for crisis in crises:
+            if self._tag(crisis.get("country_id")) != actor or str(crisis.get("status", "")).lower() not in {"pending", "active", "resolving"}:
+                continue
+            added = self._add_recommendation(
+                campaign_id=campaign_id,
+                actor=actor,
+                signal=f"political_crisis:{crisis.get('id')}",
+                title="Political crisis requires review",
+                reason=str(crisis.get("reason") or crisis.get("trigger") or "An unresolved political crisis is active."),
+                affected_country_id=actor,
+                confidence=0.85,
+                urgency=0.95,
+                expires_at_minute=max(now + 1, int(crisis.get("deadline_at_minute") or now + 7 * 24 * 60)),
+                now=now,
+                existing=existing,
+                by_id=by_id,
+                current_signals=current_signals,
+            )
+            changed = added or changed
+        return changed
+
+    def _collect_news_recommendations(
+        self,
+        campaign_id: str,
+        actor: str,
+        news_items: list[dict],
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        now: int,
+    ) -> bool:
+        changed = False
+        for news in news_items:
+            category = str(news.get("category") or "").strip().lower()
+            severity = str(news.get("severity") or "").strip().lower()
+            related = self._tag(news.get("related_country_id"))
+            if related and related != actor:
+                continue
+            if severity not in {"critical", "urgent", "warning"} and category != "opportunity":
+                continue
+            news_id = str(news.get("id") or "").strip()
+            if not news_id:
+                continue
+            urgency = 0.95 if severity in {"critical", "urgent"} else 0.7 if severity == "warning" else 0.6
+            added = self._add_recommendation(
+                campaign_id=campaign_id,
+                actor=actor,
+                signal=f"news:{news_id}",
+                title=str(news.get("headline") or "Review a new opportunity"),
+                reason=str(news.get("body") or "Review the latest campaign signal."),
+                affected_country_id=related or actor,
+                confidence=0.75,
+                urgency=urgency,
+                expires_at_minute=now + 7 * 24 * 60,
+                now=now,
+                existing=existing,
+                by_id=by_id,
+                current_signals=current_signals,
+            )
+            changed = added or changed
+        return changed
+
+    def _collect_message_recommendations(
+        self,
+        campaign_id: str,
+        actor: str,
+        messages: list[dict],
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        now: int,
+    ) -> bool:
+        changed = False
+        for message in messages:
+            if self._tag(message.get("country_id")) != actor or bool(message.get("is_read")):
+                continue
+            message_id = str(message.get("id") or "").strip()
+            if not message_id:
+                continue
+            category = str(message.get("category") or "").strip().lower()
+            added = self._add_recommendation(
+                campaign_id=campaign_id,
+                actor=actor,
+                signal=f"message:{message_id}",
+                title=str(message.get("subject") or "Unread campaign message"),
+                reason=str(message.get("body") or "Review the unread message for its required response."),
+                affected_country_id=actor,
+                confidence=0.9,
+                urgency=0.9 if category in {"war", "politics", "strategic", "covert"} else 0.7,
+                expires_at_minute=now + 7 * 24 * 60,
+                now=now,
+                existing=existing,
+                by_id=by_id,
+                current_signals=current_signals,
+            )
+            changed = added or changed
+        return changed
+
+    def _collect_debt_recommendations(
+        self,
+        campaign_id: str,
+        actor: str,
+        debt_cases: list[dict],
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        now: int,
+    ) -> bool:
+        changed = False
+        for case in debt_cases:
+            if self._tag(case.get("country_id")) != actor:
+                continue
+            status = str(case.get("status") or "").strip().lower()
+            if status in {"", "resolved", "recovered", "closed"}:
+                continue
+            added = self._add_recommendation(
+                campaign_id=campaign_id,
+                actor=actor,
+                signal=f"debt_distress:{case.get('id')}:{status}",
+                title="Debt distress requires a recovery plan",
+                reason=str(case.get("reason") or case.get("recovery_condition") or case.get("trigger") or status),
+                affected_country_id=actor,
+                confidence=0.95,
+                urgency=0.95,
+                expires_at_minute=now + 7 * 24 * 60,
+                now=now,
+                existing=existing,
+                by_id=by_id,
+                current_signals=current_signals,
+            )
+            changed = added or changed
+        return changed
+
+    def _collect_migration_recommendations(
+        self,
+        campaign_id: str,
+        actor: str,
+        migration_signals: list[dict],
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        now: int,
+    ) -> bool:
+        changed = False
+        for migration in migration_signals:
+            if self._tag(migration.get("country_id")) != actor:
+                continue
+            political = abs(float(migration.get("political_pressure") or 0.0))
+            service = abs(float(migration.get("service_pressure") or 0.0))
+            law = abs(float(migration.get("law_pressure") or 0.0))
+            if max(political, service, law) < 0.65:
+                continue
+            reasons = [
+                name for name, value in (("political", political), ("service", service), ("law", law))
+                if value >= 0.65
+            ]
+            added = self._add_recommendation(
+                campaign_id=campaign_id,
+                actor=actor,
+                signal=f"migration_pressure:{actor}:{self._as_int(migration.get('window_start_minute'))}",
+                title="Migration pressure is elevated",
+                reason="Recorded migration signals exceed the advisory pressure threshold in: " + ", ".join(reasons),
+                affected_country_id=actor,
+                confidence=0.8,
+                urgency=min(0.95, 0.6 + max(political, service, law) * 0.3),
+                expires_at_minute=now + 7 * 24 * 60,
+                now=now,
+                existing=existing,
+                by_id=by_id,
+                current_signals=current_signals,
+            )
+            changed = added or changed
+        return changed
+
+    def _collect_damage_recommendations(
+        self,
+        campaign_id: str,
+        actor: str,
+        damage_records: list[dict],
+        owner_by_region: dict[int | None, str],
+        existing: list[dict],
+        by_id: dict[str, dict],
+        current_signals: set[tuple[str, str]],
+        now: int,
+    ) -> bool:
+        changed = False
+        for damage in damage_records:
+            region_id = self._safe_int(damage.get("region_id"))
+            if bool(damage.get("recovered")) or owner_by_region.get(region_id) != actor:
+                continue
+            severity = float(damage.get("severity") or 0.0)
+            if severity < 0.5:
+                continue
+            added = self._add_recommendation(
+                campaign_id=campaign_id,
+                actor=actor,
+                signal=f"infrastructure_damage:{damage.get('id')}",
+                title="Major regional infrastructure damage",
+                reason=f"{damage.get('category') or 'Infrastructure'} damage is at severity {severity:.2f}; review repair capacity.",
+                affected_country_id=actor,
+                affected_region_id=region_id,
+                confidence=0.95,
+                urgency=min(1.0, 0.65 + severity * 0.35),
+                expires_at_minute=now + 7 * 24 * 60,
+                now=now,
+                existing=existing,
+                by_id=by_id,
+                current_signals=current_signals,
+            )
+            changed = added or changed
+        return changed
+
     def _refresh_recommendations(self, state: GameState) -> None:
         campaigns_table = state.tables.get("campaigns")
         recommendations_table = state.tables.get("advisor_recommendations")
@@ -920,250 +1261,28 @@ class CampaignSystem(ISystem):
         debt_cases = self._rows(state.tables.get("debt_distress_cases"))
         migration_signals = self._rows(state.tables.get("migration_signals"))
         damage_records = self._rows(state.tables.get("infrastructure_damage_records"))
-        regions = self._rows(state.tables.get("regions"))
+        owner_by_region = {
+            self._safe_int(region.get("id")): self._tag(region.get("owner") or region.get("controller"))
+            for region in self._rows(state.tables.get("regions"))
+        }
         existing = self._rows(recommendations_table)
         by_id = {str(row.get("id")): row for row in existing}
         now = int(state.time.total_minutes)
-        changed = False
         current_signals: set[tuple[str, str]] = set()
-        for item in existing:
-            if item.get("status") == "active" and self._as_int(item.get("expires_at_minute")) <= now:
-                item["status"] = "expired"
-                item["stale_reason"] = "Recommendation expired before it was acted on."
-                changed = True
+        changed = self._expire_recommendations(existing, now)
 
         for campaign in campaigns:
             campaign_id = str(campaign.get("id"))
             actor = self._tag(campaign.get("actor_country_id"))
-            objectives = [
-                row for row in all_objectives
-                if row.get("campaign_id") == campaign_id and row.get("required", True)
-                and row.get("status") not in {"completed", "failed", "expired", "cancelled"}
-            ]
-            for objective in objectives:
-                status = str(objective.get("status") or "active")
-                deadline = self._as_int(objective.get("deadline_at_minute"), -1)
-                is_due = deadline >= 0 and 0 <= deadline - now <= _RECOMMENDATION_WINDOW_MINUTES
-                if status != "blocked" and not is_due:
-                    continue
-                signal = f"objective:{objective.get('id')}:{'blocked' if status == 'blocked' else 'deadline'}"
-                current_signals.add((campaign_id, signal))
-                recommendation_id = f"advisor:{campaign_id}:{signal}"
-                if recommendation_id in by_id:
-                    continue
-                urgent = 0.95 if status == "blocked" else max(0.55, 1.0 - (deadline - now) / _RECOMMENDATION_WINDOW_MINUTES)
-                row = self._defaults_for("advisor_recommendations")
-                row.update({
-                    "id": recommendation_id,
-                    "campaign_id": campaign_id,
-                    "actor_country_id": actor,
-                    "title": "Resolve a blocked objective" if status == "blocked" else "Campaign deadline approaching",
-                    "reason": str(objective.get("missing_data_reason") or objective.get("reason") or "Review the objective status and required next action."),
-                    "source_signal": signal,
-                    "affected_country_id": self._tag(objective.get("actor_id")),
-                    "affected_region_id": self._safe_int(objective.get("target_id")),
-                    "confidence": 0.8,
-                    "urgency": min(1.0, max(0.0, urgent)),
-                    "expires_at_minute": now + 7 * 24 * 60,
-                    "optional_action_json": "",
-                    "status": "active",
-                    "created_at_minute": now,
-                    "stale_reason": "",
-                })
-                existing.append(row)
-                by_id[recommendation_id] = row
-                changed = True
+            changed = self._collect_objective_recommendations(campaign_id, actor, all_objectives, existing, by_id, current_signals, now) or changed
+            changed = self._collect_crisis_recommendations(campaign_id, actor, crises, existing, by_id, current_signals, now) or changed
+            changed = self._collect_news_recommendations(campaign_id, actor, news_items, existing, by_id, current_signals, now) or changed
+            changed = self._collect_message_recommendations(campaign_id, actor, messages, existing, by_id, current_signals, now) or changed
+            changed = self._collect_debt_recommendations(campaign_id, actor, debt_cases, existing, by_id, current_signals, now) or changed
+            changed = self._collect_migration_recommendations(campaign_id, actor, migration_signals, existing, by_id, current_signals, now) or changed
+            changed = self._collect_damage_recommendations(campaign_id, actor, damage_records, owner_by_region, existing, by_id, current_signals, now) or changed
 
-            for crisis in crises:
-                if self._tag(crisis.get("country_id")) != actor or str(crisis.get("status", "")).lower() not in {"pending", "active", "resolving"}:
-                    continue
-                signal = f"political_crisis:{crisis.get('id')}"
-                current_signals.add((campaign_id, signal))
-                recommendation_id = f"advisor:{campaign_id}:{signal}"
-                if recommendation_id in by_id:
-                    continue
-                row = self._defaults_for("advisor_recommendations")
-                row.update({
-                    "id": recommendation_id,
-                    "campaign_id": campaign_id,
-                    "actor_country_id": actor,
-                    "title": "Political crisis requires review",
-                    "reason": str(crisis.get("reason") or crisis.get("trigger") or "An unresolved political crisis is active."),
-                    "source_signal": signal,
-                    "affected_country_id": actor,
-                    "confidence": 0.85,
-                    "urgency": 0.95,
-                    "expires_at_minute": max(now + 1, int(crisis.get("deadline_at_minute") or now + 7 * 24 * 60)),
-                    "optional_action_json": "",
-                    "status": "active",
-                    "created_at_minute": now,
-                    "stale_reason": "",
-                })
-                existing.append(row)
-                by_id[recommendation_id] = row
-                changed = True
-
-            for news in news_items:
-                category = str(news.get("category") or "").strip().lower()
-                severity = str(news.get("severity") or "").strip().lower()
-                related = self._tag(news.get("related_country_id"))
-                if related and related != actor:
-                    continue
-                if severity not in {"critical", "urgent", "warning"} and category != "opportunity":
-                    continue
-                news_id = str(news.get("id") or "").strip()
-                if not news_id:
-                    continue
-                signal = f"news:{news_id}"
-                current_signals.add((campaign_id, signal))
-                recommendation_id = f"advisor:{campaign_id}:{signal}"
-                if recommendation_id in by_id:
-                    continue
-                urgency = 0.95 if severity in {"critical", "urgent"} else 0.7 if severity == "warning" else 0.6
-                row = self._defaults_for("advisor_recommendations")
-                row.update({
-                    "id": recommendation_id,
-                    "campaign_id": campaign_id,
-                    "actor_country_id": actor,
-                    "title": str(news.get("headline") or "Review a new opportunity"),
-                    "reason": str(news.get("body") or "Review the latest campaign signal."),
-                    "source_signal": signal,
-                    "affected_country_id": related or actor,
-                    "confidence": 0.75,
-                    "urgency": urgency,
-                    "expires_at_minute": now + 7 * 24 * 60,
-                    "optional_action_json": "",
-                    "status": "active",
-                    "created_at_minute": now,
-                    "stale_reason": "",
-                })
-                existing.append(row)
-                by_id[recommendation_id] = row
-                changed = True
-
-            for message in messages:
-                if self._tag(message.get("country_id")) != actor or bool(message.get("is_read")):
-                    continue
-                message_id = str(message.get("id") or "").strip()
-                if not message_id:
-                    continue
-                signal = f"message:{message_id}"
-                current_signals.add((campaign_id, signal))
-                recommendation_id = f"advisor:{campaign_id}:{signal}"
-                if recommendation_id in by_id:
-                    continue
-                category = str(message.get("category") or "").strip().lower()
-                row = self._defaults_for("advisor_recommendations")
-                row.update({
-                    "id": recommendation_id, "campaign_id": campaign_id, "actor_country_id": actor,
-                    "title": str(message.get("subject") or "Unread campaign message"),
-                    "reason": str(message.get("body") or "Review the unread message for its required response."),
-                    "source_signal": signal, "affected_country_id": actor,
-                    "confidence": 0.9,
-                    "urgency": 0.9 if category in {"war", "politics", "strategic", "covert"} else 0.7,
-                    "expires_at_minute": now + 7 * 24 * 60, "optional_action_json": "",
-                    "status": "active", "created_at_minute": now, "stale_reason": "",
-                })
-                existing.append(row)
-                by_id[recommendation_id] = row
-                changed = True
-
-            for case in debt_cases:
-                if self._tag(case.get("country_id")) != actor:
-                    continue
-                status = str(case.get("status") or "").strip().lower()
-                if status in {"", "resolved", "recovered", "closed"}:
-                    continue
-                signal = f"debt_distress:{case.get('id')}:{status}"
-                current_signals.add((campaign_id, signal))
-                recommendation_id = f"advisor:{campaign_id}:{signal}"
-                if recommendation_id in by_id:
-                    continue
-                row = self._defaults_for("advisor_recommendations")
-                row.update({
-                    "id": recommendation_id, "campaign_id": campaign_id, "actor_country_id": actor,
-                    "title": "Debt distress requires a recovery plan",
-                    "reason": str(case.get("reason") or case.get("recovery_condition") or case.get("trigger") or status),
-                    "source_signal": signal, "affected_country_id": actor,
-                    "confidence": 0.95, "urgency": 0.95,
-                    "expires_at_minute": now + 7 * 24 * 60, "optional_action_json": "",
-                    "status": "active", "created_at_minute": now, "stale_reason": "",
-                })
-                existing.append(row)
-                by_id[recommendation_id] = row
-                changed = True
-
-            for migration in migration_signals:
-                if self._tag(migration.get("country_id")) != actor:
-                    continue
-                political = abs(float(migration.get("political_pressure") or 0.0))
-                service = abs(float(migration.get("service_pressure") or 0.0))
-                law = abs(float(migration.get("law_pressure") or 0.0))
-                if max(political, service, law) < 0.65:
-                    continue
-                signal = f"migration_pressure:{actor}:{self._as_int(migration.get('window_start_minute'))}"
-                current_signals.add((campaign_id, signal))
-                recommendation_id = f"advisor:{campaign_id}:{signal}"
-                if recommendation_id in by_id:
-                    continue
-                reasons = [
-                    name for name, value in (("political", political), ("service", service), ("law", law))
-                    if value >= 0.65
-                ]
-                row = self._defaults_for("advisor_recommendations")
-                row.update({
-                    "id": recommendation_id, "campaign_id": campaign_id, "actor_country_id": actor,
-                    "title": "Migration pressure is elevated",
-                    "reason": "Recorded migration signals exceed the advisory pressure threshold in: " + ", ".join(reasons),
-                    "source_signal": signal, "affected_country_id": actor,
-                    "confidence": 0.8, "urgency": min(0.95, 0.6 + max(political, service, law) * 0.3),
-                    "expires_at_minute": now + 7 * 24 * 60, "optional_action_json": "",
-                    "status": "active", "created_at_minute": now, "stale_reason": "",
-                })
-                existing.append(row)
-                by_id[recommendation_id] = row
-                changed = True
-
-            owner_by_region = {
-                self._safe_int(region.get("id")): self._tag(region.get("owner") or region.get("controller"))
-                for region in regions
-            }
-            for damage in damage_records:
-                region_id = self._safe_int(damage.get("region_id"))
-                if bool(damage.get("recovered")) or owner_by_region.get(region_id) != actor:
-                    continue
-                severity = float(damage.get("severity") or 0.0)
-                if severity < 0.5:
-                    continue
-                signal = f"infrastructure_damage:{damage.get('id')}"
-                current_signals.add((campaign_id, signal))
-                recommendation_id = f"advisor:{campaign_id}:{signal}"
-                if recommendation_id in by_id:
-                    continue
-                row = self._defaults_for("advisor_recommendations")
-                row.update({
-                    "id": recommendation_id, "campaign_id": campaign_id, "actor_country_id": actor,
-                    "title": "Major regional infrastructure damage",
-                    "reason": f"{damage.get('category') or 'Infrastructure'} damage is at severity {severity:.2f}; review repair capacity.",
-                    "source_signal": signal, "affected_country_id": actor, "affected_region_id": region_id,
-                    "confidence": 0.95, "urgency": min(1.0, 0.65 + severity * 0.35),
-                    "expires_at_minute": now + 7 * 24 * 60, "optional_action_json": "",
-                    "status": "active", "created_at_minute": now, "stale_reason": "",
-                })
-                existing.append(row)
-                by_id[recommendation_id] = row
-                changed = True
-
-        for item in existing:
-            if item.get("status") == "active" and (
-                str(item.get("campaign_id") or ""),
-                str(item.get("source_signal") or ""),
-            ) not in current_signals:
-                if str(item.get("source_signal") or "").startswith("ai_policy:"):
-                    continue
-                item["status"] = "stale"
-                item["stale_reason"] = "The source signal is no longer active."
-                changed = True
+        changed = self._mark_stale_recommendations(existing, current_signals) or changed
 
         if changed:
             state.update_table("advisor_recommendations", self._frame(recommendations_table, existing))
