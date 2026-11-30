@@ -51,55 +51,79 @@ class IdentityPolicyView:
             draw_empty_state(f"No {self.identity_type} profile is available for {tag}.")
         elif compact:
             self._render_source_rows(rows, context, tag, can_edit)
-        elif imgui.begin_table("identity_groups", 4, imgui.TableFlags_.row_bg):
-            imgui.table_setup_column("Group", imgui.TableColumnFlags_.width_stretch)
-            imgui.table_setup_column("Share", imgui.TableColumnFlags_.width_fixed, 50 if compact else 65)
-            imgui.table_setup_column("Status", imgui.TableColumnFlags_.width_fixed, 100 if compact else 115)
-            imgui.table_setup_column("Source", imgui.TableColumnFlags_.width_fixed, 48 if compact else 64)
-            imgui.table_headers_row()
-            for row in rows:
-                identity_id = str(row.get("identity_id") or "")
-                key = (tag, self.identity_type, identity_id)
-                widget_key = f"identity.{tag}.{self.identity_type}.{identity_id}"
-                imgui.table_next_row()
-                imgui.table_next_column()
-                imgui.text_wrapped(str(row.get("display_name") or identity_id))
-                imgui.table_next_column()
-                imgui.text(f"{self._share(row.get('population_share')):.1f}%")
-                imgui.table_next_column()
-                status = self._draft.status(row) if self._draft is not None else str(row.get("legal_status") or "legal").casefold()
-                aggregate = bool(row.get("is_other_bucket"))
-                imgui.begin_disabled(not can_edit or aggregate)
-                imgui.set_next_item_width(-1)
-                changed, index = imgui.combo("##status", IDENTITY_STATUSES.index(status) if status in IDENTITY_STATUSES else 1,
-                                             [value.title() for value in IDENTITY_STATUSES], test_id=f"{widget_key}.status")
-                imgui.end_disabled()
-                if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-                    imgui.set_tooltip("Other is an aggregate of unspecified groups; its status cannot be changed." if aggregate else STATUS_HELP.get(status, "Unknown policy status."))
-                if changed and can_edit and not aggregate:
-                    self.request_policy(rows, row, IDENTITY_STATUSES[index], context)
-                imgui.table_next_column()
-                if imgui.small_button("Details", test_id=f"{widget_key}.details"):
-                    self._details_key = key
-            imgui.end_table()
+        else:
+            self._render_identity_table(rows, context, tag, can_edit, compact)
         selected = next((row for row in rows if (tag, self.identity_type, str(row.get("identity_id") or "")) == self._details_key), None)
         self._details_row = selected if compact else None
         if selected is not None and not compact:
-            imgui.separator()
-            imgui.text_wrapped(f"Source details: {selected.get('display_name') or selected.get('identity_id')}")
-            year = selected.get("source_year") or 0
-            imgui.text(f"Source year: {year if year else 'Not recorded'}")
-            imgui.text_wrapped(f"Reference: {selected.get('source_reference') or 'Not recorded'}")
-            imgui.text_wrapped(f"Method / note: {selected.get('source_note') or 'Normalized bundled gameplay estimate; methodology not recorded.'}")
-            if selected.get("is_other_bucket"):
-                imgui.text_wrapped("Other combines unspecified groups. Its legal status is read-only.")
+            self._render_selected_details(selected)
         if context.net_client is not None and not compact:
-            results = getattr(getattr(state, "journal", None), "command_results", [])
-            result = next((row for row in reversed(results)
-                           if str(row.get("player_id") or "") == str(context.net_client.player_id)
-                           and row.get("action_type") == "ActionSetCountryIdentityPolicy"), None)
-            if result:
-                imgui.text_wrapped(f"Latest policy result: {result.get('status')} · {result.get('reason', '')}")
+            self._render_latest_policy_result(state, context)
+
+    def _render_identity_table(self, rows, context, tag: str, can_edit: bool, compact: bool) -> None:
+        if not imgui.begin_table("identity_groups", 4, imgui.TableFlags_.row_bg):
+            return
+        imgui.table_setup_column("Group", imgui.TableColumnFlags_.width_stretch)
+        imgui.table_setup_column("Share", imgui.TableColumnFlags_.width_fixed, 50 if compact else 65)
+        imgui.table_setup_column("Status", imgui.TableColumnFlags_.width_fixed, 100 if compact else 115)
+        imgui.table_setup_column("Source", imgui.TableColumnFlags_.width_fixed, 48 if compact else 64)
+        imgui.table_headers_row()
+        for row in rows:
+            identity_id = str(row.get("identity_id") or "")
+            key = (tag, self.identity_type, identity_id)
+            widget_key = f"identity.{tag}.{self.identity_type}.{identity_id}"
+            imgui.table_next_row()
+            imgui.table_next_column()
+            imgui.text_wrapped(str(row.get("display_name") or identity_id))
+            imgui.table_next_column()
+            imgui.text(f"{self._share(row.get('population_share')):.1f}%")
+            imgui.table_next_column()
+            status = self._draft.status(row) if self._draft is not None else str(row.get("legal_status") or "legal").casefold()
+            aggregate = bool(row.get("is_other_bucket"))
+            imgui.begin_disabled(not can_edit or aggregate)
+            imgui.set_next_item_width(-1)
+            changed, index = imgui.combo(
+                "##status",
+                IDENTITY_STATUSES.index(status) if status in IDENTITY_STATUSES else 1,
+                [value.title() for value in IDENTITY_STATUSES],
+                test_id=f"{widget_key}.status",
+            )
+            imgui.end_disabled()
+            if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+                imgui.set_tooltip(
+                    "Other is an aggregate of unspecified groups; its status cannot be changed."
+                    if aggregate
+                    else STATUS_HELP.get(status, "Unknown policy status.")
+                )
+            if changed and can_edit and not aggregate:
+                self.request_policy(rows, row, IDENTITY_STATUSES[index], context)
+            imgui.table_next_column()
+            if imgui.small_button("Details", test_id=f"{widget_key}.details"):
+                self._details_key = key
+        imgui.end_table()
+
+    def _render_selected_details(self, selected: dict) -> None:
+        imgui.separator()
+        imgui.text_wrapped(f"Source details: {selected.get('display_name') or selected.get('identity_id')}")
+        year = selected.get("source_year") or 0
+        imgui.text(f"Source year: {year if year else 'Not recorded'}")
+        imgui.text_wrapped(f"Reference: {selected.get('source_reference') or 'Not recorded'}")
+        imgui.text_wrapped(f"Method / note: {selected.get('source_note') or 'Normalized bundled gameplay estimate; methodology not recorded.'}")
+        if selected.get("is_other_bucket"):
+            imgui.text_wrapped("Other combines unspecified groups. Its legal status is read-only.")
+
+    def _render_latest_policy_result(self, state, context) -> None:
+        results = getattr(getattr(state, "journal", None), "command_results", [])
+        result = next(
+            (
+                row for row in reversed(results)
+                if str(row.get("player_id") or "") == str(context.net_client.player_id)
+                and row.get("action_type") == "ActionSetCountryIdentityPolicy"
+            ),
+            None,
+        )
+        if result:
+            imgui.text_wrapped(f"Latest policy result: {result.get('status')} · {result.get('reason', '')}")
 
     def _render_source_rows(self, rows, context, tag, can_edit):
         for row in rows:

@@ -527,45 +527,19 @@ def rounded_population(value: float) -> int:
     return math.floor(value + 0.5)
 
 
-def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[str, int]:
-    regions, population_rows = load_region_roster()
-    population_overrides = load_region_population_overrides(regions)
-    region_indexes = build_region_index_image(regions)
-    region_count = len(regions)
-
-    total = np.zeros(region_count + 1, dtype=np.float64)
-    children = np.zeros(region_count + 1, dtype=np.float64)
-    older = np.zeros(region_count + 1, dtype=np.float64)
-    coverage = np.zeros(region_count + 1, dtype=np.int64)
-    source_by_region: dict[int, str] = {}
-    spatial_factor_by_region: dict[int, float] = {}
-    raster_provenance: list[dict[str, str | int]] = []
-
-    candidates_by_region: dict[int, tuple[str, ...]] = {}
-    for index, region in enumerate(regions, start=1):
-        primary = region_source_iso3(region)
-        candidates = dict.fromkeys((
-            primary,
-            region["owner"],
-            *REGION_SOURCE_FALLBACKS.get(region["owner"], ()),
-        ))
-        candidates_by_region[index] = tuple(candidates)
-    all_sources = sorted({
-        source
-        for candidates in candidates_by_region.values()
-        for source in candidates
-        if source != "UMI"
-    })
-    if iso3_filter:
-        unknown = iso3_filter - set(all_sources)
-        if unknown:
-            raise ValueError(f"Unknown source country code(s): {sorted(unknown)}")
-        source_codes = sorted(iso3_filter)
-    else:
-        source_codes = all_sources
-
+def _aggregate_all_sources(
+    source_codes: list[str],
+    candidates_by_region: dict[int, tuple[str, ...]],
+    region_count: int,
+    region_indexes: np.ndarray,
+) -> tuple[
+    dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
+    dict[str, float],
+    list[dict[str, str | int]],
+]:
     results_by_source: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
     spatial_factor_by_source: dict[str, float] = {}
+    raster_provenance: list[dict[str, str | int]] = []
     for source_number, source_iso3 in enumerate(source_codes, start=1):
         print(f"[{source_number}/{len(source_codes)}] Downloading and aggregating WorldPop {source_iso3}…", flush=True)
         (
@@ -627,31 +601,30 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
             f"source total {rounded_population(raw_total):,}; reconciliation {spatial_factor:.4f}x",
             flush=True,
         )
+    return results_by_source, spatial_factor_by_source, raster_provenance
 
-    for region_index, candidates in candidates_by_region.items():
-        for candidate in candidates:
-            candidate_result = results_by_source.get(candidate)
-            if candidate_result is None or candidate_result[3][region_index] == 0:
-                continue
-            candidate_total, candidate_children, candidate_older, candidate_coverage = candidate_result
-            total[region_index] = candidate_total[region_index]
-            children[region_index] = candidate_children[region_index]
-            older[region_index] = candidate_older[region_index]
-            coverage[region_index] = candidate_coverage[region_index]
-            source_by_region[region_index] = candidate
-            spatial_factor_by_region[region_index] = spatial_factor_by_source[candidate]
-            break
 
-    adjusted_children, working_age, adjusted_older, reconciliation = partition_population_cohorts(
-        total, children, older
-    )
+def _populate_region_rows(
+    regions: list[dict[str, str]],
+    population_rows: list[dict[str, str | int]],
+    population_overrides: dict[str, dict[str, str | int]],
+    source_by_region: dict[int, str],
+    spatial_factor_by_region: dict[int, float],
+    coverage: np.ndarray,
+    adjusted_children: np.ndarray,
+    working_age: np.ndarray,
+    adjusted_older: np.ndarray,
+    reconciliation: np.ndarray,
+) -> tuple[list[dict[str, str | int | float]], dict[str, int]]:
     population_by_hex = {row["hex"].upper(): row for row in population_rows}
     region_provenance: list[dict[str, str | int | float]] = []
-    filled_count = 0
-    retained_count = 0
-    antarctic_zero_count = 0
-    override_count = 0
-    assumed_zero_territory_count = 0
+    counts = {
+        "worldpop_regions": 0,
+        "retained_unverified": 0,
+        "antarctica_zero": 0,
+        "override_count": 0,
+        "assumed_zero_territory": 0,
+    }
 
     for index, region in enumerate(regions, start=1):
         hex_value = region["hex"].upper()
@@ -682,7 +655,7 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
                 method += " Region sums were proportionally reconciled to the WorldPop source-country raster total."
             if reconciliation[index] < 1.0:
                 method += " Child and older cohorts were proportionally reconciled to the total raster."
-            filled_count += 1
+            counts["worldpop_regions"] += 1
         elif hex_value in population_overrides:
             override = population_overrides[hex_value]
             cell_count = 0
@@ -696,9 +669,9 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
             source_url = str(override["source_url"])
             method = str(override["method"])
             observation_year = int(override["year"])
-            override_count += 1
+            counts["override_count"] += 1
             if status == "assumed_zero_uninhabited_territory":
-                assumed_zero_territory_count += 1
+                counts["assumed_zero_territory"] += 1
         elif region["owner"] == "ATA":
             cohort_values = (0, 0, 0)
             for field, value in zip(("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True):
@@ -708,7 +681,7 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
             doi = ""
             source_url = ""
             method = "Set to zero for the non-permanently inhabited Antarctic region; no WorldPop 1km file is published."
-            antarctic_zero_count += 1
+            counts["antarctica_zero"] += 1
         else:
             cohort_values = tuple(int(population_row[field]) for field in ("pop_14", "pop_15_64", "pop_65"))
             status = "retained_unverified_legacy_baseline"
@@ -716,7 +689,7 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
             doi = ""
             source_url = ""
             method = "No WorldPop source cell was mapped to this region; existing values were retained and remain unverified."
-            retained_count += 1
+            counts["retained_unverified"] += 1
 
         region_provenance.append({
             "hex": hex_value,
@@ -735,6 +708,78 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
             "source_url": source_url,
             "method": method,
         })
+    return region_provenance, counts
+
+
+def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[str, int]:
+    regions, population_rows = load_region_roster()
+    population_overrides = load_region_population_overrides(regions)
+    region_indexes = build_region_index_image(regions)
+    region_count = len(regions)
+
+    total = np.zeros(region_count + 1, dtype=np.float64)
+    children = np.zeros(region_count + 1, dtype=np.float64)
+    older = np.zeros(region_count + 1, dtype=np.float64)
+    coverage = np.zeros(region_count + 1, dtype=np.int64)
+    source_by_region: dict[int, str] = {}
+    spatial_factor_by_region: dict[int, float] = {}
+
+    candidates_by_region: dict[int, tuple[str, ...]] = {}
+    for index, region in enumerate(regions, start=1):
+        primary = region_source_iso3(region)
+        candidates = dict.fromkeys((
+            primary,
+            region["owner"],
+            *REGION_SOURCE_FALLBACKS.get(region["owner"], ()),
+        ))
+        candidates_by_region[index] = tuple(candidates)
+    all_sources = sorted({
+        source
+        for candidates in candidates_by_region.values()
+        for source in candidates
+        if source != "UMI"
+    })
+    if iso3_filter:
+        unknown = iso3_filter - set(all_sources)
+        if unknown:
+            raise ValueError(f"Unknown source country code(s): {sorted(unknown)}")
+        source_codes = sorted(iso3_filter)
+    else:
+        source_codes = all_sources
+
+    results_by_source, spatial_factor_by_source, raster_provenance = _aggregate_all_sources(
+        source_codes, candidates_by_region, region_count, region_indexes
+    )
+
+    for region_index, candidates in candidates_by_region.items():
+        for candidate in candidates:
+            candidate_result = results_by_source.get(candidate)
+            if candidate_result is None or candidate_result[3][region_index] == 0:
+                continue
+            candidate_total, candidate_children, candidate_older, candidate_coverage = candidate_result
+            total[region_index] = candidate_total[region_index]
+            children[region_index] = candidate_children[region_index]
+            older[region_index] = candidate_older[region_index]
+            coverage[region_index] = candidate_coverage[region_index]
+            source_by_region[region_index] = candidate
+            spatial_factor_by_region[region_index] = spatial_factor_by_source[candidate]
+            break
+
+    adjusted_children, working_age, adjusted_older, reconciliation = partition_population_cohorts(
+        total, children, older
+    )
+    region_provenance, counts = _populate_region_rows(
+        regions,
+        population_rows,
+        population_overrides,
+        source_by_region,
+        spatial_factor_by_region,
+        coverage,
+        adjusted_children,
+        working_age,
+        adjusted_older,
+        reconciliation,
+    )
 
     if not dry_run:
         write_tsv(REGION_POPULATION_TABLE, REGION_POPULATION_FIELDS, population_rows)
@@ -744,11 +789,11 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
 
     return {
         "regions": region_count,
-        "worldpop_regions": filled_count,
-        "curated_regions": override_count - assumed_zero_territory_count,
-        "retained_unverified": retained_count,
-        "antarctica_zero": antarctic_zero_count,
-        "assumed_zero_territory": assumed_zero_territory_count,
+        "worldpop_regions": counts["worldpop_regions"],
+        "curated_regions": counts["override_count"] - counts["assumed_zero_territory"],
+        "retained_unverified": counts["retained_unverified"],
+        "antarctica_zero": counts["antarctica_zero"],
+        "assumed_zero_territory": counts["assumed_zero_territory"],
         "rasters": sum(row["status"] == "verified" for row in raster_provenance),
         "missing_rasters": sum(row["status"] == "not_published" for row in raster_provenance),
     }

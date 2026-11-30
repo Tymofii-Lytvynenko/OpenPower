@@ -83,6 +83,239 @@ class RecognitionSystem(ISystem):
     def dependencies(self) -> list[str]:
         return ["base.diplomacy"]
 
+    def _withdraw_lost_region_cases(
+        self,
+        state: GameState,
+        cases: list[dict[str, Any]],
+        statuses_by_claim: dict[str, list[dict[str, Any]]],
+        events: list[Any],
+        messages: list[dict[str, Any]],
+        news: list[dict[str, Any]],
+        now: int,
+    ) -> tuple[bool, bool, bool, bool]:
+        case_rows_changed = status_rows_changed = messages_changed = news_changed = False
+        for case in sorted(cases, key=lambda row: str(row.get("id") or "")):
+            if case.get("status") not in {"pending", "passed"}:
+                continue
+            region = self._region(state, int(case.get("region_id") or 0))
+            claimant = self._tag(case.get("claimant_id"))
+            if region is None or self._tag(region.get("owner")) != claimant or self._tag(region.get("controller")) != claimant:
+                case["status"] = "withdrawn"
+                case["resolved_at_minute"] = now
+                case["reason"] = "Claimant no longer owns and controls the region."
+                case_rows_changed = True
+                for status in statuses_by_claim.get(str(case.get("annexation_claim_id") or ""), ()):
+                    if status.get("status") == "recognized":
+                        status["status"] = "withdrawn"
+                        status["withdrawn_at_minute"] = now
+                        status["reason"] = case["reason"]
+                        status_rows_changed = True
+                events.append(
+                    EventRecognitionWithdrawn(
+                        case_id=str(case["id"]),
+                        region_id=int(case.get("region_id") or 0),
+                        claimant_id=claimant,
+                        at_minute=now,
+                    )
+                )
+                messages_changed |= self._notify(
+                    state,
+                    messages,
+                    news,
+                    message_id=self._new_id(state, "recognition-withdrawn"),
+                    headline=f"Recognition withdrawn for region {case['region_id']}",
+                    body="Recognition ended because the claimant no longer owns and controls the region.",
+                    category="diplomacy",
+                    country_ids=(claimant, self._tag(case.get("former_owner_id"))),
+                    now=now,
+                )
+                news_changed = True
+        return case_rows_changed, status_rows_changed, messages_changed, news_changed
+
+    def _process_player_votes(
+        self,
+        state: GameState,
+        actions: list[ActionCastRecognitionVote],
+        case_by_id: dict[str, dict[str, Any]],
+        votes: dict[str, dict[str, Any]],
+        events: list[Any],
+        messages: list[dict[str, Any]],
+        news: list[dict[str, Any]],
+        now: int,
+    ) -> tuple[bool, bool, bool]:
+        vote_rows_changed = messages_changed = news_changed = False
+        for action in actions:
+            result = self._cast_vote(
+                state,
+                action,
+                case_by_id,
+                votes,
+                events,
+                messages,
+                news,
+                now,
+                trusted_ai=False,
+            )
+            changed = result == "changed"
+            vote_rows_changed |= changed
+            messages_changed |= changed
+            news_changed |= changed
+        return vote_rows_changed, messages_changed, news_changed
+
+    def _cast_ai_votes(
+        self,
+        state: GameState,
+        cases: list[dict[str, Any]],
+        current_countries: set[str],
+        case_by_id: dict[str, dict[str, Any]],
+        votes: dict[str, dict[str, Any]],
+        events: list[Any],
+        messages: list[dict[str, Any]],
+        news: list[dict[str, Any]],
+        now: int,
+    ) -> bool:
+        vote_rows_changed = False
+        ai_policy = RecognitionAIPolicy(state)
+        for case in sorted(cases, key=lambda row: str(row.get("id") or "")):
+            if case.get("status") != "pending":
+                continue
+            for country_id in case.get("eligible_voters") or []:
+                country_id = self._tag(country_id)
+                if country_id not in current_countries or self._is_human_country(state, country_id):
+                    continue
+                vote_id = self._vote_id(str(case["id"]), country_id)
+                if vote_id in votes:
+                    continue
+                action = ActionCastRecognitionVote(
+                    player_id="AI_SYSTEM",
+                    case_id=str(case["id"]),
+                    country_tag=country_id,
+                    vote=ai_policy.vote(country_id, str(case["claimant_id"])),
+                )
+                result = self._cast_vote(
+                    state,
+                    action,
+                    case_by_id,
+                    votes,
+                    events,
+                    messages,
+                    news,
+                    now,
+                    trusted_ai=True,
+                )
+                vote_rows_changed |= result == "changed"
+        return vote_rows_changed
+
+    def _resolve_due_cases(
+        self,
+        state: GameState,
+        cases: list[dict[str, Any]],
+        votes: dict[str, dict[str, Any]],
+        statuses: list[dict[str, Any]],
+        events: list[Any],
+        messages: list[dict[str, Any]],
+        news: list[dict[str, Any]],
+        now: int,
+    ) -> tuple[bool, bool, bool, bool]:
+        case_rows_changed = status_rows_changed = messages_changed = news_changed = False
+        for case in sorted(cases, key=lambda row: str(row.get("id") or "")):
+            if case.get("status") != "pending" or int(case.get("deadline_at_minute") or 0) > now:
+                continue
+            voter_ids = tuple(self._tag(value) for value in case.get("eligible_voters") or [])
+            case_votes = [
+                votes[self._vote_id(str(case["id"]), voter_id)]["vote"]
+                for voter_id in voter_ids
+                if self._vote_id(str(case["id"]), voter_id) in votes
+            ]
+            yes_count = sum(value == "yes" for value in case_votes)
+            no_count = sum(value == "no" for value in case_votes)
+            abstain_count = sum(value == "abstain" for value in case_votes)
+            case["yes_votes"] = yes_count
+            case["no_votes"] = no_count
+            case["abstain_votes"] = abstain_count
+            case["resolved_at_minute"] = now
+            case["status"] = "passed" if yes_count > len(voter_ids) / 2 else "rejected"
+            case["reason"] = (
+                "Strict majority of the captured UN voter roster recognized the annexation."
+                if case["status"] == "passed"
+                else "The recognition vote did not reach a strict majority of the captured UN voter roster."
+            )
+            case_rows_changed = True
+            if case["status"] == "passed":
+                yes_voters = {
+                    voter_id
+                    for voter_id in voter_ids
+                    if self._vote_id(str(case["id"]), voter_id) in votes
+                    and votes[self._vote_id(str(case["id"]), voter_id)]["vote"] == "yes"
+                }
+                for voter_id in voter_ids:
+                    statuses.append(
+                        {
+                            "id": f"{case['id']}:{voter_id}",
+                            "annexation_claim_id": str(case["annexation_claim_id"]),
+                            "case_id": str(case["id"]),
+                            "region_id": int(case["region_id"]),
+                            "country_id": voter_id,
+                            "claimant_id": str(case["claimant_id"]),
+                            "status": "recognized" if voter_id in yes_voters else "not_recognized",
+                            "granted_at_minute": now,
+                            "withdrawn_at_minute": 0,
+                            "reason": "Voted in a recognition case that passed by strict majority.",
+                        }
+                    )
+                status_rows_changed = status_rows_changed or bool(voter_ids)
+            events.append(
+                EventRecognitionCaseResolved(
+                    case_id=str(case["id"]),
+                    region_id=int(case["region_id"]),
+                    status=str(case["status"]),
+                    yes_votes=yes_count,
+                    eligible_voters=len(voter_ids),
+                    at_minute=now,
+                )
+            )
+            messages_changed |= self._notify(
+                state,
+                messages,
+                news,
+                message_id=self._new_id(state, "recognition-resolved"),
+                headline=f"Recognition vote {case['status']} for region {case['region_id']}",
+                body=f"Claimant {case['claimant_id']}; votes: {yes_count} for, {no_count} against, {abstain_count} abstentions.",
+                category="diplomacy",
+                country_ids=(str(case["claimant_id"]), str(case["former_owner_id"])),
+                now=now,
+            )
+            news_changed = True
+        return case_rows_changed, status_rows_changed, messages_changed, news_changed
+
+    def _commit_recognition_tables(
+        self,
+        state: GameState,
+        cases: list[dict[str, Any]],
+        votes: dict[str, dict[str, Any]],
+        statuses: list[dict[str, Any]],
+        messages: list[dict[str, Any]],
+        news: list[dict[str, Any]],
+        events: list[Any],
+        *,
+        case_rows_changed: bool,
+        vote_rows_changed: bool,
+        status_rows_changed: bool,
+        messages_changed: bool,
+        news_changed: bool,
+    ) -> None:
+        if case_rows_changed:
+            state.update_table("recognition_cases", self._frame(state, "recognition_cases", cases))
+        if vote_rows_changed:
+            state.update_table("recognition_votes", self._frame(state, "recognition_votes", list(votes.values())))
+        if status_rows_changed:
+            state.update_table("regional_recognition_status", self._frame(state, "regional_recognition_status", statuses))
+        if messages_changed:
+            state.update_table("messages", self._frame(state, "messages", messages))
+        if news_changed:
+            state.update_table("news_items", self._frame(state, "news_items", news))
+        state.events.extend(events)
+
     def update(self, state: GameState, delta_time: float) -> None:
         required = {
             "countries",
@@ -127,64 +360,26 @@ class RecognitionSystem(ISystem):
             for value in state.tables["countries"].get_column("id").to_list()
         }
         needs_notifications = bool(regions_changed or claims_changed or case_due or actions)
-        messages = (
-            state.tables.get("messages", pl.DataFrame()).to_dicts()
-            if needs_notifications
-            else []
-        )
-        news = (
-            state.tables.get("news_items", pl.DataFrame()).to_dicts()
-            if needs_notifications
-            else []
-        )
+        messages = state.tables.get("messages", pl.DataFrame()).to_dicts() if needs_notifications else []
+        news = state.tables.get("news_items", pl.DataFrame()).to_dicts() if needs_notifications else []
         case_by_id = {str(row["id"]): row for row in cases}
         events: list[Any] = []
         statuses_by_claim: dict[str, list[dict[str, Any]]] = {}
         for status in statuses:
             if status.get("status") == "recognized":
                 statuses_by_claim.setdefault(str(status.get("annexation_claim_id") or ""), []).append(status)
-        case_rows_changed = False
-        vote_rows_changed = False
-        status_rows_changed = False
-        messages_changed = False
-        news_changed = False
+
+        case_rows_changed = vote_rows_changed = status_rows_changed = False
+        messages_changed = news_changed = False
 
         if regions_changed:
-            for case in sorted(cases, key=lambda row: str(row.get("id") or "")):
-                if case.get("status") not in {"pending", "passed"}:
-                    continue
-                region = self._region(state, int(case.get("region_id") or 0))
-                claimant = self._tag(case.get("claimant_id"))
-                if region is None or self._tag(region.get("owner")) != claimant or self._tag(region.get("controller")) != claimant:
-                    case["status"] = "withdrawn"
-                    case["resolved_at_minute"] = now
-                    case["reason"] = "Claimant no longer owns and controls the region."
-                    case_rows_changed = True
-                    for status in statuses_by_claim.get(str(case.get("annexation_claim_id") or ""), ()):
-                        if status.get("status") == "recognized":
-                            status["status"] = "withdrawn"
-                            status["withdrawn_at_minute"] = now
-                            status["reason"] = case["reason"]
-                            status_rows_changed = True
-                    event = EventRecognitionWithdrawn(
-                        case_id=str(case["id"]),
-                        region_id=int(case.get("region_id") or 0),
-                        claimant_id=claimant,
-                        at_minute=now,
-                    )
-                    events.append(event)
-                    messages_changed |= self._notify(
-                        state,
-                        messages,
-                        news,
-                        message_id=self._new_id(state, "recognition-withdrawn"),
-                        headline=f"Recognition withdrawn for region {case['region_id']}",
-                        body="Recognition ended because the claimant no longer owns and controls the region.",
-                        category="diplomacy",
-                        country_ids=(claimant, self._tag(case.get("former_owner_id"))),
-                        now=now,
-                    )
-                    news_changed = True
+            c_chg, s_chg, m_chg, n_chg = self._withdraw_lost_region_cases(
+                state, cases, statuses_by_claim, events, messages, news, now
+            )
+            case_rows_changed |= c_chg
+            status_rows_changed |= s_chg
+            messages_changed |= m_chg
+            news_changed |= n_chg
 
         opened_cases = self._open_completed_claims(state, cases, case_by_id, events, messages, news, now)
         if opened_cases:
@@ -192,133 +387,40 @@ class RecognitionSystem(ISystem):
             messages_changed = True
             news_changed = True
 
-        for action in actions:
-            result = self._cast_vote(
-                state,
-                action,
-                case_by_id,
-                votes,
-                events,
-                messages,
-                news,
-                now,
-                trusted_ai=False,
-            )
-            vote_rows_changed |= result == "changed"
-            messages_changed |= result == "changed"
-            news_changed |= result == "changed"
+        v_chg, m_chg, n_chg = self._process_player_votes(
+            state, actions, case_by_id, votes, events, messages, news, now
+        )
+        vote_rows_changed |= v_chg
+        messages_changed |= m_chg
+        news_changed |= n_chg
 
         if is_new_day or opened_cases:
-            ai_policy = RecognitionAIPolicy(state)
-            for case in sorted(cases, key=lambda row: str(row.get("id") or "")):
-                if case.get("status") != "pending":
-                    continue
-                for country_id in case.get("eligible_voters") or []:
-                    country_id = self._tag(country_id)
-                    if country_id not in current_countries or self._is_human_country(state, country_id):
-                        continue
-                    vote_id = self._vote_id(str(case["id"]), country_id)
-                    if vote_id in votes:
-                        continue
-                    action = ActionCastRecognitionVote(
-                        player_id="AI_SYSTEM",
-                        case_id=str(case["id"]),
-                        country_tag=country_id,
-                        vote=ai_policy.vote(country_id, str(case["claimant_id"])),
-                    )
-                    result = self._cast_vote(
-                        state,
-                        action,
-                        case_by_id,
-                        votes,
-                        events,
-                        messages,
-                        news,
-                        now,
-                        trusted_ai=True,
-                    )
-                    vote_rows_changed |= result == "changed"
+            vote_rows_changed |= self._cast_ai_votes(
+                state, cases, current_countries, case_by_id, votes, events, messages, news, now
+            )
 
-        for case in sorted(cases, key=lambda row: str(row.get("id") or "")):
-            if case.get("status") != "pending" or int(case.get("deadline_at_minute") or 0) > now:
-                continue
-            voter_ids = tuple(self._tag(value) for value in case.get("eligible_voters") or [])
-            case_votes = [
-                votes[self._vote_id(str(case["id"]), voter_id)]["vote"]
-                for voter_id in voter_ids
-                if self._vote_id(str(case["id"]), voter_id) in votes
-            ]
-            yes_count = sum(value == "yes" for value in case_votes)
-            no_count = sum(value == "no" for value in case_votes)
-            abstain_count = sum(value == "abstain" for value in case_votes)
-            case["yes_votes"] = yes_count
-            case["no_votes"] = no_count
-            case["abstain_votes"] = abstain_count
-            case["resolved_at_minute"] = now
-            case["status"] = "passed" if yes_count > len(voter_ids) / 2 else "rejected"
-            case["reason"] = (
-                "Strict majority of the captured UN voter roster recognized the annexation."
-                if case["status"] == "passed"
-                else "The recognition vote did not reach a strict majority of the captured UN voter roster."
-            )
-            case_rows_changed = True
-            if case["status"] == "passed":
-                yes_voters = {
-                    voter_id
-                    for voter_id in voter_ids
-                    if self._vote_id(str(case["id"]), voter_id) in votes
-                    and votes[self._vote_id(str(case["id"]), voter_id)]["vote"] == "yes"
-                }
-                for voter_id in voter_ids:
-                    status_id = f"{case['id']}:{voter_id}"
-                    status_row = {
-                        "id": status_id,
-                        "annexation_claim_id": str(case["annexation_claim_id"]),
-                        "case_id": str(case["id"]),
-                        "region_id": int(case["region_id"]),
-                        "country_id": voter_id,
-                        "claimant_id": str(case["claimant_id"]),
-                        "status": "recognized" if voter_id in yes_voters else "not_recognized",
-                        "granted_at_minute": now,
-                        "withdrawn_at_minute": 0,
-                        "reason": "Voted in a recognition case that passed by strict majority.",
-                    }
-                    statuses.append(status_row)
-                status_rows_changed = bool(voter_ids)
-            events.append(
-                EventRecognitionCaseResolved(
-                    case_id=str(case["id"]),
-                    region_id=int(case["region_id"]),
-                    status=str(case["status"]),
-                    yes_votes=yes_count,
-                    eligible_voters=len(voter_ids),
-                    at_minute=now,
-                )
-            )
-            messages_changed |= self._notify(
-                state,
-                messages,
-                news,
-                message_id=self._new_id(state, "recognition-resolved"),
-                headline=f"Recognition vote {case['status']} for region {case['region_id']}",
-                body=f"Claimant {case['claimant_id']}; votes: {yes_count} for, {no_count} against, {abstain_count} abstentions.",
-                category="diplomacy",
-                country_ids=(str(case["claimant_id"]), str(case["former_owner_id"])),
-                now=now,
-            )
-            news_changed = True
+        c_chg, s_chg, m_chg, n_chg = self._resolve_due_cases(
+            state, cases, votes, statuses, events, messages, news, now
+        )
+        case_rows_changed |= c_chg
+        status_rows_changed |= s_chg
+        messages_changed |= m_chg
+        news_changed |= n_chg
 
-        if case_rows_changed:
-            state.update_table("recognition_cases", self._frame(state, "recognition_cases", cases))
-        if vote_rows_changed:
-            state.update_table("recognition_votes", self._frame(state, "recognition_votes", list(votes.values())))
-        if status_rows_changed:
-            state.update_table("regional_recognition_status", self._frame(state, "regional_recognition_status", statuses))
-        if messages_changed:
-            state.update_table("messages", self._frame(state, "messages", messages))
-        if news_changed:
-            state.update_table("news_items", self._frame(state, "news_items", news))
-        state.events.extend(events)
+        self._commit_recognition_tables(
+            state,
+            cases,
+            votes,
+            statuses,
+            messages,
+            news,
+            events,
+            case_rows_changed=case_rows_changed,
+            vote_rows_changed=vote_rows_changed,
+            status_rows_changed=status_rows_changed,
+            messages_changed=messages_changed,
+            news_changed=news_changed,
+        )
 
         self._last_claim_revision = state.table_revisions.get("annexation_claims", 0)
         self._last_region_revision = state.table_revisions.get("regions", 0)
