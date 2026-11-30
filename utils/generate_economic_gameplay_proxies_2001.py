@@ -228,26 +228,43 @@ def _not_applicable_row(country_id: str, field: str) -> dict[str, str]:
     }
 
 
-def generate_rows(
-    *,
-    countries_path: Path = COUNTRIES_PATH,
-    economics_path: Path = ECONOMICS_PATH,
-    regions_pop_path: Path = REGIONS_POP_PATH,
-    population_provenance_path: Path = POPULATION_PROVENANCE_PATH,
+_CPI_PROXY_NOTES = {
+    "MCO": (
+        "France's 2001 WDI CPI is used as a gameplay proxy. Monaco's later official "
+        "statistical material references French CPI, but this does not establish a "
+        "Monaco-wide 2001 observation."
+    ),
+    "NRU": (
+        "Australia's 2001 WDI CPI is used because the 2001 CIA Factbook lists the "
+        "Australian dollar for Nauru. The Australian consumption basket is not a "
+        "Nauru CPI and local import prices can differ."
+    ),
+    "SSD": (
+        "Sudan's 2001 WDI CPI is used as a territory proxy. South Sudan was part of "
+        "Sudan in 2001, and the source does not report a separate South Sudan price basket."
+    ),
+    "VAT": (
+        "Italy's 2001 WDI CPI is used as a nearby-market gameplay proxy. It is not a "
+        "measured Vatican City consumer-price index."
+    ),
+    "PRK": (
+        "The median of 2001 WDI CPI rates for nearby China, Republic of Korea, Mongolia, "
+        "and Viet Nam is a scenario proxy. It cannot reconstruct a DPRK national CPI; "
+        "available DPRK basket estimates are not comparable all-items series."
+    ),
+}
+_DEFAULT_CPI_PROXY_NOTE = (
+    "The median of 2001 WDI CPI rates for Djibouti, Ethiopia, Kenya, Sudan, and Yemen "
+    "is a regional gameplay proxy. It is not a Somalia national all-items CPI."
+)
+
+
+def _build_gdp_proxy_rows(
+    economics: dict[str, dict[str, str]],
+    populations: dict[str, int],
+    population_provenance: dict[str, dict],
 ) -> list[dict[str, str]]:
-    country_ids = [row["id"].strip().upper() for row in _read_tsv(countries_path)]
-    if len(country_ids) != len(set(country_ids)):
-        raise ValueError("Duplicate game-country IDs")
-    economics = _read_economics(economics_path)
-    if set(country_ids) != set(economics):
-        raise ValueError("Economic table does not match the game-country roster")
-    populations = _read_population(regions_pop_path)
-    population_provenance = _read_population_provenance(population_provenance_path)
-
     rows: list[dict[str, str]] = []
-    for field in (GDP, GDP_PER_CAPITA, CPI, UNEMPLOYMENT):
-        rows.append(_not_applicable_row("ATA", field))
-
     # The GDP per-capita comparators are direct 2001 WDI values; regional
     # population provides the multiplier only for the total-GDP scenario proxy.
     gdp_pc_values = {}
@@ -287,6 +304,14 @@ def generate_rows(
                 " Italy's GDP-per-capita level does not measure Vatican City State's "
                 "institutional, visitor, or cross-border economic activity."
             )
+        per_capita_input = {
+            "country_id": peer_id,
+            "field": GDP_PER_CAPITA,
+            "value": _format(per_capita),
+            "source": per_capita_provenance.get("source"),
+            "source_url": per_capita_provenance.get("source_url"),
+            "observation_year": SCENARIO_YEAR,
+        }
         rows.append(
             _proxy_row(
                 country_id=target_id,
@@ -295,16 +320,7 @@ def generate_rows(
                 source_year="2001",
                 source_scope=f"{peer_id} country-level GDP per capita applied as a {target_id} proxy.",
                 method=f"Copy {peer_id} 2001 WDI GDP per capita as a territory/neighbour gameplay proxy.",
-                inputs=[
-                    {
-                        "country_id": peer_id,
-                        "field": GDP_PER_CAPITA,
-                        "value": _format(per_capita),
-                        "source": per_capita_provenance.get("source"),
-                        "source_url": per_capita_provenance.get("source_url"),
-                        "observation_year": SCENARIO_YEAR,
-                    }
-                ],
+                inputs=[per_capita_input],
                 confidence="very_low",
                 source_urls=[per_capita_provenance.get("source_url", "")],
                 note=per_capita_note,
@@ -321,17 +337,7 @@ def generate_rows(
                     f"population estimate for {target_id}."
                 ),
                 method=f"{peer_id} 2001 WDI GDP per capita × {target_id} 2001 scenario population.",
-                inputs=[
-                    {
-                        "country_id": peer_id,
-                        "field": GDP_PER_CAPITA,
-                        "value": _format(per_capita),
-                        "source": per_capita_provenance.get("source"),
-                        "source_url": per_capita_provenance.get("source_url"),
-                        "observation_year": SCENARIO_YEAR,
-                    },
-                    pop_inputs,
-                ],
+                inputs=[per_capita_input, pop_inputs],
                 confidence="very_low",
                 source_urls=[per_capita_provenance.get("source_url", ""), *pop_urls],
                 note=(
@@ -341,7 +347,11 @@ def generate_rows(
                 ),
             )
         )
+    return rows
 
+
+def _build_cpi_proxy_rows(economics: dict[str, dict[str, str]]) -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
     for target_id, model in CPI_MODELS.items():
         peer_values = []
         inputs = []
@@ -366,40 +376,8 @@ def generate_rows(
             else statistics.median(peer_values)
         )
         peers = ", ".join(model["peers"])
-        if target_id == "MCO":
-            note = (
-                "France's 2001 WDI CPI is used as a gameplay proxy. Monaco's later official "
-                "statistical material references French CPI, but this does not establish a "
-                "Monaco-wide 2001 observation."
-            )
-        elif target_id == "NRU":
-            note = (
-                "Australia's 2001 WDI CPI is used because the 2001 CIA Factbook lists the "
-                "Australian dollar for Nauru. The Australian consumption basket is not a "
-                "Nauru CPI and local import prices can differ."
-            )
+        if target_id == "NRU":
             peer_urls.append(NAURU_FACTBOOK_URL)
-        elif target_id == "SSD":
-            note = (
-                "Sudan's 2001 WDI CPI is used as a territory proxy. South Sudan was part of "
-                "Sudan in 2001, and the source does not report a separate South Sudan price basket."
-            )
-        elif target_id == "VAT":
-            note = (
-                "Italy's 2001 WDI CPI is used as a nearby-market gameplay proxy. It is not a "
-                "measured Vatican City consumer-price index."
-            )
-        elif target_id == "PRK":
-            note = (
-                "The median of 2001 WDI CPI rates for nearby China, Republic of Korea, Mongolia, "
-                "and Viet Nam is a scenario proxy. It cannot reconstruct a DPRK national CPI; "
-                "available DPRK basket estimates are not comparable all-items series."
-            )
-        else:
-            note = (
-                "The median of 2001 WDI CPI rates for Djibouti, Ethiopia, Kenya, Sudan, and Yemen "
-                "is a regional gameplay proxy. It is not a Somalia national all-items CPI."
-            )
         rows.append(
             _proxy_row(
                 country_id=target_id,
@@ -417,13 +395,17 @@ def generate_rows(
                 source_urls=[*peer_urls, MONACO_STATISTICS_URL]
                 if target_id == "MCO"
                 else peer_urls,
-                note=note,
+                note=_CPI_PROXY_NOTES.get(target_id, _DEFAULT_CPI_PROXY_NOTE),
             )
         )
+    return rows
 
-    # Andorra's 2001 Factbook edition gives a 0% rate but omits the reference
-    # year and labor-force definition; retain it as a low-confidence prior only.
-    rows.append(
+
+def _build_unemployment_proxy_rows(economics: dict[str, dict[str, str]]) -> list[dict[str, str]]:
+    vat_unemployment, vat_provenance = _historical_value(economics, "ITA", UNEMPLOYMENT)
+    return [
+        # Andorra's 2001 Factbook edition gives a 0% rate but omits the reference
+        # year and labor-force definition; retain it as a low-confidence prior only.
         _proxy_row(
             country_id="AND",
             field=UNEMPLOYMENT,
@@ -448,11 +430,7 @@ def generate_rows(
                 "observation year or labor-force definition. Kept as a scenario prior only; "
                 "not an observed 2001 ILO unemployment rate."
             ),
-        )
-    )
-
-    vat_unemployment, vat_provenance = _historical_value(economics, "ITA", UNEMPLOYMENT)
-    rows.append(
+        ),
         _proxy_row(
             country_id="VAT",
             field=UNEMPLOYMENT,
@@ -477,8 +455,33 @@ def generate_rows(
                 "City has no comparable resident labor-force series; many workers commute across "
                 "the border, so the value does not measure Vatican City unemployment."
             ),
-        )
-    )
+        ),
+    ]
+
+
+def generate_rows(
+    *,
+    countries_path: Path = COUNTRIES_PATH,
+    economics_path: Path = ECONOMICS_PATH,
+    regions_pop_path: Path = REGIONS_POP_PATH,
+    population_provenance_path: Path = POPULATION_PROVENANCE_PATH,
+) -> list[dict[str, str]]:
+    country_ids = [row["id"].strip().upper() for row in _read_tsv(countries_path)]
+    if len(country_ids) != len(set(country_ids)):
+        raise ValueError("Duplicate game-country IDs")
+    economics = _read_economics(economics_path)
+    if set(country_ids) != set(economics):
+        raise ValueError("Economic table does not match the game-country roster")
+    populations = _read_population(regions_pop_path)
+    population_provenance = _read_population_provenance(population_provenance_path)
+
+    rows: list[dict[str, str]] = [
+        _not_applicable_row("ATA", field)
+        for field in (GDP, GDP_PER_CAPITA, CPI, UNEMPLOYMENT)
+    ]
+    rows.extend(_build_gdp_proxy_rows(economics, populations, population_provenance))
+    rows.extend(_build_cpi_proxy_rows(economics))
+    rows.extend(_build_unemployment_proxy_rows(economics))
 
     core_by_id = economics
     for row in rows:

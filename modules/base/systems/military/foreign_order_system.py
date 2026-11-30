@@ -202,6 +202,162 @@ class ForeignOrderSystem(ISystem):
         self._apply_relation_penalty(state, buyer, seller)
         self._publish(state, order)
 
+    def _hold_order_if_changed(self, state, order, reason: str, now: int) -> None:
+        if order.get("reason") != reason:
+            order.update(reason=reason, updated_at_minute=now)
+            self._publish(state, order)
+
+    def _estimate_leg_duration(self, prepared_graph, has_geo_coordinates: bool, left_id: int, left_geo, right_id: int, right_geo):
+        edge_key = (left_id, right_id) if left_id < right_id else (right_id, left_id)
+        distance = prepared_graph.edge_distance_km.get(edge_key) if has_geo_coordinates else None
+        return (
+            self._duration.estimate_from_distance(distance)
+            if distance is not None
+            else self._duration.estimate_between(left_geo, right_geo)
+        )
+
+    def _plan_delivery_route(self, state, buyer: str, seller: str, origin, destination, regions, adjacency, has_geo_coordinates: bool, prepared_graph):
+        if prepared_graph is None:
+            prepared_graph = self._route_planner.prepare(regions, adjacency)
+        access_context = self._access.for_country(state, buyer)
+
+        def segment_minutes(left, right):
+            return self._estimate_leg_duration(
+                prepared_graph,
+                has_geo_coordinates,
+                int(left.get("id") or 0),
+                self._coordinate(left),
+                int(right.get("id") or 0),
+                self._coordinate(right),
+            )
+
+        route = self._route_planner.plan(
+            int(origin.get("id") or 0),
+            int(destination.get("id") or 0),
+            prepared_graph.region_by_id.values(),
+            adjacency,
+            lambda row, final: self._foreign_route_access(access_context, buyer, seller, row, final),
+            segment_cost=segment_minutes,
+            prepared_graph=prepared_graph,
+        )
+        return route, prepared_graph
+
+    def _spawn_delivered_unit(self, order, buyer: str, design, quantity: int, cost: float, origin, destination, route, prepared_graph, has_geo_coordinates: bool, existing_ids: set[str], now: int):
+        unit_type = str(design.get("class_name") or "army").strip().lower().replace(" ", "_")
+        unit_id = self._unique_id(f"foreign-{order['id']}", existing_ids)
+        origin_id = int(origin.get("id") or 0)
+        destination_id = int(destination.get("id") or 0)
+        geo = self._coordinate(origin)
+        new_unit = self._unit_factory.create(
+            unit_id, buyer, unit_type, quantity, origin_id, geo, now,
+            design_id=str(order.get("design_id")), training_level="Recruit",
+        )
+        target_geo = self._coordinate(destination)
+        is_moving = len(route.region_ids) > 1
+        first_region_id = route.region_ids[1] if is_moving else destination_id
+        first_region = prepared_graph.region_by_id.get(first_region_id, destination)
+        first_geo = self._coordinate(first_region)
+        duration = self._estimate_leg_duration(
+            prepared_graph, has_geo_coordinates, origin_id, geo, first_region_id, first_geo
+        )
+        new_unit.update(
+            production_order_id="",
+            foreign_order_id=str(order["id"]),
+            original_cost=cost,
+            source_region_id=origin_id,
+            source_latitude=geo.latitude,
+            source_longitude=geo.longitude,
+            target_region_id=first_region_id,
+            target_latitude=first_geo.latitude,
+            target_longitude=first_geo.longitude,
+            departed_at_minute=now,
+            arrival_at_minute=now + duration,
+            is_moving=is_moving,
+            current_region_id=0 if is_moving else destination_id,
+            unit_lifecycle="in_transit" if is_moving else "available",
+        )
+        route_row = None
+        if is_moving:
+            route_row = {
+                "unit_id": unit_id,
+                "owner_country_id": buyer,
+                "source_region_id": origin_id,
+                "destination_region_id": destination_id,
+                "route_region_ids": list(route.region_ids),
+                "route_index": 1,
+                "destination_latitude": target_geo.latitude,
+                "destination_longitude": target_geo.longitude,
+                "has_custom_destination": False,
+                "is_naval_invasion": False,
+                "status": "in_transit",
+                "rejection_reason": "",
+                "updated_at_minute": now,
+            }
+        return new_unit, route_row
+
+    def _deliver_single_order(self, state, order, countries, regions, adjacency, has_geo_coordinates: bool, units, existing_ids: set[str], routes, route_frame, prepared_graph, now: int):
+        buyer, seller = self._tag(order.get("buyer_country_id")), self._tag(order.get("seller_country_id"))
+        if not self._eligible(state, buyer, seller) or not self._seller_accepts(state, seller):
+            order.update(status="cancelled", reason="The contract is no longer legally eligible.", updated_at_minute=now)
+            self._publish(state, order)
+            return prepared_graph
+        buyer_row = next((row for row in countries if self._tag(row.get("id")) == buyer), None)
+        seller_row = next((row for row in countries if self._tag(row.get("id")) == seller), None)
+        design = self._design(state, str(order.get("design_id")), seller)
+        if buyer_row is None or seller_row is None or design is None:
+            order.update(status="cancelled", reason="A party or the contracted design is no longer available.", updated_at_minute=now)
+            self._publish(state, order)
+            return prepared_graph
+        price, cost, quantity = self._finite(order.get("price")), self._finite(order.get("production_cost")), int(order.get("quantity") or 0)
+        if not self._demilitarization_policy.can_add(state, buyer, quantity, unit_rows=units):
+            self._hold_order_if_changed(state, order, "Delivery is held by an active demilitarization limit.", now)
+            return prepared_graph
+        if self._finite(buyer_row.get("money_reserves")) < price:
+            order.update(reason="Buyer funds are insufficient at delivery.", updated_at_minute=now)
+            return prepared_graph
+        design_domain = get_role_profile(design.get("class_name") or "army", design.get("domain")).domain
+        origin = self._home_region(state, seller)
+        destination = self._deployment_region(state, buyer, design_domain)
+        if origin is None or destination is None or regions is None:
+            self._hold_order_if_changed(state, order, "A valid seller origin or buyer deployment region is unavailable.", now)
+            return prepared_graph
+        route, prepared_graph = self._plan_delivery_route(
+            state, buyer, seller, origin, destination, regions, adjacency, has_geo_coordinates, prepared_graph
+        )
+        if not route.is_valid:
+            self._hold_order_if_changed(state, order, route.rejection_reason, now)
+            return prepared_graph
+        if len(route.region_ids) > 1 and route_frame is None:
+            self._hold_order_if_changed(state, order, "The shared movement route table is unavailable; delivery remains blocked.", now)
+            return prepared_graph
+        buyer_row["money_reserves"] = self._finite(buyer_row.get("money_reserves")) - price
+        seller_row["money_reserves"] = self._finite(seller_row.get("money_reserves")) + price - cost
+        buyer_row["military_count"] = int(buyer_row.get("military_count") or 0) + quantity
+        new_unit, route_row = self._spawn_delivered_unit(
+            order, buyer, design, quantity, cost, origin, destination, route, prepared_graph, has_geo_coordinates, existing_ids, now
+        )
+        unit_id = new_unit["id"]
+        units.append(new_unit)
+        existing_ids.add(unit_id)
+        if route_row is not None:
+            routes.append(route_row)
+        order.update(
+            status="in_transit" if new_unit["is_moving"] else "delivered",
+            unit_ids=[unit_id],
+            route_region_ids=list(route.region_ids),
+            destination_region_id=int(destination.get("id") or 0),
+            payment_status="settled",
+            ownership_transferred_at_minute=now,
+            reason=(
+                "Paid and dispatched; ownership transferred and delivery is in transit."
+                if new_unit["is_moving"]
+                else "Paid, transferred, and delivered at the deployment destination."
+            ),
+            updated_at_minute=now,
+        )
+        self._publish(state, order)
+        return prepared_graph
+
     def _deliver_due_orders(self, state, orders):
         now = int(state.time.total_minutes)
         if not any(
@@ -214,7 +370,6 @@ class ForeignOrderSystem(ISystem):
         if countries_frame is None or "units" not in state.tables:
             return
         countries = countries_frame.to_dicts()
-        designs = state.tables.get("unit_designs")
         regions = state.tables.get("regions")
         units_frame = state.tables.get("units")
         units = [] if units_frame is None else units_frame.to_dicts()
@@ -222,150 +377,15 @@ class ForeignOrderSystem(ISystem):
         route_frame = state.tables.get("unit_movement_routes")
         routes = [] if route_frame is None else route_frame.to_dicts()
         adjacency = state.tables.get("region_adjacency")
-        has_geo_coordinates = regions is not None and {
-            "latitude",
-            "longitude",
-        }.issubset(regions.columns)
+        has_geo_coordinates = regions is not None and {"latitude", "longitude"}.issubset(regions.columns)
         prepared_graph = None
         for order in orders:
             if order.get("status") != "in_production" or now < int(order.get("due_at_minute") or 0):
                 continue
-            buyer, seller = self._tag(order.get("buyer_country_id")), self._tag(order.get("seller_country_id"))
-            if not self._eligible(state, buyer, seller) or not self._seller_accepts(state, seller):
-                order.update(status="cancelled", reason="The contract is no longer legally eligible.", updated_at_minute=now)
-                self._publish(state, order)
-                continue
-            buyer_row = next((row for row in countries if self._tag(row.get("id")) == buyer), None)
-            seller_row = next((row for row in countries if self._tag(row.get("id")) == seller), None)
-            design = self._design(state, str(order.get("design_id")), seller)
-            if buyer_row is None or seller_row is None or design is None:
-                order.update(status="cancelled", reason="A party or the contracted design is no longer available.", updated_at_minute=now)
-                self._publish(state, order)
-                continue
-            price, cost, quantity = self._finite(order.get("price")), self._finite(order.get("production_cost")), int(order.get("quantity") or 0)
-            if not self._demilitarization_policy.can_add(
-                state,
-                buyer,
-                quantity,
-                unit_rows=units,
-            ):
-                reason = "Delivery is held by an active demilitarization limit."
-                if order.get("reason") != reason:
-                    order.update(reason=reason, updated_at_minute=now)
-                    self._publish(state, order)
-                continue
-            if self._finite(buyer_row.get("money_reserves")) < price:
-                order.update(reason="Buyer funds are insufficient at delivery.", updated_at_minute=now)
-                continue
-            design_domain = get_role_profile(design.get("class_name") or "army", design.get("domain")).domain
-            origin = self._home_region(state, seller)
-            destination = self._deployment_region(state, buyer, design_domain)
-            if origin is None or destination is None or regions is None:
-                reason = "A valid seller origin or buyer deployment region is unavailable."
-                if order.get("reason") != reason:
-                    order.update(reason=reason, updated_at_minute=now)
-                    self._publish(state, order)
-                continue
-            if prepared_graph is None:
-                prepared_graph = self._route_planner.prepare(regions, adjacency)
-            access_context = self._access.for_country(state, buyer)
-
-            def segment_minutes(left, right):
-                left_id = int(left.get("id") or 0)
-                right_id = int(right.get("id") or 0)
-                edge_key = (left_id, right_id) if left_id < right_id else (right_id, left_id)
-                distance = (
-                    prepared_graph.edge_distance_km.get(edge_key)
-                    if has_geo_coordinates
-                    else None
-                )
-                return (
-                    self._duration.estimate_from_distance(distance)
-                    if distance is not None
-                    else self._duration.estimate_between(self._coordinate(left), self._coordinate(right))
-                )
-
-            route = self._route_planner.plan(
-                int(origin.get("id") or 0),
-                int(destination.get("id") or 0),
-                prepared_graph.region_by_id.values(),
-                adjacency,
-                lambda row, final: self._foreign_route_access(access_context, buyer, seller, row, final),
-                segment_cost=segment_minutes,
-                prepared_graph=prepared_graph,
+            prepared_graph = self._deliver_single_order(
+                state, order, countries, regions, adjacency, has_geo_coordinates,
+                units, existing_ids, routes, route_frame, prepared_graph, now,
             )
-            if not route.is_valid:
-                if order.get("reason") != route.rejection_reason:
-                    order.update(reason=route.rejection_reason, updated_at_minute=now)
-                    self._publish(state, order)
-                continue
-            if len(route.region_ids) > 1 and route_frame is None:
-                reason = "The shared movement route table is unavailable; delivery remains blocked."
-                if order.get("reason") != reason:
-                    order.update(reason=reason, updated_at_minute=now)
-                    self._publish(state, order)
-                continue
-            buyer_row["money_reserves"] = self._finite(buyer_row.get("money_reserves")) - price
-            seller_row["money_reserves"] = self._finite(seller_row.get("money_reserves")) + price - cost
-            buyer_row["military_count"] = int(buyer_row.get("military_count") or 0) + quantity
-            unit_type = str(design.get("class_name") or "army").strip().lower().replace(" ", "_")
-            unit_id = self._unique_id(f"foreign-{order['id']}", existing_ids)
-            geo = self._coordinate(origin)
-            new_unit = self._unit_factory.create(unit_id, buyer, unit_type, quantity, int(origin.get("id") or 0), geo, now, design_id=str(order.get("design_id")), training_level="Recruit")
-            target_geo = self._coordinate(destination)
-            first_region_id = route.region_ids[1] if len(route.region_ids) > 1 else int(destination.get("id") or 0)
-            first_region = prepared_graph.region_by_id.get(first_region_id, destination)
-            first_geo = self._coordinate(first_region)
-            first_edge_key = (
-                (int(origin.get("id") or 0), first_region_id)
-                if int(origin.get("id") or 0) < first_region_id
-                else (first_region_id, int(origin.get("id") or 0))
-            )
-            first_edge_distance = (
-                prepared_graph.edge_distance_km.get(first_edge_key)
-                if has_geo_coordinates
-                else None
-            )
-            duration = (
-                self._duration.estimate_from_distance(first_edge_distance)
-                if first_edge_distance is not None
-                else self._duration.estimate_between(geo, first_geo)
-            )
-            new_unit.update(
-                production_order_id="", foreign_order_id=str(order["id"]), original_cost=cost,
-                source_region_id=int(origin.get("id") or 0),
-                source_latitude=geo.latitude, source_longitude=geo.longitude,
-                target_region_id=first_region_id, target_latitude=first_geo.latitude,
-                target_longitude=first_geo.longitude, departed_at_minute=now,
-                arrival_at_minute=now + duration, is_moving=len(route.region_ids) > 1,
-                current_region_id=0 if len(route.region_ids) > 1 else int(destination.get("id") or 0),
-                unit_lifecycle="in_transit" if len(route.region_ids) > 1 else "available",
-            )
-            units.append(new_unit)
-            existing_ids.add(unit_id)
-            if new_unit["is_moving"]:
-                routes.append({
-                    "unit_id": unit_id, "owner_country_id": buyer,
-                    "source_region_id": int(origin.get("id") or 0), "destination_region_id": int(destination.get("id") or 0),
-                    "route_region_ids": list(route.region_ids), "route_index": 1,
-                    "destination_latitude": target_geo.latitude, "destination_longitude": target_geo.longitude,
-                    "has_custom_destination": False, "is_naval_invasion": False,
-                    "status": "in_transit", "rejection_reason": "",
-                    "updated_at_minute": now,
-                })
-            order.update(
-                status="in_transit" if new_unit["is_moving"] else "delivered",
-                unit_ids=[unit_id], route_region_ids=list(route.region_ids),
-                destination_region_id=int(destination.get("id") or 0),
-                payment_status="settled", ownership_transferred_at_minute=now,
-                reason=(
-                    "Paid and dispatched; ownership transferred and delivery is in transit."
-                    if new_unit["is_moving"]
-                    else "Paid, transferred, and delivered at the deployment destination."
-                ),
-                updated_at_minute=now,
-            )
-            self._publish(state, order)
         if countries != countries_frame.to_dicts():
             state.update_table("countries", pl.DataFrame(countries, schema=countries_frame.schema))
         if units_frame is not None and units != units_frame.to_dicts():
