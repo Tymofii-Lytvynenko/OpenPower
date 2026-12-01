@@ -224,12 +224,37 @@ class Engine:
         self._validate_runtime_state_contracts()
         return EngineStepResult(success=True, tick=next_tick)
 
+    _IMMUTABLE_TYPES = (type(None), bool, int, float, str, bytes, frozenset)
+
+    @staticmethod
+    def _fast_snapshot_value(value: Any) -> Any:
+        """Copy mutable system state without copy.deepcopy overhead on primitives/tuples."""
+        if isinstance(value, Engine._IMMUTABLE_TYPES):
+            return value
+        if isinstance(value, tuple):
+            if all(isinstance(item, Engine._IMMUTABLE_TYPES) for item in value):
+                return value
+            return tuple(Engine._fast_snapshot_value(item) for item in value)
+        if isinstance(value, list):
+            return [Engine._fast_snapshot_value(item) for item in value]
+        if isinstance(value, dict):
+            return {
+                Engine._fast_snapshot_value(k): Engine._fast_snapshot_value(v)
+                for k, v in value.items()
+            }
+        if isinstance(value, set):
+            if all(isinstance(item, Engine._IMMUTABLE_TYPES) for item in value):
+                return set(value)
+            return copy.deepcopy(value)
+        return copy.deepcopy(value)
+
+
     def _snapshot_mutable_system_state(self) -> dict[str, dict[str, Any]]:
         snapshots: dict[str, dict[str, Any]] = {}
         for system in self.execution_order:
             contract = runtime_state_contract(system)
             snapshots[system.id] = {
-                name: copy.deepcopy(getattr(system, name))
+                name: self._fast_snapshot_value(getattr(system, name))
                 for name, policy in contract.items()
                 if policy != SYSTEM_STATE_HELPER and hasattr(system, name)
             }
