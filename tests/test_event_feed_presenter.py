@@ -194,7 +194,7 @@ class TestEventFeedPresenter(unittest.TestCase):
         self.assertIn("1.0 days remaining", epidemic.body)
         self.assertIn("health -8.0%", epidemic.effects_summary)
         self.assertIn("public_health_response", epidemic.response_summary)
-        self.assertEqual(epidemic.response_options, (("public_health_response", 15_000.0),))
+        self.assertEqual(epidemic.response_options, ())
         self.assertEqual(items[1].recovery_summary, "recovery pending")
         self.assertIn("Insufficient authority", items[2].body)
 

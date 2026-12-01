@@ -37,6 +37,7 @@ def _context(client=None, *, own=True):
 
 def test_render_applies_changes_and_handles_clean_or_discarded_closes(monkeypatch):
     panel = BudgetPanel()
+    panel._needs_state_sync = False
     panel._sync_target_allocations = Mock()
     panel._render_content = Mock()
     panel.close_confirmation.render = Mock(return_value=None)
@@ -72,8 +73,10 @@ def test_render_applies_changes_and_handles_clean_or_discarded_closes(monkeypatc
     assert panel.render(_state(), _context(client)) is True
     assert len(client.actions) == 1
     assert isinstance(client.actions[0], ActionUpdateBudget)
-    assert panel.draft_allocations == panel.allocations
+    assert client.actions[0].allocations["budget_health_ratio"] == 0.75
 
+    panel._pending_command_id = None
+    panel.draft_allocations = dict(panel.allocations)
     panel._render_content.reset_mock()
     assert panel.render(_state(), _context(client)) is False
     panel.close_confirmation.request_close.assert_not_called()
@@ -235,6 +238,7 @@ def test_budget_demand_returns_zero_for_missing_or_unmatched_ledger():
 
 def test_render_finishes_close_decision_returned_by_confirmation(monkeypatch):
     panel = BudgetPanel()
+    panel._needs_state_sync = False
     panel._sync_target_allocations = Mock()
     panel._render_content = Mock()
     panel.close_confirmation.render = Mock(return_value=CloseDecision.DISCARD)

@@ -446,7 +446,9 @@ def test_submission_reconciliation_clears_confirmed_change_and_reports_rejection
         ],
     )
 
-    panel._reconcile_government_form_submission(rejected, context, "UKR")
+    context_without_notice, _ = _context(on_notice=None)
+    panel._notice.enqueue = lambda *args, **kwargs: notices.append((args, kwargs))
+    panel._reconcile_government_form_submission(rejected, context_without_notice, "UKR")
 
     assert panel._submitted_government_form_id is None
     assert notices[-1][0][1] == "A coalition is not eligible."
