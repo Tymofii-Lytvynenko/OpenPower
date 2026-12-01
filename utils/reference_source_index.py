@@ -34,7 +34,7 @@ def _source_index(source_dir: Path) -> dict[str, Any]:
                 if identifiers:
                     base_classes[class_name].add(identifiers[-1].split("::")[-1])
     type_rows: list[dict[str, Any]] = []
-    for _path, text in texts.items():
+    for path, text in texts.items():
         type_name_pattern = re.compile(
             r'const\s+GString\s+(\w+)::TypeName\s*(?:'
             r'\(\s*L"([^"]+)"\s*\)|=\s*L"([^"]+)"'
