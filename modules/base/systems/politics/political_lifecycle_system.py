@@ -366,7 +366,7 @@ class PoliticalLifecycleSystem(ISystem):
             for column, delta, fallback in zip(
                 ("gvt_approval", "gvt_stability", "gvt_corruption"),
                 deltas,
-                (50.0, 50.0, 10.0),
+                (50.0, 50.0, 10.0), strict=False,
             ):
                 if delta == 0.0:
                     continue

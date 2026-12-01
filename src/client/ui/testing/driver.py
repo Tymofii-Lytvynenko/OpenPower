@@ -82,7 +82,7 @@ class UITestDriver:
         if widget.get("components"):
             if not isinstance(value, list) or len(value) != len(widget["components"]):
                 raise ValueError("Vector input requires one value per component.")
-            for component, entry in zip(widget["components"], value):
+            for component, entry in zip(widget["components"], value, strict=False):
                 self._context.item_input_value(imgui.test_engine.TestRef(component["imgui_id"]), entry)
             return
         if not widget["imgui_id"]:

@@ -530,7 +530,7 @@ class HistoryPanel:
                 span = high - low
                 points: list[tuple[float, float] | None] = []
                 minute_span = max(1.0, float(end_minute - start_minute))
-                for index, (row, value) in enumerate(zip(plotted_records, values)):
+                for index, (row, value) in enumerate(zip(plotted_records, values, strict=False)):
                     try:
                         minute_fraction = (
                             float(row.get("game_minute") or 0) - float(start_minute)
@@ -621,7 +621,7 @@ class HistoryPanel:
         points: list[tuple[float, float] | None], *, step: bool = False,
     ) -> list[tuple[tuple[float, float], tuple[float, float]]]:
         segments: list[tuple[tuple[float, float], tuple[float, float]]] = []
-        for left, right in zip(points, points[1:]):
+        for left, right in zip(points, points[1:], strict=False):
             if left is None or right is None:
                 continue
             if step:

@@ -196,7 +196,7 @@ class AdvisorSettingsPanel:
                 gml_id=f"{layout_root}/{label_component}",
             )
 
-            for domain, component in zip(self._DOMAINS, self._domain_components(row)):
+            for domain, component in zip(self._DOMAINS, self._domain_components(row), strict=False):
                 key = f"advisor_{domain}_{option}"
                 value = self._draft[key]
                 changed = imgui.invisible_button(

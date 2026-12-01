@@ -248,7 +248,7 @@ def depreciate_infrastructure_condition(
 def aggregate_weighted_values(values: Iterable[float], weights: Iterable[float]) -> float:
     pairs = [
         (bounded_ratio(value), float(weight))
-        for value, weight in zip(values, weights)
+        for value, weight in zip(values, weights, strict=False)
         if math.isfinite(float(weight)) and float(weight) > 0.0
     ]
     total_weight = sum(weight for _, weight in pairs)

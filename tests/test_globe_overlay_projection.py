@@ -39,7 +39,7 @@ class GlobeOverlayProjectionTest(unittest.TestCase):
         anchors = [(0.0, 180.0), (20.0, 170.0), (0.0, 0.0)]
         batched = self.projection.project_anchors(anchors, 800, 600)
         scalar = [self.projection.project_anchor(*anchor, 800, 600) for anchor in anchors]
-        for batch_point, scalar_point in zip(batched, scalar):
+        for batch_point, scalar_point in zip(batched, scalar, strict=False):
             if scalar_point is None:
                 self.assertIsNone(batch_point)
             else:

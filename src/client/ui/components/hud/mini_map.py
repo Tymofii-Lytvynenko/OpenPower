@@ -201,7 +201,7 @@ class MiniMapPanel:
              center_y + math.sin(index * math.tau / 12) * radius)
             for index in range(13)
         ]
-        for start, end in zip(points, points[1:]):
+        for start, end in zip(points, points[1:], strict=False):
             draw.add_line(start, end, color, 1.5)
         draw.add_line(
             (center_x + radius * 0.72, center_y + radius * 0.72),

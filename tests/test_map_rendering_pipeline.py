@@ -54,7 +54,7 @@ def test_region_map_data_lookup_timing_baseline(tmp_path: Path) -> None:
     random = np.random.default_rng(20261007)
     points = list(zip(
         random.integers(0, map_data.width, size=10_000),
-        random.integers(0, map_data.height, size=10_000),
+        random.integers(0, map_data.height, size=10_000), strict=False,
     ))
 
     for x, y in points:

@@ -152,7 +152,7 @@ def test_fifty_thousand_unit_projection_update_gate() -> None:
         _write_projection_rows(system, state, rows)
         write_samples_ms.append((time.perf_counter_ns() - started) / 1_000_000)
 
-    total_samples_ms = [projection + write for projection, write in zip(projection_samples_ms, write_samples_ms)]
+    total_samples_ms = [projection + write for projection, write in zip(projection_samples_ms, write_samples_ms, strict=False)]
     projection_median_ms = statistics.median(projection_samples_ms)
     projection_p95_ms = _percentile_95(projection_samples_ms)
     write_median_ms = statistics.median(write_samples_ms)

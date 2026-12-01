@@ -56,7 +56,7 @@ def suggest_country_profiles(
     values = {
         metric: {
             tag: _finite_float(row.get(profile_metric.column), default=profile_metric.default_value)
-            for tag, row in zip(tags, normalized)
+            for tag, row in zip(tags, normalized, strict=False)
         }
         for metric, profile_metric in PROFILE_METRICS.items()
     }
@@ -88,7 +88,7 @@ def suggest_country_profiles(
     }
 
     scored = []
-    for row, tag in zip(normalized, tags):
+    for row, tag in zip(normalized, tags, strict=False):
         distance = (
             sum(abs(wanted_ranks[metric] - ranks[metric][tag]) for metric in active_metrics)
             / len(active_metrics)

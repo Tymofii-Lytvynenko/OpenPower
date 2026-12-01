@@ -121,7 +121,7 @@ class UnitReservesPanel:
         groups_by_category: tuple[list[dict], ...],
         ui: GMLWidgets,
     ) -> None:
-        for label, slot, groups in zip(_CATEGORY_NAMES, self._quantity_slots(), groups_by_category):
+        for label, slot, groups in zip(_CATEGORY_NAMES, self._quantity_slots(), groups_by_category, strict=False):
             count = len(groups)
             ui.frame(slot)
             ui.text(
@@ -143,7 +143,7 @@ class UnitReservesPanel:
             return
 
         group_rect = session.rect_for(ui.path(tab_group))
-        for index, (label, groups) in enumerate(zip(_CATEGORY_NAMES, groups_by_category)):
+        for index, (label, groups) in enumerate(zip(_CATEGORY_NAMES, groups_by_category, strict=False)):
             button_rect = session.tab_button_rect(ui.path(tab_group), index)
             if button_rect is None:
                 continue

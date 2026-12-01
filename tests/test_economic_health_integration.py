@@ -217,7 +217,7 @@ def test_identical_policy_and_debt_inputs_produce_identical_economic_traces():
     first = run_trace()
     second = run_trace()
 
-    for first_table, second_table in zip(first[:5], second[:5]):
+    for first_table, second_table in zip(first[:5], second[:5], strict=False):
         assert first_table.equals(second_table)
     assert first[5] == second[5]
 

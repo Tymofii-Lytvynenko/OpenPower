@@ -799,7 +799,7 @@ class RandomEventsSystem(ISystem):
             return definitions[0]
         roll = runtime.uniform(0.0, total)
         cumulative = 0.0
-        for definition, weight in zip(definitions, weights):
+        for definition, weight in zip(definitions, weights, strict=False):
             cumulative += weight
             if roll < cumulative:
                 return definition

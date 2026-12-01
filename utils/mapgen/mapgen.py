@@ -368,7 +368,7 @@ def main():
 
     # 7. Rasterization
     print("Rasterizing geometry...")
-    shapes = ((geom, value) for geom, value in zip(gdf.geometry, gdf["temp_id"]))
+    shapes = ((geom, value) for geom, value in zip(gdf.geometry, gdf["temp_id"], strict=False))
 
     raster_ids = features.rasterize(
         shapes=shapes,

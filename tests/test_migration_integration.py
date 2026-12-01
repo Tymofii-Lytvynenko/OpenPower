@@ -359,7 +359,7 @@ class TestMigrationContracts(unittest.TestCase):
 
         traces = [replay() for _ in range(3)]
         for trace in traces[1:]:
-            for expected, actual in zip(traces[0][:-1], trace[:-1]):
+            for expected, actual in zip(traces[0][:-1], trace[:-1], strict=False):
                 self.assertTrue(expected.equals(actual))
             self.assertEqual(traces[0][-1], trace[-1])
 

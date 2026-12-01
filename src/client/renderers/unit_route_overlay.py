@@ -178,7 +178,7 @@ def sample_route_waypoints(
     segment_count = len(points) - 1
     effective_steps = min(steps, max(1, (MAX_SAMPLED_POINTS_PER_ROUTE - 1) // segment_count))
     sampled: list[GeoCoordinate] = [points[0]]
-    for start, end in zip(points, points[1:]):
+    for start, end in zip(points, points[1:], strict=False):
         sampled.extend(
             interpolate_geo(start, end, step / effective_steps)
             for step in range(1, effective_steps + 1)

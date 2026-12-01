@@ -79,7 +79,7 @@ def test_category_disable_and_invalid_admin_commands_do_not_partially_apply() ->
 def test_scenario_seed_replays_instances_independently_of_world_seed() -> None:
     states = [random_event_fixture._state(seed=1), random_event_fixture._state(seed=888)]
     systems = [RandomEventsSystem(), RandomEventsSystem()]
-    for state, system in zip(states, systems):
+    for state, system in zip(states, systems, strict=False):
         system.update(state, 0.0)
         state.current_actions = [
             ActionSetRandomEventControls(

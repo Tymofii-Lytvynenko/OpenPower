@@ -95,7 +95,7 @@ class DemographicsPanel:
         for (available_label, fallback_label), value, color in zip(
             age_labels,
             (pct_14, pct_15_64, pct_65),
-            ((0.4, 0.7, 1.0, 1.0), (0.3, 0.8, 0.4, 1.0), (0.8, 0.4, 0.4, 1.0)),
+            ((0.4, 0.7, 1.0, 1.0), (0.3, 0.8, 0.4, 1.0), (0.8, 0.4, 0.4, 1.0)), strict=False,
         ):
             Prims.meter(available_label if has_age_structure else fallback_label, value, color)
 

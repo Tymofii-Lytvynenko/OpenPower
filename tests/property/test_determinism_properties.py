@@ -94,7 +94,7 @@ def test_minimal_world_replay_matches_after_snapshot(state, pauses):
     for instance in engines:
         instance.register_systems([TimeSystem()])
     for paused in pauses:
-        for instance, world in zip(engines, (state, restored)):
+        for instance, world in zip(engines, (state, restored), strict=False):
             assert instance.step(world, [ActionSetPaused('player', paused)], 0.6).success
             instance.snapshot_system_state(world)
         assert state_fingerprint(state) == state_fingerprint(restored)

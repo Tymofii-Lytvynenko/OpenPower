@@ -545,7 +545,7 @@ class CovertOperationsSystem(ISystem):
             )
         travel_minutes = sum(
             travel_time.estimate_minutes(left, right)
-            for left, right in zip(route.region_ids, route.region_ids[1:])
+            for left, right in zip(route.region_ids, route.region_ids[1:], strict=False)
         )
         return _CellDeploymentPlan(route, origin, destination, travel_minutes)
 
@@ -638,7 +638,7 @@ class CovertOperationsSystem(ISystem):
         plan = self._plan_cell_route(state, owner, target, origin, destination, travel_time, routing)
         if not plan.is_valid or len(plan.region_ids) < 2:
             return plan.rejection_reason or "No legal route exists to the assigned country."
-        duration = sum(travel_time.estimate_minutes(a, b) for a, b in zip(plan.region_ids, plan.region_ids[1:]))
+        duration = sum(travel_time.estimate_minutes(a, b) for a, b in zip(plan.region_ids, plan.region_ids[1:], strict=False))
         first_leg = travel_time.estimate_minutes(plan.region_ids[0], plan.region_ids[1])
         if now + duration > 9_223_372_036_854_775_807 or now + first_leg > 9_223_372_036_854_775_807:
             return "The covert transit date exceeds the supported range."

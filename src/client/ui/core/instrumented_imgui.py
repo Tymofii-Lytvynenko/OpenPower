@@ -456,7 +456,7 @@ class DrawListFacade:
                 if name == "add_text" and len(args) >= 3:
                     size = self._native.calc_text_size(str(args[2]))
                     xy.append((xy[0][0] + size.x, xy[0][1] + size.y))
-                xs, ys = zip(*xy)
+                xs, ys = zip(*xy, strict=False)
                 base = f"draw/{self._recorder.parent_id}/{_site_id(source, name)}"
                 self._recorder.record_widget(
                     self._recorder.unique_id(base), str(args[2]) if name == "add_text" and len(args) > 2 else name,

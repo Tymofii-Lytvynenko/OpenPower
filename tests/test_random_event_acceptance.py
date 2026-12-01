@@ -60,7 +60,7 @@ def test_every_supported_event_materializes_finite_bounded_subject_effects():
         )
         assert len(rows) == len(definition.effects)
         assert len({row["id"] for row in rows}) == len(rows)
-        for row, effect in zip(rows, definition.effects):
+        for row, effect in zip(rows, definition.effects, strict=False):
             assert row["category"] == effect.category
             assert row["subject_type"] in {"region", "country", "global"}
             assert row["subject_id"] in {"7", "AAA", "world"}

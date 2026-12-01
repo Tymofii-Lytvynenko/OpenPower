@@ -152,7 +152,7 @@ class MilitaryRoutePlanner:
     ) -> RoutePlan:
         if any(region_id not in region_by_id for region_id in path):
             return RoutePlan((), 0.0, "The route includes an invalid region.")
-        if graph and any(right not in graph.get(left, set()) for left, right in zip(path, path[1:])):
+        if graph and any(right not in graph.get(left, set()) for left, right in zip(path, path[1:], strict=False)):
             return RoutePlan((), 0.0, "The requested route crosses non-adjacent regions.")
         for index, region_id in enumerate(path[1:], start=1):
             final = index == len(path) - 1
@@ -161,7 +161,7 @@ class MilitaryRoutePlanner:
                 return RoutePlan((), 0.0, reason)
         cost = sum(
             self._valid_cost(segment_cost(region_by_id[left], region_by_id[right]))
-            for left, right in zip(path, path[1:])
+            for left, right in zip(path, path[1:], strict=False)
         )
         return RoutePlan(path, cost)
 

@@ -124,7 +124,7 @@ def test_regional_basis_changes_only_rows_controlled_by_the_requesting_country()
     _apply(state, _action(increase_percent=10))
 
     regional = state.tables["regional_production"].sort("id")
-    values = dict(zip(regional["id"].to_list(), regional["domestic_production"].to_list()))
+    values = dict(zip(regional["id"].to_list(), regional["domestic_production"].to_list(), strict=False))
     assert values == {"pol-region-3": 60.0, "ukr-region-1": 44.0, "ukr-region-2": 30.0}
     national = state.tables["domestic_production"].filter(pl.col("country_id") == "UKR")
     assert national["domestic_production"][0] == 104.0

@@ -221,7 +221,7 @@ class BattleEffectRenderer:
             height,
             marker_radius=8.0,
         )
-        for row, point in zip(candidate_rows, points):
+        for row, point in zip(candidate_rows, points, strict=False):
             if point is not None:
                 projected.append((row, point))
 

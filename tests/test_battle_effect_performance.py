@@ -81,7 +81,7 @@ class BattleEffectPerformanceTest(unittest.TestCase):
             points = renderer._projection.project_anchors(anchors, 1280, 720, marker_radius=8.0)
             projected = [
                 (row, point)
-                for row, point in zip(rows, points)
+                for row, point in zip(rows, points, strict=False)
                 if point is not None
             ]
             placements = renderer._layout(projected, 1280, 720, 0.0, False)

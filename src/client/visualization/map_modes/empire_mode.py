@@ -64,7 +64,7 @@ class EmpireMapMode(BaseMapMode):
         }
 
         for authority_value, owner_value, region_ids in zip(
-            authority_values, owner_values, region_id_groups
+            authority_values, owner_values, region_id_groups, strict=False
         ):
             owner_tag = normalized_tags[owner_value]
             controller_tag = normalized_tags[authority_value]

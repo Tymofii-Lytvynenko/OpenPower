@@ -99,7 +99,7 @@ class SafeTSV:
                 if len(row) > 0:
                     while len(row) < len(headers):
                         row.append("")
-                    data.append(dict(zip(headers, row)))
+                    data.append(dict(zip(headers, row, strict=False)))
             return data
 
 
