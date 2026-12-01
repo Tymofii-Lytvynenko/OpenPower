@@ -392,7 +392,7 @@ class UnitReadinessTest(unittest.TestCase):
             pl.DataFrame([orphan], schema=TRANSITION_SCHEMA),
         )
         system.update(orphan_state, 0)
-        self.assertEqual(orphan_state.get_table(TRANSITIONS_TABLE).to_dicts(), [orphan])
+        self.assertEqual(orphan_state.get_table(TRANSITIONS_TABLE).to_dicts(), [])
 
         staged_state = self._state()
         staged = self._transition_row(
