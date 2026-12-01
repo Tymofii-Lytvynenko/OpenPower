@@ -181,6 +181,8 @@ class MilitarySystem(ISystem):
         "_production_completion_service": SYSTEM_STATE_HELPER,
         "_manpower_cache_key": SYSTEM_STATE_CACHE,
         "_manpower_by_owner": SYSTEM_STATE_CACHE,
+        "_idle_military_key": SYSTEM_STATE_CACHE,
+        "_next_military_due_minute": SYSTEM_STATE_CACHE,
     }
 
     def __init__(self):
@@ -268,6 +270,34 @@ class MilitarySystem(ISystem):
         return ["base.time", "base.population", "base.economy", "base.diplomacy", "base.military_programs"]
 
     def update(self, state: GameState, delta_time: float) -> None:
+        from src.shared.events import EventNewDay
+
+        has_new_day = any(isinstance(e, EventNewDay) for e in state.events)
+        has_mil_actions = any(
+            isinstance(a, tuple(self.access.handles)) for a in state.current_actions
+        )
+        now_minute = int(state.time.total_minutes)
+        mil_key = (
+            id(state),
+            int(state.table_revisions.get(UNIT_TABLE, 0)),
+            int(state.table_revisions.get("production_orders", 0)),
+            int(state.table_revisions.get("unit_readiness_transitions", 0)),
+            int(state.table_revisions.get("unit_deployment_orders", 0)),
+            int(state.table_revisions.get("unit_movement_routes", 0)),
+            int(state.table_revisions.get("treaty_effects", 0)),
+            int(state.table_revisions.get("countries_wars", 0)),
+        )
+        units_existing = state.tables.get(UNIT_TABLE)
+        if (
+            not has_new_day
+            and not has_mil_actions
+            and units_existing is not None
+            and not units_existing.is_empty()
+            and getattr(self, "_idle_military_key", None) == mil_key
+            and now_minute < getattr(self, "_next_military_due_minute", 0)
+        ):
+            return
+
         units = self._ensure_units_table(state)
         capability_speed_by_unit = self._capability_speed_by_unit(state)
         self._preflight_contact_transition_interruptions(state, units)
@@ -333,10 +363,42 @@ class MilitarySystem(ISystem):
         if not state.get_table(UNIT_TABLE).equals(units):
             state.update_table(UNIT_TABLE, units)
 
-        from src.shared.events import EventNewDay
-        has_new_day = any(isinstance(e, EventNewDay) for e in state.events)
         if has_new_day and not state.time.is_paused and state.time.day % 7 == 1:
             self._update_manpower(state)
+
+        self._idle_military_key = (
+            id(state),
+            int(state.table_revisions.get(UNIT_TABLE, 0)),
+            int(state.table_revisions.get("production_orders", 0)),
+            int(state.table_revisions.get("unit_readiness_transitions", 0)),
+            int(state.table_revisions.get("unit_deployment_orders", 0)),
+            int(state.table_revisions.get("unit_movement_routes", 0)),
+            int(state.table_revisions.get("treaty_effects", 0)),
+            int(state.table_revisions.get("countries_wars", 0)),
+        )
+        self._next_military_due_minute = self._compute_next_due_minute(state, units)
+
+    @staticmethod
+    def _compute_next_due_minute(state: GameState, units: pl.DataFrame) -> int:
+        next_due = 2**62
+        if "is_moving" in units.columns:
+            moving = units.filter(pl.col("is_moving"))
+            if not moving.is_empty():
+                # Moving units update movement_progress as time advances.
+                return 0
+        for tbl_name, status_col, active_val, due_col in (
+            ("production_orders", "status", "in_progress", "completion_minute"),
+            ("unit_readiness_transitions", "status", "pending", "completes_at_minute"),
+            ("unit_deployment_orders", "status", "in_transit", "arrival_at_minute"),
+        ):
+            tbl = state.tables.get(tbl_name)
+            if tbl is not None and not tbl.is_empty() and {status_col, due_col}.issubset(tbl.columns):
+                active = tbl.filter(pl.col(status_col) == active_val)
+                if not active.is_empty():
+                    val = active.get_column(due_col).min()
+                    if isinstance(val, (int, float)):
+                        next_due = min(next_due, int(val))
+        return next_due
 
     def _preflight_contact_transition_interruptions(self, state: GameState, units: pl.DataFrame) -> None:
         self._contact_transition_preflight.process(state, units)

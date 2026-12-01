@@ -93,12 +93,14 @@ class MilitaryCapabilitySystem(ISystem):
         "_projection_state_ref": SYSTEM_STATE_CACHE,
         "_projection_cache": SYSTEM_STATE_CACHE,
         "_role_profile_cache": SYSTEM_STATE_CACHE,
+        "_idle_cap_key": SYSTEM_STATE_CACHE,
     }
 
     def __init__(self) -> None:
         self._projection_state_ref: weakref.ReferenceType[GameState] | None = None
         self._projection_cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {}
         self._role_profile_cache: dict[tuple[str, str], Any] = {}
+        self._idle_cap_key: tuple[int, ...] | None = None
 
     access = SystemAccess(
         reads=frozenset({"units", "unit_designs", "unit_training_orders", "unit_training_facilities", "unit_capability_projections", "unit_training_quotes", "countries", "regions", "battle_units", "research_tracks"}),
@@ -118,6 +120,17 @@ class MilitaryCapabilitySystem(ISystem):
     def update(self, state: GameState, delta_time: float) -> None:
         if "units" not in state.tables:
             return
+        has_actions = any(
+            isinstance(a, (ActionTrainUnit, ActionCancelUnitTraining, ActionSetUnitTrainingPaused))
+            for a in state.current_actions
+        )
+        orders_raw = state.tables.get("unit_training_orders")
+        has_active_training = orders_raw is not None and not orders_raw.is_empty()
+        proj_table = state.tables.get("unit_capability_projections")
+        if not has_actions and not has_active_training and proj_table is not None and not proj_table.is_empty():
+            cap_key = (id(state), *(int(state.table_revisions.get(t, 0)) for t in self.access.reads))
+            if self._idle_cap_key == cap_key:
+                return
         units = self._ensure_unit_columns(state.get_table("units"))
         unit_rows = units.to_dicts()
         by_unit = {str(row.get("id") or ""): row for row in unit_rows}
@@ -174,6 +187,7 @@ class MilitaryCapabilitySystem(ISystem):
         self._write_if_changed(state, "unit_capability_projections", _PROJECTION_SCHEMA, projections)
         quotes = self._training_quotes(state, by_unit, country_by_id, orders, facilities)
         self._write_if_changed(state, "unit_training_quotes", _TRAINING_QUOTE_SCHEMA, quotes)
+        self._idle_cap_key = (id(state), *(int(state.table_revisions.get(t, 0)) for t in self.access.reads))
 
 
     def _start_training(

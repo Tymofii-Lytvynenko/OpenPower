@@ -12,6 +12,7 @@ import polars as pl
 from src.shared.frame_fingerprint import frame_fingerprint
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
+from src.shared.system_state import SYSTEM_STATE_CACHE
 
 _COUNTRY_INDICATORS = {
     "gdp": "USD/year",
@@ -104,6 +105,16 @@ class HistorySystem(ISystem):
     """Records only due observations, changed configured metrics, and new journal events."""
 
     access = SystemAccess(reads=_TABLES_READ, writes=_TABLES_WRITTEN, phase=SystemPhase.POST_PROCESS)
+    runtime_state_contract = {
+        "_defaults_key": SYSTEM_STATE_CACHE,
+        "_idle_skip_key": SYSTEM_STATE_CACHE,
+        "_next_due_minute": SYSTEM_STATE_CACHE,
+    }
+
+    def __init__(self) -> None:
+        self._defaults_key: tuple[int, ...] | None = None
+        self._idle_skip_key: tuple[int, ...] | None = None
+        self._next_due_minute: int = 0
 
     @property
     def id(self) -> str:
@@ -115,13 +126,43 @@ class HistorySystem(ISystem):
 
     def update(self, state: GameState, delta_time: float) -> None:
         self._ensure_defaults(state)
+        series_table = state.tables.get("history_series_state")
+        now = int(state.time.total_minutes)
+        if series_table is not None and not series_table.is_empty():
+            rev_sig = (
+                id(state),
+                *(int(state.table_revisions.get(t, 0)) for t in _TABLES_READ),
+                len(state.journal.domain_events),
+                len(state.journal.command_results),
+            )
+            if self._idle_skip_key == rev_sig and now < self._next_due_minute:
+                return
         self._record_observations(state)
         self._record_journal_events(state)
         self._record_economic_causes(state)
+        updated_series = state.tables.get("history_series_state")
+        if updated_series is not None and not updated_series.is_empty():
+            min_due = updated_series.get_column("next_sample_at_minute").min()
+            self._next_due_minute = int(min_due) if isinstance(min_due, (int, float)) else 0
+            self._idle_skip_key = (
+                id(state),
+                *(int(state.table_revisions.get(t, 0)) for t in _TABLES_READ),
+                len(state.journal.domain_events),
+                len(state.journal.command_results),
+            )
 
     def _ensure_defaults(self, state: GameState) -> None:
         table = state.tables.get("history_indicator_definitions")
         if table is None:
+            return
+        defaults_key = (
+            id(state),
+            int(state.table_revisions.get("history_indicator_definitions", 0)),
+            int(state.table_revisions.get("countries", 0)),
+            int(state.table_revisions.get("regions", 0)),
+            int(state.table_revisions.get("regional_infrastructure", 0)),
+        )
+        if table.height > 0 and self._defaults_key == defaults_key:
             return
         existing = {str(row.get("id") or "") for row in table.to_dicts()}
         defaults: list[dict[str, Any]] = []
@@ -285,6 +326,13 @@ class HistorySystem(ISystem):
         missing = [row for row in defaults if row["id"] not in existing]
         if missing:
             state.update_table("history_indicator_definitions", self._append(table, missing))
+        self._defaults_key = (
+            id(state),
+            int(state.table_revisions.get("history_indicator_definitions", 0)),
+            int(state.table_revisions.get("countries", 0)),
+            int(state.table_revisions.get("regions", 0)),
+            int(state.table_revisions.get("regional_infrastructure", 0)),
+        )
 
     @staticmethod
     def _definition(

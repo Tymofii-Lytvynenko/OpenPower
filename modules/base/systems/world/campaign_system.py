@@ -16,7 +16,7 @@ from modules.base.systems.world.campaign_objective_policy import (
 from src.shared.actions import ActionSetSphereDelegation, ActionStartCampaign
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_HELPER
+from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
 
 _SUPPORTED_OBJECTIVES = frozenset(
     {
@@ -211,6 +211,7 @@ class CampaignSystem(ISystem):
         ),
         phase=SystemPhase.POST_PROCESS,
     )
+    runtime_state_contract = {"_idle_campaign_key": SYSTEM_STATE_CACHE}
 
     @property
     def id(self) -> str:
@@ -221,10 +222,31 @@ class CampaignSystem(ISystem):
         return ["base.campaign_setup"]
 
     def update(self, state: GameState, delta_time: float) -> None:
+        campaigns = state.tables.get("campaigns")
+        scenarios = state.tables.get("campaign_scenarios")
+        if (
+            (campaigns is None or campaigns.is_empty())
+            and scenarios is not None
+            and not scenarios.is_empty()
+            and not state.current_actions
+        ):
+            key = (
+                id(state),
+                int(state.table_revisions.get("campaigns", 0)),
+                int(state.table_revisions.get("campaign_scenarios", 0)),
+            )
+            if getattr(self, "_idle_campaign_key", None) == key:
+                return
         self._evaluate_objectives(state)
         self._evaluate_campaign_outcomes(state)
         self._refresh_recommendations(state)
         self._publish_active_rules(state)
+        if (campaigns is None or campaigns.is_empty()) and scenarios is not None and not scenarios.is_empty():
+            self._idle_campaign_key = (
+                id(state),
+                int(state.table_revisions.get("campaigns", 0)),
+                int(state.table_revisions.get("campaign_scenarios", 0)),
+            )
 
     def _ensure_sandbox_scenario(self, state: GameState) -> None:
         table = state.tables.get("campaign_scenarios")

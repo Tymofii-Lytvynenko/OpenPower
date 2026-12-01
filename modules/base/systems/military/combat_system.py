@@ -64,7 +64,7 @@ from src.shared.actions import ActionAttackUnit, ActionMoveUnit
 from src.shared.events import EventNewHour
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_HELPER
+from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
 
 BATTLE_SCHEMA: dict[str, pl.DataType] = {
     "id": pl.Utf8,
@@ -155,6 +155,7 @@ class CombatSystem(ISystem):
         "_alliances": SYSTEM_STATE_HELPER,
         "_victory_finalizer": SYSTEM_STATE_HELPER,
         "_combat_round_resolver": SYSTEM_STATE_HELPER,
+        "_idle_combat_key": SYSTEM_STATE_CACHE,
         "_battle_snapshot_builder": SYSTEM_STATE_HELPER,
         "_battle_conclusion_builder": SYSTEM_STATE_HELPER,
         "_occupation_policy": SYSTEM_STATE_HELPER,
@@ -165,6 +166,7 @@ class CombatSystem(ISystem):
     def __init__(self):
         self._policy = CombatResolutionPolicy()
         self._readiness = ReadinessPolicy()
+        self._idle_combat_key: tuple[int, ...] | None = None
         self._combat_round_resolver = CombatRoundResolver(
             policy=self._policy,
             readiness=self._readiness,
@@ -278,14 +280,22 @@ class CombatSystem(ISystem):
         self._combat_round_resolver.load_capability_projections(projection_table)
         wars = WarIndex.from_table(state.tables.get(COUNTRIES_WARS_TABLE))
         existing_battles = self._existing_active_battle_ids(state.tables.get(BATTLE_TABLE))
-        should_resolve = (not state.time.is_paused) and any(
-            isinstance(event, EventNewHour) for event in state.events
-        )
         assaulting_unit_ids = {
             action.attacker_unit_id if isinstance(action, ActionAttackUnit) else action.unit_id
             for action in state.current_actions
             if isinstance(action, (ActionAttackUnit, ActionMoveUnit))
         }
+        combat_key = (
+            id(state),
+            int(state.table_revisions.get(UNITS_TABLE, 0)),
+            int(state.table_revisions.get(COUNTRIES_WARS_TABLE, 0)),
+            int(state.table_revisions.get(BATTLE_TABLE, 0)),
+        )
+        if not existing_battles and not assaulting_unit_ids and self._idle_combat_key == combat_key:
+            return
+        should_resolve = (not state.time.is_paused) and any(
+            isinstance(event, EventNewHour) for event in state.events
+        )
 
         casualty_table = state.tables.get("battle_casualty_records")
         scan = self._battle_region_processor.scan(
@@ -324,6 +334,15 @@ class CombatSystem(ISystem):
             casualty_table,
             scan,
         )
+        if not scan.active_battle_ids:
+            self._idle_combat_key = (
+                id(state),
+                int(state.table_revisions.get(UNITS_TABLE, 0)),
+                int(state.table_revisions.get(COUNTRIES_WARS_TABLE, 0)),
+                int(state.table_revisions.get(BATTLE_TABLE, 0)),
+            )
+        else:
+            self._idle_combat_key = None
 
     def _ensure_regions_table(self, regions: pl.DataFrame) -> pl.DataFrame:
         if "controller" not in regions.columns:
