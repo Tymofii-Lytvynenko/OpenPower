@@ -230,7 +230,7 @@ def test_create_quote_cache_invalidates_when_target_or_training_changes(monkeypa
 
 
 def test_training_single_selection_filters_status_and_sends_adjusted_points(monkeypatch):
-    ui = install_ui(monkeypatch, FakeImgui(
+    install_ui(monkeypatch, FakeImgui(
         clicks={"covert.cell_training.submit"},
         combos={"covert.cell_training.cell": 1},
         slider_values={"covert.cell_training.points": 37.0},

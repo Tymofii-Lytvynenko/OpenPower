@@ -173,7 +173,7 @@ def test_stacked_infrastructure_effects_keep_category_values_bounded() -> None:
     category = first_effect["category"].removeprefix("infrastructure_")
     region_id = int(first_effect["subject_id"])
     infrastructure.update(state, 0.0)
-    region_profile = state.tables["regional_infrastructure"].filter(
+    state.tables["regional_infrastructure"].filter(
         (pl.col("region_id") == region_id) & (pl.col("category") == category)
     ).row(0, named=True)
 

@@ -158,7 +158,7 @@ def test_type_selector_shows_empty_label_and_keeps_empty_role_disabled(monkeypat
 
 
 def test_quantity_drawing_helpers_handle_missing_layout_and_empty_text(monkeypatch):
-    colors = _theme(monkeypatch)
+    _theme(monkeypatch)
     imgui = Mock()
     imgui.get_scroll_x.return_value = 0.0
     imgui.get_scroll_y.return_value = 0.0

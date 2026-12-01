@@ -10,7 +10,7 @@ class TestLayerBoundaries(unittest.TestCase):
 
     def test_client_imports(self):
         client_dir = self.project_root / "src" / "client"
-        for root, dirs, files in os.walk(client_dir):
+        for root, _dirs, files in os.walk(client_dir):
             for file in files:
                 if file.endswith(".py"):
                     file_path = os.path.join(root, file)
@@ -27,7 +27,7 @@ class TestLayerBoundaries(unittest.TestCase):
 
     def test_module_imports(self):
         modules_dir = self.project_root / "modules"
-        for root, dirs, files in os.walk(modules_dir):
+        for root, _dirs, files in os.walk(modules_dir):
             for file in files:
                 if file.endswith(".py"):
                     file_path = os.path.join(root, file)

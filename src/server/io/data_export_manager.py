@@ -27,7 +27,7 @@ class DataExporter:
         cols_to_save = [c for c in priority_cols if c in df.columns]
         
         # Add any other columns found in the DF that are NOT in priority list, NOT 'id', and NOT internal
-        extra_cols = [c for c in df.columns if c not in priority_cols and c != "id" and not c.startswith("_")]
+        [c for c in df.columns if c not in priority_cols and c != "id" and not c.startswith("_")]
         
         # Note: In a split-file system, we might be saving 'population' here too if we aren't careful.
         # Ideally, we should only save columns that belong to the backbone.

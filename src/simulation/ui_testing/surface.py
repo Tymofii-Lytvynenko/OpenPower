@@ -62,7 +62,7 @@ def run_surface(name: str, output: Path, project_root: Path, size=(1920, 1080),
     from src.client.renderers.flag_renderer import FlagRenderer
     from src.client.ui.testing.textures import TestTextureUploader
     textures = TestTextureUploader()
-    flags = FlagRenderer(textures)
+    FlagRenderer(textures)
     draw = build_surface(
         name, state, client, context, settings, window, navigation, viewport, fixture
     )

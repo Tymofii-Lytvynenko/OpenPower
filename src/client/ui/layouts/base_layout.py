@@ -66,7 +66,7 @@ class BaseLayout:
         imgui.end()
 
     def _render_panels(self, state: Any, **extra_ctx):
-        for panel_id, data in self.panels.items():
+        for _panel_id, data in self.panels.items():
             if not data["visible"]:
                 continue
             panel_instance = data["instance"]

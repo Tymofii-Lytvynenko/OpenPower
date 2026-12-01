@@ -571,7 +571,7 @@ class StrategicWarfareSystem(ISystem):
         return False, results
 
     def _apply_impact(self, state, order, region, impacts, countries, now, indexes=None):
-        level = int(order.get("payload_level") or 1)
+        int(order.get("payload_level") or 1)
         bounded_scale = min(0.3, max(0.01, math.log10(max(1.0, self._finite(order.get("yield_kt")))) / 25.0))
         mode = str(order.get("target_mode") or "military")
         if mode == "military":

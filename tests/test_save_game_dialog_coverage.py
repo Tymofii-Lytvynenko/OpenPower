@@ -82,7 +82,7 @@ def _install_render_stubs(
         input_value=input_value,
         button_clicked=button_clicked,
     )
-    widgets = _WidgetsStub("", calls["widgets"], button_clicked=button_clicked)
+    _WidgetsStub("", calls["widgets"], button_clicked=button_clicked)
 
     def window(*args, **kwargs):
         calls["window"].append((args, kwargs))

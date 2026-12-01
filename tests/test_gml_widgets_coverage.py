@@ -92,7 +92,7 @@ def test_frame_picture_rule_and_text_use_source_geometry_and_restore_cursor(monk
     native = install_imgui(monkeypatch, session=session)
     native.is_item_hovered.return_value = True
     ui = GMLWidgets("Window")
-    draw = Mock()
+    Mock()
 
     ui.frame("slot")
     draw_fn = Mock()
