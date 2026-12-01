@@ -49,11 +49,11 @@ def calculate_centroid(
     avg_x = centers["center_x"].mean()
     avg_y = centers["center_y"].mean()
     
-    if avg_x is None or avg_y is None:
+    if not isinstance(avg_x, (int, float)) or not isinstance(avg_y, (int, float)):
         return None
 
     # 2. Convert result to World Space (Inverted Y)
-    return image_to_world(avg_x, avg_y, map_height) # type: ignore
+    return image_to_world(float(avg_x), float(avg_y), map_height)
 
 
 def _calculate_geo_centroid(regions_df: pl.DataFrame) -> Optional[GeoCoordinate]:

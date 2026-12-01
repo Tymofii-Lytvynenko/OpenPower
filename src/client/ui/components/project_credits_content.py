@@ -27,14 +27,14 @@ def load_project_credits() -> ProjectCredits:
         return ProjectCredits("OpenPower Engine", "", (), "")
 
     authors = tuple(project.get_all("Author") or ())
-    license_text = project.get("License", "") or ""
+    license_text = (project["License"] if "License" in project else "") or ""
     license_name = next(
         (line.lstrip("# ").strip() for line in license_text.splitlines() if line.strip()),
         "",
     )
     return ProjectCredits(
         project_name="OpenPower Engine",
-        version=project.get("Version", ""),
+        version=(project["Version"] if "Version" in project else "") or "",
         authors=authors,
         license_name=license_name,
     )

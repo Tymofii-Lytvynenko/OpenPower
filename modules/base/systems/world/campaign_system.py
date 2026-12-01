@@ -1746,7 +1746,7 @@ class CampaignSystem(ISystem):
         campaign_id: str,
         actor: str,
         damage_records: list[dict],
-        owner_by_region: dict[int | None, str],
+        owner_by_region: dict[int, str],
         existing: list[dict],
         by_id: dict[str, dict],
         current_signals: set[tuple[str, str]],
@@ -1755,7 +1755,7 @@ class CampaignSystem(ISystem):
         changed = False
         for damage in damage_records:
             region_id = self._safe_int(damage.get("region_id"))
-            if bool(damage.get("recovered")) or owner_by_region.get(region_id) != actor:
+            if bool(damage.get("recovered")) or region_id is None or owner_by_region.get(region_id) != actor:
                 continue
             severity = float(damage.get("severity") or 0.0)
             if severity < 0.5:

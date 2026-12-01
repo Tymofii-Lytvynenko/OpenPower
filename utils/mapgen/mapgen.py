@@ -185,7 +185,7 @@ def main():
 
     # 3. Physics Calculation
     print("Calculating real surface area...")
-    gdf_metric = gdf.to_crs({"proj": "cea"})  # type: ignore
+    gdf_metric = gdf.to_crs({"proj": "cea"})
     gdf["area_km2"] = (gdf_metric.geometry.area / 1e6).astype(int)
 
     # 4. ID Assignment
@@ -305,7 +305,7 @@ def main():
     height = CFG["map"]["height"]
     bounds = CFG["map"]["bounds"]
 
-    transform = from_bounds(*bounds, width, height)  # type: ignore
+    transform = from_bounds(*bounds, width, height)
 
     tsv_rows = []
     tsv_header = [
@@ -382,7 +382,7 @@ def main():
     # 8. Rescue Logic (ORIGINAL SPIRAL SEARCH)
     print("Rescuing small regions...")
     present_ids = np.unique(raster_ids)
-    missing_ids = np.setdiff1d(gdf["temp_id"].values, present_ids)  # type: ignore
+    missing_ids = np.setdiff1d(gdf["temp_id"].values, present_ids)
 
     if len(missing_ids) > 0:
         print(f"  -> Attempting to rescue {len(missing_ids)} regions...")
@@ -408,7 +408,7 @@ def main():
                 if not (0 <= try_x < width and 0 <= try_y < height):
                     continue
 
-                current_pixel_val = raster_ids[try_y, try_x]  # type: ignore
+                current_pixel_val = raster_ids[try_y, try_x]
 
                 if current_pixel_val == CFG["map"]["background_id"]:
                     best_candidate = (try_x, try_y)
@@ -420,7 +420,7 @@ def main():
 
             if best_candidate:
                 final_x, final_y = best_candidate
-                raster_ids[final_y, final_x] = m_id  # type: ignore
+                raster_ids[final_y, final_x] = m_id
                 placed_count += 1
             else:
                 print(f"CRITICAL: No space found for ID {m_id} near {c_x},{c_y}")

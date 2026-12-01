@@ -498,7 +498,7 @@ class UnitResearchPanel:
 
     @staticmethod
     def _research_level(value: object) -> int | None:
-        if value is None:
+        if not isinstance(value, (int, float, str)):
             return None
         try:
             return max(0, int(value))

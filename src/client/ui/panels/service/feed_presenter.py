@@ -112,6 +112,8 @@ class FeedPresenter:
 
     @staticmethod
     def _positive_int(value: object) -> int | None:
+        if not isinstance(value, (int, float, str)):
+            return None
         try:
             number = int(value)
         except (TypeError, ValueError, OverflowError):

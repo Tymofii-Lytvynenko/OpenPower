@@ -72,7 +72,7 @@ def region_control_dispatches(
 
 
 def _region_id(value: object) -> int | None:
-    if isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return None
     try:
         region_id = int(value)

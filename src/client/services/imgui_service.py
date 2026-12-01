@@ -349,8 +349,9 @@ class ImGuiService:
         Compatible with Arcade 3.0 (.glo.glo_id) and Legacy (.gl_id).
         """
         # Arcade 3.0+
-        if hasattr(texture, "glo"):
-            return int(texture.glo.glo_id)  # type: ignore
+        glo = getattr(texture, "glo", None)
+        if glo is not None:
+            return int(getattr(glo, "glo_id", 0))
 
         # Fallback for Arcade 2.6
-        return int(getattr(texture, "gl_id", 0))  # type: ignore
+        return int(getattr(texture, "gl_id", 0))

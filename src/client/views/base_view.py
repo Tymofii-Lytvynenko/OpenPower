@@ -29,8 +29,9 @@ class BaseImGuiView(arcade.View):
         Quick access to the NavigationService attached to the window.
         Typed as 'Any' to preventing circular imports.
         """
-        if hasattr(self.window, 'nav'):
-            return self.window.nav # type: ignore
+        nav = getattr(self.window, "nav", None)
+        if nav is not None:
+            return nav
         raise AttributeError("NavigationService not found on Window.")
     
     # --- THIS PROPERTY IS WHAT FIXES YOUR ERROR ---
@@ -38,8 +39,9 @@ class BaseImGuiView(arcade.View):
     def imgui(self) -> ImGuiService:
         """Access the singleton service from the window."""
         # This redirects 'self.imgui' to 'self.window.imgui'
-        if hasattr(self.window, 'imgui'):
-            return self.window.imgui # type: ignore
+        imgui_service = getattr(self.window, "imgui", None)
+        if imgui_service is not None:
+            return imgui_service
         
         # If this raises, MainWindow didn't initialize the service
         raise AttributeError("ImGuiService not found on Window.")

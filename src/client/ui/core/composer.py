@@ -258,7 +258,7 @@ class UIComposer:
                 return
             
             # 2. Draw with Correct Binding
-            imgui.image(ctypes.c_void_p(tex_id), imgui.ImVec2(width, height)) # type: ignore
+            imgui.image(ctypes.c_void_p(tex_id), imgui.ImVec2(width, height))
 
         except Exception:
             # Fallback to prevent crashes

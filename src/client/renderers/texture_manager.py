@@ -118,8 +118,8 @@ class TextureManager:
             data=encoded_data.tobytes(),
             filter=(self.ctx.NEAREST, self.ctx.NEAREST),
         )
-        self.map_texture.wrap_x = self.ctx.REPEAT # type: ignore
-        self.map_texture.wrap_y = self.ctx.CLAMP_TO_EDGE # type: ignore
+        self.map_texture.wrap_x = self.ctx.REPEAT
+        self.map_texture.wrap_y = self.ctx.CLAMP_TO_EDGE
 
     @staticmethod
     def encode_map_visual(dense_map: np.ndarray, width: int, height: int) -> np.ndarray:
@@ -225,8 +225,8 @@ class TextureManager:
         )
         # Automatic mipmap generation does not filter across the periodic longitude
         # boundary and exposes it as a one-pixel meridian on the sphere.
-        self.terrain_texture.wrap_x = self.ctx.REPEAT # type: ignore
-        self.terrain_texture.wrap_y = self.ctx.CLAMP_TO_EDGE # type: ignore
+        self.terrain_texture.wrap_x = self.ctx.REPEAT
+        self.terrain_texture.wrap_y = self.ctx.CLAMP_TO_EDGE
 
     @staticmethod
     def fit_texture_size(
@@ -261,7 +261,7 @@ class TextureManager:
             components=4,
             filter=(self.ctx.NEAREST, self.ctx.NEAREST),
         )
-        self.lookup_texture.write(self.lut_data.tobytes()) # type: ignore
+        self.lookup_texture.write(self.lut_data.tobytes())
         self.previous_lookup_texture = self.ctx.texture(
             (self.lut_dim, self.lut_dim),
             components=4,

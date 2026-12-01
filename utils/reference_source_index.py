@@ -89,7 +89,7 @@ def _source_index(source_dir: Path) -> dict[str, Any]:
 
     spawn_calls: dict[str, list[dict[str, Any]]] = defaultdict(list)
     all_code = "\n".join(re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S) for text in texts.values())
-    for _path, text in texts.items():
+    for path, text in texts.items():
         # Preserve locations and exclude strings, which can contain comment markers or example calls.
         clean = mask_cpp_noncode(text)
         for match in re.finditer(r"g_ClientDDL\.(\w+Spawn)\s*\(", clean):

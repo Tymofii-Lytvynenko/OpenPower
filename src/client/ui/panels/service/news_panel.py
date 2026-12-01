@@ -350,7 +350,7 @@ class NewsPanel:
     @staticmethod
     def _read_seed(value: object, fallback: int) -> int:
         try:
-            parsed = int(value) if value is not None else int(fallback)
+            parsed = int(value) if isinstance(value, (int, float, str)) else int(fallback)
         except (TypeError, ValueError, OverflowError):
             parsed = int(fallback)
         return max(0, min((1 << 63) - 1, parsed))

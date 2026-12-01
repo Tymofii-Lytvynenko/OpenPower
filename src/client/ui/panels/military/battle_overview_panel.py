@@ -146,12 +146,13 @@ class BattleOverviewPanel:
                     imgui.new_line()
                 else:
                     imgui.same_line()
-            if imgui.small_button(
+            net_client = context.net_client
+            if net_client is not None and imgui.small_button(
                 f"{label} {group['unit_type']}##{battle_id}-{group['unit_type']}-{strategy}"
             ):
-                context.net_client.send_action(
+                net_client.send_action(
                     ActionSetBattleStrategy(
-                        context.net_client.player_id,
+                        net_client.player_id,
                         battle_id,
                         strategy,
                         group["country_id"],

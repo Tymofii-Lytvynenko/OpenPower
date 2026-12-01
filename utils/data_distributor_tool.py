@@ -196,7 +196,7 @@ class ColumnConfigRow(tk.Frame):
             resolution=0.1,
             orient="horizontal",
             length=200,
-            showvalue=0,
+            showvalue=False,
             bg="#f0f0f0",
         )
         self.slider.set(0.5)

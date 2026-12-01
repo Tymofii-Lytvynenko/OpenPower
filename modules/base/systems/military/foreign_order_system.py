@@ -802,7 +802,7 @@ class ForeignOrderSystem(ISystem):
                     "Delivery route requires a new order.",
                 )
             elif all(
-                str(unit.get("unit_lifecycle") or "") == "available"
+                unit is not None and str(unit.get("unit_lifecycle") or "") == "available"
                 for unit in related_units
             ):
                 status, reason = (

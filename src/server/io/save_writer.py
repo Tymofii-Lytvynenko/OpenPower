@@ -149,8 +149,8 @@ class SaveWriter:
                     df.write_parquet(sub_dir / f"{tbl_name}.parquet")
 
             # Strategy C: Dataclasses -> Dict (for JSON)
-            elif dataclasses.is_dataclass(value):
-                meta_data[key] = dataclasses.asdict(value) # type: ignore
+            elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+                meta_data[key] = dataclasses.asdict(value)
 
             # Strategy D: Primitives -> JSON
             else:

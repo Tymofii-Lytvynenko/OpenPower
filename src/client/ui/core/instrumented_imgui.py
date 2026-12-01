@@ -6,6 +6,7 @@ import inspect
 import math
 from functools import lru_cache, wraps
 from pathlib import Path
+from typing import Any
 
 from imgui_bundle import imgui as native_imgui
 
@@ -332,7 +333,7 @@ class ImGuiFacade:
             self._native.pop_clip_rect()
 
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         target = getattr(self._native, name)
         observed = (name in _INTERACTIVE or name in _DISPLAY or name in _CONTAINERS
                     or name in _END or name in {"begin_disabled", "end_disabled", "get_window_draw_list", "push_id", "pop_id"}
@@ -441,7 +442,7 @@ class DrawListFacade:
         self._draw_list = draw_list
         self._recorder = recorder
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         target = getattr(self._draw_list, name)
         if not name.startswith("add_"):
             return target

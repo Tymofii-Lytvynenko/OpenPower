@@ -78,7 +78,7 @@ class FontLoader:
         
         # --- Attempt to set ranges on config (May fail in some bindings) ---
         try:
-            font_cfg.glyph_ranges = ranges_ptr # type: ignore
+            setattr(font_cfg, "glyph_ranges", ranges_ptr)
         except AttributeError:
             pass # Binding does not expose this field
 
@@ -137,7 +137,7 @@ class FontLoader:
             
             # Try to set on config
             try:
-                icon_cfg.glyph_ranges = icon_ranges_ptr # type: ignore
+                setattr(icon_cfg, "glyph_ranges", icon_ranges_ptr)
             except AttributeError:
                 pass
 

@@ -99,6 +99,7 @@ class MilitaryRoutePlanner:
         # Reuse topology only; access checks and costs remain specific to each
         # order so treaty changes and unit capabilities still affect routing.
         graph = prepared_graph.adjacency if prepared_graph is not None else self._adjacency(region_by_id, adjacency_rows)
+        default_cost: Callable[[dict[str, Any], dict[str, Any]], float]
         if segment_cost is not None:
             default_cost = segment_cost
         elif (
@@ -108,10 +109,12 @@ class MilitaryRoutePlanner:
         ):
             default_cost = self._geographic_cost
         else:
-            def default_cost(left, right):
+            def _cached_cost(left: dict[str, Any], right: dict[str, Any]) -> float:
                 return self._prepared_geographic_cost(
-                            prepared_graph, left, right
-                        )
+                    prepared_graph, left, right
+                )
+
+            default_cost = _cached_cost
         if explicit_waypoints is not None:
             path = (source, *(self._integer(item) for item in explicit_waypoints), destination)
             return self._validate_explicit(path, region_by_id, graph, can_enter, default_cost)

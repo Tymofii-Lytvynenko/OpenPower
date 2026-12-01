@@ -801,8 +801,10 @@ def _resolve_region_cohort(
         )
     if hex_value in population_overrides:
         override = population_overrides[hex_value]
-        cohort_values = tuple(
-            int(override[field]) for field in ("pop_14", "pop_15_64", "pop_65")
+        cohort_values = (
+            int(override["pop_14"]),
+            int(override["pop_15_64"]),
+            int(override["pop_65"]),
         )
         for field, value in zip(
             ("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True
@@ -841,8 +843,10 @@ def _resolve_region_cohort(
             "",
             "Set to zero for the non-permanently inhabited Antarctic region; no WorldPop 1km file is published.",
         )
-    cohort_values = tuple(
-        int(population_row[field]) for field in ("pop_14", "pop_15_64", "pop_65")
+    cohort_values = (
+        int(population_row["pop_14"]),
+        int(population_row["pop_15_64"]),
+        int(population_row["pop_65"]),
     )
     counts["retained_unverified"] += 1
     return (
