@@ -161,6 +161,8 @@ def test_queue_attack_replaces_the_attacker_order_and_preserves_other_units():
         "target_longitude": 0.0,
         "target_unit_id": "defender",
         "via_region_ids": [],
+        "has_custom_destination": False,
+        "is_naval_invasion": False,
         "created_at_minute": 42,
         "status": "queued",
     }

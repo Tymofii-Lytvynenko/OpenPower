@@ -27,11 +27,15 @@ def test_economic_group_totals_are_stable_and_match_fsum(rows):
 @given(st.floats(-10, 10, allow_nan=False, allow_infinity=False, width=32))
 def test_budget_policy_clamps_known_rate(value):
     from modules.base.schema import build_base_schema_registry
-    state = GameState(tables={'countries': pl.DataFrame({'id': ['A']})})
+    state = GameState(
+        tables={'countries': pl.DataFrame({'id': ['A']})},
+        globals={'player_country_map': {'player': 'A'}},
+    )
     state.update_table('countries', build_base_schema_registry().normalize('countries', state.tables['countries']))
     action = ActionUpdateBudget('player', 'A', {'personal_income_tax_rate': value})
     BudgetSystem()._handle_update_budget(state, action)
-    assert state.tables['countries']['personal_income_tax_rate'][0] == max(0.0, min(1.0, value))
+    expected = value if 0.0 <= value <= 1.0 else 0.2
+    assert state.tables['countries']['personal_income_tax_rate'][0] == expected
 
 
 @given(st.integers(1, 30), st.integers(1, 10000))

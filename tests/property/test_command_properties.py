@@ -59,10 +59,10 @@ class CommandMachine(RuleBasedStateMachine):
                        or cmd.command_id in self.seen or not cmd.actor_id
                        or cmd.action.player_id != cmd.actor_id
                        or cmd.sequence != self.last.get(cmd.actor_id, 0) + 1)
-            self.seen.add(cmd.command_id)
             if invalid:
                 rejected.append((cmd.command_id, 'protocol_error'))
                 continue
+            self.seen.add(cmd.command_id)
             self.last[cmd.actor_id] = cmd.sequence
             if cmd.command_id.endswith('deny'):
                 rejected.append((cmd.command_id, 'validation_error'))

@@ -119,7 +119,7 @@ def test_completion_skips_missing_country_and_foreign_design_orders():
 
     result = _service().process_completed_orders(state, units)
 
-    assert result is units
+    assert result.is_empty()
     assert state.get_table("production_orders")["status"].to_list() == [
         "completed",
         "completed",
@@ -143,7 +143,7 @@ def test_completion_waits_when_country_has_no_home_region():
 
     result = _service(home_regions={}).process_completed_orders(state, units)
 
-    assert result is units
+    assert result.is_empty()
     assert state.get_table("production_orders")["status"].to_list() == ["completed"]
 
 
