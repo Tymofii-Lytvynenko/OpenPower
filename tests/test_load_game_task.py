@@ -3,9 +3,14 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import polars as pl
 import pytest
 
 from src.client.tasks.load_game_task import LoadGameTask
+
+
+def _valid_state():
+    return SimpleNamespace(globals={"player_tag": "USA"}, tables={"countries": pl.DataFrame({"id": ["USA"]})})
 
 
 def _task(current_session=None):
@@ -21,7 +26,7 @@ def test_load_game_uses_injected_factory_with_save_name() -> None:
 
     with (
         patch("src.client.tasks.load_game_task.create_session_until_ready", return_value=session) as start_session,
-        patch("src.client.tasks.load_game_task.wait_for_initial_state"),
+        patch("src.client.tasks.load_game_task.wait_for_initial_state", return_value=_valid_state()),
     ):
         assert task.run() is session
 
@@ -60,7 +65,7 @@ def test_load_game_stops_previous_session_before_creating_replacement() -> None:
 
     with (
         patch("src.client.tasks.load_game_task.create_session_until_ready", side_effect=create),
-        patch("src.client.tasks.load_game_task.wait_for_initial_state"),
+        patch("src.client.tasks.load_game_task.wait_for_initial_state", return_value=_valid_state()),
     ):
         task.run()
 
@@ -92,7 +97,7 @@ def test_load_game_forwards_startup_progress_to_task_status() -> None:
 
     with (
         patch("src.client.tasks.load_game_task.create_session_until_ready", side_effect=start_session),
-        patch("src.client.tasks.load_game_task.wait_for_initial_state"),
+        patch("src.client.tasks.load_game_task.wait_for_initial_state", return_value=_valid_state()),
     ):
         task.run()
 
@@ -109,7 +114,7 @@ def test_load_game_releases_session_when_cancelled_during_startup() -> None:
 
     with (
         patch("src.client.tasks.load_game_task.create_session_until_ready", side_effect=start_session),
-        patch("src.client.tasks.load_game_task.wait_for_initial_state"),
+        patch("src.client.tasks.load_game_task.wait_for_initial_state", return_value=_valid_state()),
     ):
         assert task.run() is session
 
