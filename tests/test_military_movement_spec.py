@@ -67,7 +67,7 @@ class MilitaryMovementSpecificationTest(unittest.TestCase):
             "countries": pl.DataFrame({"id": ["USA"], "military_count": [100], "money_reserves": [0.0]}),
         })
         system = MilitarySystem()
-        state.current_actions = [ActionMoveUnit("player", unit["id"], 2)]
+        state.current_actions = [ActionMoveUnit("USA", unit["id"], 2)]
         system.update(state, 0.0)
         in_transit = state.get_table("units").to_dicts()[0]
         self.assertTrue(in_transit["is_moving"])
@@ -99,7 +99,7 @@ class MilitaryMovementSpecificationTest(unittest.TestCase):
             }),
             "countries": pl.DataFrame({"id": ["USA"], "military_count": [100], "money_reserves": [0.0]}),
         })
-        state.current_actions = [ActionMoveUnit("player", unit["id"], 999)]
+        state.current_actions = [ActionMoveUnit("USA", unit["id"], 999)]
 
         MilitarySystem().update(state, 0.0)
 

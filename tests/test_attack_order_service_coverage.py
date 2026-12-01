@@ -46,17 +46,17 @@ def test_unready_attacker_is_queued_without_changing_the_unit_frame():
     workflow = Mock()
     workflow.release_fortified_for_order.return_value = False
     service = _service(readiness, workflow)
-    state = GameState()
+    state = GameState(globals={"player_tag": "USA"})
     state.current_actions = [ActionAttackUnit("USA", "USA-1", "CAN-1")]
     units = pl.DataFrame(
         [
-            {"id": "USA-1", "owner": "USA", "strength": 100},
-            {"id": "CAN-1", "owner": "CAN", "strength": 100},
+            {"id": "USA-1", "owner": "USA", "strength": 100, "current_region_id": 1},
+            {"id": "CAN-1", "owner": "CAN", "strength": 100, "current_region_id": 1},
         ]
     )
 
     result = service.process(state, units)
 
-    assert result is units
+    assert result.equals(units)
     readiness.prepare_order.assert_called_once_with(state, "USA-1")
     workflow.queue_attack.assert_called_once_with(state, state.current_actions[0])
