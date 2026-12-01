@@ -274,12 +274,6 @@ class CombatSystem(ISystem):
             self._state_publisher.reset_battle_tables(state)
             return
 
-        regions = self._ensure_regions_table(state.get_table(REGIONS_TABLE))
-        units = self._ensure_units_table(state.get_table(UNITS_TABLE))
-        projection_table = state.tables.get("unit_capability_projections")
-        self._combat_round_resolver.load_capability_projections(projection_table)
-        wars = WarIndex.from_table(state.tables.get(COUNTRIES_WARS_TABLE))
-        existing_battles = self._existing_active_battle_ids(state.tables.get(BATTLE_TABLE))
         assaulting_unit_ids = {
             action.attacker_unit_id if isinstance(action, ActionAttackUnit) else action.unit_id
             for action in state.current_actions
@@ -291,8 +285,15 @@ class CombatSystem(ISystem):
             int(state.table_revisions.get(COUNTRIES_WARS_TABLE, 0)),
             int(state.table_revisions.get(BATTLE_TABLE, 0)),
         )
-        if not existing_battles and not assaulting_unit_ids and self._idle_combat_key == combat_key:
+        if not assaulting_unit_ids and self._idle_combat_key == combat_key:
             return
+
+        regions = self._ensure_regions_table(state.get_table(REGIONS_TABLE))
+        units = self._ensure_units_table(state.get_table(UNITS_TABLE))
+        projection_table = state.tables.get("unit_capability_projections")
+        self._combat_round_resolver.load_capability_projections(projection_table)
+        wars = WarIndex.from_table(state.tables.get(COUNTRIES_WARS_TABLE))
+        existing_battles = self._existing_active_battle_ids(state.tables.get(BATTLE_TABLE))
         should_resolve = (not state.time.is_paused) and any(
             isinstance(event, EventNewHour) for event in state.events
         )
