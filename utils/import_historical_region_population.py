@@ -1,4 +1,5 @@
 """Import WorldPop's modeled 2001 population counts into OpenPower map regions."""
+
 from __future__ import annotations
 
 import argparse
@@ -23,8 +24,12 @@ REGION_TABLE = DATA / "regions" / "regions.tsv"
 REGION_POPULATION_TABLE = DATA / "regions" / "regions_pop.tsv"
 REGION_MASK = DATA / "regions" / "regions.png"
 REGION_PROVENANCE = DATA / "sources" / "2001" / "regional_population_provenance.tsv"
-REGION_POPULATION_BASELINE = DATA / "sources" / "2001" / "regional_population_legacy_baseline.tsv"
-REGION_POPULATION_OVERRIDES = DATA / "sources" / "2001" / "regional_population_overrides.tsv"
+REGION_POPULATION_BASELINE = (
+    DATA / "sources" / "2001" / "regional_population_legacy_baseline.tsv"
+)
+REGION_POPULATION_OVERRIDES = (
+    DATA / "sources" / "2001" / "regional_population_overrides.tsv"
+)
 RASTER_PROVENANCE = DATA / "sources" / "2001" / "worldpop_regional_raster_sources.tsv"
 CACHE_ROOT = ROOT / ".cache" / "worldpop" / "2001"
 
@@ -51,7 +56,14 @@ MAX_SPATIAL_RECONCILIATION_FACTOR = 5.0
 # when it has valid cells there.
 REGION_SOURCE_FALLBACKS = {"UMI": ("USA",)}
 
-REGION_POPULATION_FIELDS = ["hex", "_owner", "_iso_region", "pop_14", "pop_15_64", "pop_65"]
+REGION_POPULATION_FIELDS = [
+    "hex",
+    "_owner",
+    "_iso_region",
+    "pop_14",
+    "pop_15_64",
+    "pop_65",
+]
 REGION_POPULATION_OVERRIDE_FIELDS = [
     "hex",
     "owner",
@@ -120,7 +132,9 @@ def region_source_iso3(region: dict[str, str]) -> str:
 def write_tsv(path: Path, fields: list[str], rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields, delimiter="\t", lineterminator="\n")
+        writer = csv.DictWriter(
+            stream, fieldnames=fields, delimiter="\t", lineterminator="\n"
+        )
         writer.writeheader()
         writer.writerows(rows)
 
@@ -128,19 +142,27 @@ def write_tsv(path: Path, fields: list[str], rows: list[dict]) -> None:
 def load_region_roster() -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     _, regions = read_tsv(REGION_TABLE)
     # Keep unsupported regions anchored to the pre-import table across repeat runs.
-    baseline_path = REGION_POPULATION_BASELINE if REGION_POPULATION_BASELINE.exists() else REGION_POPULATION_TABLE
+    baseline_path = (
+        REGION_POPULATION_BASELINE
+        if REGION_POPULATION_BASELINE.exists()
+        else REGION_POPULATION_TABLE
+    )
     population_fields, population_rows = read_tsv(baseline_path)
     if population_fields != REGION_POPULATION_FIELDS:
         raise ValueError(f"Unexpected population-table fields: {population_fields}")
 
     region_by_hex = {row["hex"].upper(): row for row in regions}
     population_by_hex = {row["hex"].upper(): row for row in population_rows}
-    if len(region_by_hex) != len(regions) or len(population_by_hex) != len(population_rows):
+    if len(region_by_hex) != len(regions) or len(population_by_hex) != len(
+        population_rows
+    ):
         raise ValueError("Region and population tables must have unique hex keys")
     if region_by_hex.keys() != population_by_hex.keys():
         missing = sorted(region_by_hex.keys() - population_by_hex.keys())[:10]
         extra = sorted(population_by_hex.keys() - region_by_hex.keys())[:10]
-        raise ValueError(f"Region population keys do not match regions.tsv; missing={missing}, extra={extra}")
+        raise ValueError(
+            f"Region population keys do not match regions.tsv; missing={missing}, extra={extra}"
+        )
 
     ordered_population = [population_by_hex[row["hex"].upper()] for row in regions]
     if len(regions) >= 65_535:
@@ -163,26 +185,45 @@ def load_region_population_overrides(
         hex_value = row["hex"].upper()
         region = regions_by_hex.get(hex_value)
         if region is None:
-            raise ValueError(f"Regional population override references unknown region {hex_value}")
+            raise ValueError(
+                f"Regional population override references unknown region {hex_value}"
+            )
         if row["owner"] != region["owner"]:
-            raise ValueError(f"Regional population override owner does not match region {hex_value}")
+            raise ValueError(
+                f"Regional population override owner does not match region {hex_value}"
+            )
         if hex_value in overrides:
-            raise ValueError(f"Duplicate regional population override for region {hex_value}")
+            raise ValueError(
+                f"Duplicate regional population override for region {hex_value}"
+            )
 
         total_population = int(row["total_population"])
         cohorts = tuple(int(row[field]) for field in ("pop_14", "pop_15_64", "pop_65"))
         if total_population < 0 or any(value < 0 for value in cohorts):
-            raise ValueError(f"Regional population override must be non-negative for region {hex_value}")
+            raise ValueError(
+                f"Regional population override must be non-negative for region {hex_value}"
+            )
         if sum(cohorts) != total_population:
-            raise ValueError(f"Regional population cohorts must sum to the total for region {hex_value}")
-        if not row["source_status"] or not row["source"] or not row["source_url"] or not row["method"]:
-            raise ValueError(f"Regional population override needs source and method details for region {hex_value}")
+            raise ValueError(
+                f"Regional population cohorts must sum to the total for region {hex_value}"
+            )
+        if (
+            not row["source_status"]
+            or not row["source"]
+            or not row["source_url"]
+            or not row["method"]
+        ):
+            raise ValueError(
+                f"Regional population override needs source and method details for region {hex_value}"
+            )
 
         normalized: dict[str, str | int] = dict(row)
         normalized["hex"] = hex_value
         normalized["year"] = int(row["year"])
         normalized["total_population"] = total_population
-        for field, value in zip(("pop_14", "pop_15_64", "pop_65"), cohorts, strict=True):
+        for field, value in zip(
+            ("pop_14", "pop_15_64", "pop_65"), cohorts, strict=True
+        ):
             normalized[field] = value
         overrides[hex_value] = normalized
     return overrides
@@ -199,8 +240,13 @@ def build_region_index_image(regions: list[dict[str, str]]) -> np.ndarray:
         # The game mask is deliberately pixel-only; mapgen.toml supplies its WGS84 bounds.
         warnings.simplefilter("ignore", NotGeoreferencedWarning)
         with rasterio.open(REGION_MASK) as source:
-            if (source.width, source.height) != (MAP_WIDTH, MAP_HEIGHT) or source.count < 3:
-                raise ValueError("The region mask dimensions or RGB bands do not match mapgen.toml")
+            if (source.width, source.height) != (
+                MAP_WIDTH,
+                MAP_HEIGHT,
+            ) or source.count < 3:
+                raise ValueError(
+                    "The region mask dimensions or RGB bands do not match mapgen.toml"
+                )
             rgb = source.read((1, 2, 3))
 
     # The mask is an equirectangular WGS84 image; row-by-row packing avoids a
@@ -219,8 +265,12 @@ def geographic_centers_to_map_indices(
     latitude: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Project WGS84 cell centers to the equirectangular region mask."""
-    map_x = np.floor((longitude - MAP_LEFT) * MAP_WIDTH / (MAP_RIGHT - MAP_LEFT)).astype(np.int32)
-    map_y = np.floor((MAP_TOP - latitude) * MAP_HEIGHT / (MAP_TOP - MAP_BOTTOM)).astype(np.int32)
+    map_x = np.floor(
+        (longitude - MAP_LEFT) * MAP_WIDTH / (MAP_RIGHT - MAP_LEFT)
+    ).astype(np.int32)
+    map_y = np.floor((MAP_TOP - latitude) * MAP_HEIGHT / (MAP_TOP - MAP_BOTTOM)).astype(
+        np.int32
+    )
     return np.clip(map_x, 0, MAP_WIDTH - 1), np.clip(map_y, 0, MAP_HEIGHT - 1)
 
 
@@ -233,8 +283,15 @@ def raster_window_region_ids(
     region_index_image: np.ndarray,
 ) -> np.ndarray:
     """Return mask-region ids for the source grid cells in one TIFF block."""
-    if abs(transform.b) > 1e-12 or abs(transform.d) > 1e-12 or transform.a <= 0 or transform.e >= 0:
-        raise ValueError("WorldPop rasters must use an unrotated north-up geographic grid")
+    if (
+        abs(transform.b) > 1e-12
+        or abs(transform.d) > 1e-12
+        or transform.a <= 0
+        or transform.e >= 0
+    ):
+        raise ValueError(
+            "WorldPop rasters must use an unrotated north-up geographic grid"
+        )
     columns = np.arange(column_offset, column_offset + width, dtype=np.float64)
     rows = np.arange(row_offset, row_offset + height, dtype=np.float64)
     longitude = transform.c + (columns + 0.5) * transform.a
@@ -280,7 +337,9 @@ def aggregate_raster_by_region(
 
     with rasterio.open(raster_path) as source:
         if source.crs is not None and source.crs.to_epsg() != 4326:
-            raise ValueError(f"Expected WGS84 source raster, found {source.crs}: {raster_path}")
+            raise ValueError(
+                f"Expected WGS84 source raster, found {source.crs}: {raster_path}"
+            )
         for _, window in source.block_windows(1):
             values = source.read(1, window=window)
             valid_values = np.isfinite(values) & (values >= 0)
@@ -295,7 +354,9 @@ def aggregate_raster_by_region(
                 values.shape[1],
                 region_index_image,
             )
-            accumulate_values_by_region(totals, coverage, ids, values, source.nodata, allowed_region_ids)
+            accumulate_values_by_region(
+                totals, coverage, ids, values, source.nodata, allowed_region_ids
+            )
     return totals, coverage, raster_total
 
 
@@ -307,7 +368,9 @@ def partition_population_cohorts(
     """Derive a non-negative 15-64 cohort and reconcile small surface mismatches."""
     values = (total, children, older)
     if any(not np.isfinite(value).all() or np.any(value < 0) for value in values):
-        raise ValueError("Population totals and age cohorts must be finite and non-negative")
+        raise ValueError(
+            "Population totals and age cohorts must be finite and non-negative"
+        )
 
     requested = children + older
     scale = np.ones_like(total, dtype=np.float64)
@@ -340,8 +403,16 @@ def download_source_file(url: str, destination: Path) -> dict[str, int | str]:
     temporary = destination.with_suffix(destination.suffix + ".part")
     for attempt in range(5):
         try:
-            request = Request(url, headers={"User-Agent": "OpenPower historical scenario data importer/1.0"})
-            with urlopen(request, timeout=180) as response, temporary.open("wb") as stream:
+            request = Request(
+                url,
+                headers={
+                    "User-Agent": "OpenPower historical scenario data importer/1.0"
+                },
+            )
+            with (
+                urlopen(request, timeout=180) as response,
+                temporary.open("wb") as stream,
+            ):
                 expected = response.headers.get("Content-Length")
                 size = 0
                 digest = hashlib.sha256()
@@ -350,7 +421,9 @@ def download_source_file(url: str, destination: Path) -> dict[str, int | str]:
                     digest.update(chunk)
                     size += len(chunk)
             if expected and size != int(expected):
-                raise IOError(f"Incomplete raster download: expected {expected} bytes, received {size}")
+                raise IOError(
+                    f"Incomplete raster download: expected {expected} bytes, received {size}"
+                )
             temporary.replace(destination)
             return {"size": size, "sha256": digest.hexdigest()}
         except HTTPError as error:
@@ -382,16 +455,20 @@ def raster_specs(source_iso3: str) -> list[dict[str, str | int]]:
     for sex in SEXES:
         for age_start in (*CHILD_AGE_STARTS, *OLDER_AGE_STARTS):
             filename = f"{country}_{sex}_{age_start}_2001_1km.tif"
-            specs.append({
-                "asset_type": "age_sex_cohort",
-                "sex": sex,
-                "age_start": age_start,
-                "url": f"{age_base}/{filename}",
-            })
+            specs.append(
+                {
+                    "asset_type": "age_sex_cohort",
+                    "sex": sex,
+                    "age_start": age_start,
+                    "url": f"{age_base}/{filename}",
+                }
+            )
     return specs
 
 
-def raster_cache_path(source_iso3: str, asset_type: str, sex: str, age_start: str | int) -> Path:
+def raster_cache_path(
+    source_iso3: str, asset_type: str, sex: str, age_start: str | int
+) -> Path:
     if asset_type == "population_total":
         name = "population_total.tif"
     else:
@@ -440,11 +517,15 @@ def fetch_country_rasters(
     try:
         total_result = download_source_file(str(total_spec["url"]), total_path)
     except SourceRasterNotPublished as error:
-        provenance.append(source_provenance_row(
-            source_iso3, total_spec, "not_published", note=str(error)
-        ))
+        provenance.append(
+            source_provenance_row(
+                source_iso3, total_spec, "not_published", note=str(error)
+            )
+        )
         return files, provenance
-    provenance.append(source_provenance_row(source_iso3, total_spec, "verified", total_result))
+    provenance.append(
+        source_provenance_row(source_iso3, total_spec, "verified", total_result)
+    )
     files[("population_total", "", "")] = total_path
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -464,11 +545,15 @@ def fetch_country_rasters(
             try:
                 result = future.result()
             except SourceRasterNotPublished as error:
-                provenance.append(source_provenance_row(
-                    source_iso3, spec, "not_published", note=str(error)
-                ))
+                provenance.append(
+                    source_provenance_row(
+                        source_iso3, spec, "not_published", note=str(error)
+                    )
+                )
                 continue
-            provenance.append(source_provenance_row(source_iso3, spec, "verified", result))
+            provenance.append(
+                source_provenance_row(source_iso3, spec, "verified", result)
+            )
             key = (str(spec["asset_type"]), str(spec["sex"]), str(spec["age_start"]))
             files[key] = path
     return files, provenance
@@ -479,7 +564,16 @@ def aggregate_source_country(
     region_count: int,
     region_index_image: np.ndarray,
     max_workers: int,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, float, float, list[dict[str, str | int]]]:
+) -> tuple[
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    float,
+    float,
+    float,
+    list[dict[str, str | int]],
+]:
     total = np.zeros(region_count + 1, dtype=np.float64)
     children = np.zeros(region_count + 1, dtype=np.float64)
     older = np.zeros(region_count + 1, dtype=np.float64)
@@ -500,9 +594,20 @@ def aggregate_source_country(
     }
     available_age_keys = {key for key in files if key[0] == "age_sex_cohort"}
     if total_path is None or available_age_keys != expected_age_keys:
-        return total, children, older, coverage, raw_total, raw_children, raw_older, file_provenance
+        return (
+            total,
+            children,
+            older,
+            coverage,
+            raw_total,
+            raw_children,
+            raw_older,
+            file_provenance,
+        )
 
-    total, coverage, raw_total = aggregate_raster_by_region(total_path, region_index_image, allowed_region_ids)
+    total, coverage, raw_total = aggregate_raster_by_region(
+        total_path, region_index_image, allowed_region_ids
+    )
     for sex in SEXES:
         for age_start in CHILD_AGE_STARTS:
             band_total, _, band_raw_total = aggregate_raster_by_region(
@@ -520,7 +625,16 @@ def aggregate_source_country(
             )
             older += band_total
             raw_older += band_raw_total
-    return total, children, older, coverage, raw_total, raw_children, raw_older, file_provenance
+    return (
+        total,
+        children,
+        older,
+        coverage,
+        raw_total,
+        raw_children,
+        raw_older,
+        file_provenance,
+    )
 
 
 def rounded_population(value: float) -> int:
@@ -537,11 +651,16 @@ def _aggregate_all_sources(
     dict[str, float],
     list[dict[str, str | int]],
 ]:
-    results_by_source: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
+    results_by_source: dict[
+        str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+    ] = {}
     spatial_factor_by_source: dict[str, float] = {}
     raster_provenance: list[dict[str, str | int]] = []
     for source_number, source_iso3 in enumerate(source_codes, start=1):
-        print(f"[{source_number}/{len(source_codes)}] Downloading and aggregating WorldPop {source_iso3}…", flush=True)
+        print(
+            f"[{source_number}/{len(source_codes)}] Downloading and aggregating WorldPop {source_iso3}…",
+            flush=True,
+        )
         (
             local_total,
             local_children,
@@ -563,14 +682,25 @@ def _aggregate_all_sources(
             continue
 
         candidate_indexes = np.fromiter(
-            (index for index, candidates in candidates_by_region.items() if source_iso3 in candidates),
+            (
+                index
+                for index, candidates in candidates_by_region.items()
+                if source_iso3 in candidates
+            ),
             dtype=np.int64,
         )
-        mapped_total = float(local_total[candidate_indexes].sum()) if candidate_indexes.size else 0.0
+        mapped_total = (
+            float(local_total[candidate_indexes].sum())
+            if candidate_indexes.size
+            else 0.0
+        )
         spatial_factor = raw_total / mapped_total if mapped_total > 0 else 1.0
         if spatial_factor > MAX_SPATIAL_RECONCILIATION_FACTOR:
             for manifest_row in local_manifest:
-                if manifest_row["asset_type"] == "population_total" and manifest_row["status"] == "verified":
+                if (
+                    manifest_row["asset_type"] == "population_total"
+                    and manifest_row["status"] == "verified"
+                ):
                     manifest_row["note"] = (
                         f"Source raster sum={raw_total:.3f}; mapped candidate-region sum={mapped_total:.3f}; "
                         f"reconciliation factor={spatial_factor:.8f} exceeds the {MAX_SPATIAL_RECONCILIATION_FACTOR:.1f}x "
@@ -587,21 +717,145 @@ def _aggregate_all_sources(
             local_children *= spatial_factor
             local_older *= spatial_factor
         for manifest_row in local_manifest:
-            if manifest_row["asset_type"] == "population_total" and manifest_row["status"] == "verified":
+            if (
+                manifest_row["asset_type"] == "population_total"
+                and manifest_row["status"] == "verified"
+            ):
                 manifest_row["note"] = (
                     f"Source raster sum={raw_total:.3f}; mapped candidate-region sum={mapped_total:.3f}; "
                     f"spatial reconciliation factor={spatial_factor:.8f}."
                 )
-        results_by_source[source_iso3] = (local_total, local_children, local_older, local_coverage)
+        results_by_source[source_iso3] = (
+            local_total,
+            local_children,
+            local_older,
+            local_coverage,
+        )
         spatial_factor_by_source[source_iso3] = spatial_factor
         covered_regions = int(np.count_nonzero(local_coverage[candidate_indexes]))
-        source_population = rounded_population(float(local_total[candidate_indexes].sum()))
+        source_population = rounded_population(
+            float(local_total[candidate_indexes].sum())
+        )
         print(
             f"  mapped {covered_regions} candidate regions; reconciled candidate population {source_population:,}; "
             f"source total {rounded_population(raw_total):,}; reconciliation {spatial_factor:.4f}x",
             flush=True,
         )
     return results_by_source, spatial_factor_by_source, raster_provenance
+
+
+def _resolve_region_cohort(
+    index: int,
+    region: dict[str, str],
+    population_row: dict[str, str | int],
+    population_overrides: dict[str, dict[str, str | int]],
+    source_by_region: dict[int, str],
+    spatial_factor_by_region: dict[int, float],
+    coverage: np.ndarray,
+    adjusted_children: np.ndarray,
+    working_age: np.ndarray,
+    adjusted_older: np.ndarray,
+    reconciliation: np.ndarray,
+    counts: dict[str, int],
+) -> tuple[tuple[int, int, int], str, int | str, int, str, str, str, str, str]:
+    hex_value = region["hex"].upper()
+    source_iso3 = source_by_region.get(index, "")
+    cell_count = int(coverage[index])
+    observation_year: int | str = 2001 if cell_count else ""
+    if cell_count and hex_value not in population_overrides:
+        cohort_values = (
+            rounded_population(float(adjusted_children[index])),
+            rounded_population(float(working_age[index])),
+            rounded_population(float(adjusted_older[index])),
+        )
+        for field, value in zip(
+            ("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True
+        ):
+            population_row[field] = value
+        status = "worldpop_2001_1km"
+        source_title = "WorldPop Global1 population and age-sex estimates"
+        doi = f"population {POPULATION_DOI}; age-sex {AGE_SEX_DOI}"
+        source_url = (
+            f"{WORLDPOP_BASE}/Population/{POPULATION_DATASET}/2001/{source_iso3}/"
+            f"{source_iso3.lower()}_ppp_2001_1km_Aggregated.tif"
+        )
+        method = (
+            "Sum 1km WGS84 cell counts whose centers fall in the 16000x8000 game-map region; "
+            "pop_14 sums ages 0-14, pop_65 sums ages 65+, pop_15_64 is total minus those cohorts."
+        )
+        if not math.isclose(spatial_factor_by_region[index], 1.0, rel_tol=1e-5):
+            method += " Region sums were proportionally reconciled to the WorldPop source-country raster total."
+        if reconciliation[index] < 1.0:
+            method += " Child and older cohorts were proportionally reconciled to the total raster."
+        counts["worldpop_regions"] += 1
+        return (
+            cohort_values,
+            source_iso3,
+            observation_year,
+            cell_count,
+            status,
+            source_title,
+            doi,
+            source_url,
+            method,
+        )
+    if hex_value in population_overrides:
+        override = population_overrides[hex_value]
+        cohort_values = tuple(
+            int(override[field]) for field in ("pop_14", "pop_15_64", "pop_65")
+        )
+        for field, value in zip(
+            ("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True
+        ):
+            population_row[field] = value
+        status = str(override["source_status"])
+        counts["override_count"] += 1
+        if status == "assumed_zero_uninhabited_territory":
+            counts["assumed_zero_territory"] += 1
+        return (
+            cohort_values,
+            str(override["source_iso3"]),
+            int(override["year"]),
+            0,
+            status,
+            str(override["source"]),
+            str(override["source_doi"]),
+            str(override["source_url"]),
+            str(override["method"]),
+        )
+    if region["owner"] == "ATA":
+        cohort_values = (0, 0, 0)
+        for field, value in zip(
+            ("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True
+        ):
+            population_row[field] = value
+        counts["antarctica_zero"] += 1
+        return (
+            cohort_values,
+            source_iso3,
+            observation_year,
+            cell_count,
+            "assumed_zero_uninhabited_antarctica",
+            "No permanent resident population baseline",
+            "",
+            "",
+            "Set to zero for the non-permanently inhabited Antarctic region; no WorldPop 1km file is published.",
+        )
+    cohort_values = tuple(
+        int(population_row[field]) for field in ("pop_14", "pop_15_64", "pop_65")
+    )
+    counts["retained_unverified"] += 1
+    return (
+        cohort_values,
+        source_iso3,
+        observation_year,
+        cell_count,
+        "retained_unverified_legacy_baseline",
+        "Existing OpenPower regional baseline; source year unknown",
+        "",
+        "",
+        "No WorldPop source cell was mapped to this region; existing values were retained and remain unverified.",
+    )
 
 
 def _populate_region_rows(
@@ -629,89 +883,61 @@ def _populate_region_rows(
     for index, region in enumerate(regions, start=1):
         hex_value = region["hex"].upper()
         population_row = population_by_hex[hex_value]
-        source_iso3 = source_by_region.get(index, "")
-        cell_count = int(coverage[index])
-        observation_year: int | str = 2001 if cell_count else ""
-        if cell_count and hex_value not in population_overrides:
-            cohort_values = (
-                rounded_population(float(adjusted_children[index])),
-                rounded_population(float(working_age[index])),
-                rounded_population(float(adjusted_older[index])),
-            )
-            for field, value in zip(("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True):
-                population_row[field] = value
-            status = "worldpop_2001_1km"
-            source_title = "WorldPop Global1 population and age-sex estimates"
-            doi = f"population {POPULATION_DOI}; age-sex {AGE_SEX_DOI}"
-            source_url = (
-                f"{WORLDPOP_BASE}/Population/{POPULATION_DATASET}/2001/{source_iso3}/"
-                f"{source_iso3.lower()}_ppp_2001_1km_Aggregated.tif"
-            )
-            method = (
-                "Sum 1km WGS84 cell counts whose centers fall in the 16000x8000 game-map region; "
-                "pop_14 sums ages 0-14, pop_65 sums ages 65+, pop_15_64 is total minus those cohorts."
-            )
-            if not math.isclose(spatial_factor_by_region[index], 1.0, rel_tol=1e-5):
-                method += " Region sums were proportionally reconciled to the WorldPop source-country raster total."
-            if reconciliation[index] < 1.0:
-                method += " Child and older cohorts were proportionally reconciled to the total raster."
-            counts["worldpop_regions"] += 1
-        elif hex_value in population_overrides:
-            override = population_overrides[hex_value]
-            cell_count = 0
-            cohort_values = tuple(int(override[field]) for field in ("pop_14", "pop_15_64", "pop_65"))
-            for field, value in zip(("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True):
-                population_row[field] = value
-            source_iso3 = str(override["source_iso3"])
-            status = str(override["source_status"])
-            source_title = str(override["source"])
-            doi = str(override["source_doi"])
-            source_url = str(override["source_url"])
-            method = str(override["method"])
-            observation_year = int(override["year"])
-            counts["override_count"] += 1
-            if status == "assumed_zero_uninhabited_territory":
-                counts["assumed_zero_territory"] += 1
-        elif region["owner"] == "ATA":
-            cohort_values = (0, 0, 0)
-            for field, value in zip(("pop_14", "pop_15_64", "pop_65"), cohort_values, strict=True):
-                population_row[field] = value
-            status = "assumed_zero_uninhabited_antarctica"
-            source_title = "No permanent resident population baseline"
-            doi = ""
-            source_url = ""
-            method = "Set to zero for the non-permanently inhabited Antarctic region; no WorldPop 1km file is published."
-            counts["antarctica_zero"] += 1
-        else:
-            cohort_values = tuple(int(population_row[field]) for field in ("pop_14", "pop_15_64", "pop_65"))
-            status = "retained_unverified_legacy_baseline"
-            source_title = "Existing OpenPower regional baseline; source year unknown"
-            doi = ""
-            source_url = ""
-            method = "No WorldPop source cell was mapped to this region; existing values were retained and remain unverified."
-            counts["retained_unverified"] += 1
-
-        region_provenance.append({
-            "hex": hex_value,
-            "owner": region["owner"],
-            "source_iso3": source_iso3,
-            "year": observation_year,
-            "pop_14": cohort_values[0],
-            "pop_15_64": cohort_values[1],
-            "pop_65": cohort_values[2],
-            "valid_1km_cells": cell_count,
-            "spatial_reconciliation_factor": round(spatial_factor_by_region[index], 8) if cell_count else "",
-            "cohort_reconciliation_factor": round(float(reconciliation[index]), 8) if cell_count else "",
-            "source_status": status,
-            "source": source_title,
-            "source_doi": doi,
-            "source_url": source_url,
-            "method": method,
-        })
+        (
+            cohort_values,
+            source_iso3,
+            observation_year,
+            cell_count,
+            status,
+            source_title,
+            doi,
+            source_url,
+            method,
+        ) = _resolve_region_cohort(
+            index,
+            region,
+            population_row,
+            population_overrides,
+            source_by_region,
+            spatial_factor_by_region,
+            coverage,
+            adjusted_children,
+            working_age,
+            adjusted_older,
+            reconciliation,
+            counts,
+        )
+        region_provenance.append(
+            {
+                "hex": hex_value,
+                "owner": region["owner"],
+                "source_iso3": source_iso3,
+                "year": observation_year,
+                "pop_14": cohort_values[0],
+                "pop_15_64": cohort_values[1],
+                "pop_65": cohort_values[2],
+                "valid_1km_cells": cell_count,
+                "spatial_reconciliation_factor": round(
+                    spatial_factor_by_region[index], 8
+                )
+                if cell_count
+                else "",
+                "cohort_reconciliation_factor": round(float(reconciliation[index]), 8)
+                if cell_count
+                else "",
+                "source_status": status,
+                "source": source_title,
+                "source_doi": doi,
+                "source_url": source_url,
+                "method": method,
+            }
+        )
     return region_provenance, counts
 
 
-def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[str, int]:
+def import_population_data(
+    iso3_filter: set[str] | None, dry_run: bool
+) -> dict[str, int]:
     regions, population_rows = load_region_roster()
     population_overrides = load_region_population_overrides(regions)
     region_indexes = build_region_index_image(regions)
@@ -727,18 +953,22 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
     candidates_by_region: dict[int, tuple[str, ...]] = {}
     for index, region in enumerate(regions, start=1):
         primary = region_source_iso3(region)
-        candidates = dict.fromkeys((
-            primary,
-            region["owner"],
-            *REGION_SOURCE_FALLBACKS.get(region["owner"], ()),
-        ))
+        candidates = dict.fromkeys(
+            (
+                primary,
+                region["owner"],
+                *REGION_SOURCE_FALLBACKS.get(region["owner"], ()),
+            )
+        )
         candidates_by_region[index] = tuple(candidates)
-    all_sources = sorted({
-        source
-        for candidates in candidates_by_region.values()
-        for source in candidates
-        if source != "UMI"
-    })
+    all_sources = sorted(
+        {
+            source
+            for candidates in candidates_by_region.values()
+            for source in candidates
+            if source != "UMI"
+        }
+    )
     if iso3_filter:
         unknown = iso3_filter - set(all_sources)
         if unknown:
@@ -747,8 +977,10 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
     else:
         source_codes = all_sources
 
-    results_by_source, spatial_factor_by_source, raster_provenance = _aggregate_all_sources(
-        source_codes, candidates_by_region, region_count, region_indexes
+    results_by_source, spatial_factor_by_source, raster_provenance = (
+        _aggregate_all_sources(
+            source_codes, candidates_by_region, region_count, region_indexes
+        )
     )
 
     for region_index, candidates in candidates_by_region.items():
@@ -756,7 +988,9 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
             candidate_result = results_by_source.get(candidate)
             if candidate_result is None or candidate_result[3][region_index] == 0:
                 continue
-            candidate_total, candidate_children, candidate_older, candidate_coverage = candidate_result
+            candidate_total, candidate_children, candidate_older, candidate_coverage = (
+                candidate_result
+            )
             total[region_index] = candidate_total[region_index]
             children[region_index] = candidate_children[region_index]
             older[region_index] = candidate_older[region_index]
@@ -765,8 +999,8 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
             spatial_factor_by_region[region_index] = spatial_factor_by_source[candidate]
             break
 
-    adjusted_children, working_age, adjusted_older, reconciliation = partition_population_cohorts(
-        total, children, older
+    adjusted_children, working_age, adjusted_older, reconciliation = (
+        partition_population_cohorts(total, children, older)
     )
     region_provenance, counts = _populate_region_rows(
         regions,
@@ -784,7 +1018,14 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
     if not dry_run:
         write_tsv(REGION_POPULATION_TABLE, REGION_POPULATION_FIELDS, population_rows)
         write_tsv(REGION_PROVENANCE, REGION_PROVENANCE_FIELDS, region_provenance)
-        raster_provenance.sort(key=lambda row: (row["source_iso3"], row["asset_type"], row["sex"], str(row["age_start"])))
+        raster_provenance.sort(
+            key=lambda row: (
+                row["source_iso3"],
+                row["asset_type"],
+                row["sex"],
+                str(row["age_start"]),
+            )
+        )
         write_tsv(RASTER_PROVENANCE, RASTER_PROVENANCE_FIELDS, raster_provenance)
 
     return {
@@ -795,18 +1036,32 @@ def import_population_data(iso3_filter: set[str] | None, dry_run: bool) -> dict[
         "antarctica_zero": counts["antarctica_zero"],
         "assumed_zero_territory": counts["assumed_zero_territory"],
         "rasters": sum(row["status"] == "verified" for row in raster_provenance),
-        "missing_rasters": sum(row["status"] == "not_published" for row in raster_provenance),
+        "missing_rasters": sum(
+            row["status"] == "not_published" for row in raster_provenance
+        ),
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--iso3", action="append", help="Process only the specified source country; requires --dry-run.")
-    parser.add_argument("--dry-run", action="store_true", help="Download and inspect data without changing tracked data tables.")
+    parser.add_argument(
+        "--iso3",
+        action="append",
+        help="Process only the specified source country; requires --dry-run.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Download and inspect data without changing tracked data tables.",
+    )
     args = parser.parse_args()
     if args.iso3 and not args.dry_run:
-        parser.error("--iso3 is a diagnostic filter and must be combined with --dry-run")
-    summary = import_population_data(set(args.iso3) if args.iso3 else None, args.dry_run)
+        parser.error(
+            "--iso3 is a diagnostic filter and must be combined with --dry-run"
+        )
+    summary = import_population_data(
+        set(args.iso3) if args.iso3 else None, args.dry_run
+    )
     mode = "Dry run" if args.dry_run else "Imported"
     print(
         f"{mode}: {summary['worldpop_regions']}/{summary['regions']} regions sourced from WorldPop; "
