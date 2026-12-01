@@ -50,6 +50,7 @@ def _unit(unit_id: str, owner: str) -> dict:
     return {
         "id": unit_id,
         "owner": owner,
+        "current_region_id": 1,
         "strength": 100,
         "readiness_status": "ready",
         "engagement_mode": "",
@@ -66,7 +67,10 @@ def _setup(*, transitioning: bool = False):
         unit_movement=movement,
         hostility_policy=lambda _rows: {frozenset(("USA", "CAN"))},
     )
-    state = GameState(tables={"countries_wars": pl.DataFrame(schema={"id": pl.Int32})})
+    state = GameState(
+        tables={"countries_wars": pl.DataFrame(schema={"id": pl.Int32})},
+        globals={"player_tag": "USA"},
+    )
     return service, state, readiness, movement
 
 

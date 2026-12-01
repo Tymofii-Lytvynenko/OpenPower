@@ -88,8 +88,22 @@ class EngagementMvpTest(unittest.TestCase):
         )
 
     def test_direct_attack_starts_assault_and_resolves_immediately(self) -> None:
-
         state = self._state()
+        units = state.get_table("units").with_columns(
+            pl.when(pl.col("id") == "usa-1")
+            .then(pl.lit(2))
+            .otherwise(pl.col("current_region_id"))
+            .alias("current_region_id"),
+            pl.when(pl.col("id") == "usa-1")
+            .then(pl.lit(0.0))
+            .otherwise(pl.col("latitude"))
+            .alias("latitude"),
+            pl.when(pl.col("id") == "usa-1")
+            .then(pl.lit(10.0))
+            .otherwise(pl.col("longitude"))
+            .alias("longitude"),
+        )
+        state.update_table("units", units)
         state.current_actions = [
             ActionAttackUnit(
                 player_id="tester",
@@ -122,6 +136,7 @@ class EngagementMvpTest(unittest.TestCase):
         usa["readiness_status"] = "ready"
         canada["readiness_status"] = "ready"
         return GameState(
+            globals={"player_tag": "USA", "player_country_map": {"tester": "USA"}},
             tables={
                 "countries": pl.DataFrame({"id": ["USA", "CAN"], "military_count": [100, 100]}),
                 "regions": pl.DataFrame(
