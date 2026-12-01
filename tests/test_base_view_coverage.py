@@ -60,9 +60,9 @@ def test_window_services_are_exposed_and_missing_services_raise_clear_errors():
     assert view.nav is nav
 
     with pytest.raises(AttributeError, match="ImGuiService not found on Window"):
-        _view().imgui
+        _ = _view().imgui
     with pytest.raises(AttributeError, match="NavigationService not found on Window"):
-        _view().nav
+        _ = _view().nav
 
 
 def test_deprecated_setup_and_default_game_hooks_are_no_ops():

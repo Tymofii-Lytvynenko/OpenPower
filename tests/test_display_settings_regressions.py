@@ -93,7 +93,7 @@ class TestGameSettingsServiceDisplayCache(unittest.TestCase):
         service = GameSettingsService(repository, catalog)
         first = service.fullscreen_screen_options()
         second = service.fullscreen_screen_options()
-        service.selected_fullscreen_screen_index
+        _ = service.selected_fullscreen_screen_index
         service.fullscreen_mode_options()
         service.fullscreen_mode_options(1)
         service.selected_fullscreen_mode_index()

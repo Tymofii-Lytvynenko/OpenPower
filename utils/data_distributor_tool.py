@@ -69,7 +69,7 @@ class SafeTSV:
         with open(path, 'r', encoding='utf-8-sig', newline='') as f:
             reader = csv.reader(f, delimiter='\t')
             try: headers = next(reader)
-            except: return []
+            except StopIteration: return []
             headers = [h.strip() for h in headers]
             data = []
             for row in reader:
@@ -271,7 +271,7 @@ class MainWindow:
             with open(p, 'r', encoding='utf-8-sig') as f:
                 reader = csv.reader(f, delimiter='\t')
                 try: headers = next(reader)
-                except: return
+                except StopIteration: return
 
             cols = [h.strip() for h in headers if h.strip()]
             
@@ -328,7 +328,7 @@ class MainWindow:
                     c_id = c_row.get('id')
                     if c_id not in self.registry.countries: continue
                     try: val = float(c_row.get(col, 0) or 0)
-                    except: val = 0.0
+                    except (ValueError, TypeError): val = 0.0
 
                     c_info = self.registry.countries[c_id]
                     regs = c_info['regions']

@@ -67,7 +67,7 @@ def sanitize_ne_id(val):
         return None
     try:
         return str(int(float(val)))
-    except:
+    except (ValueError, TypeError):
         return str(val).strip()
 
 def sanitize_text(text):
@@ -77,7 +77,7 @@ def sanitize_text(text):
     text = str(text)
     try:
         fixed_text = text.encode('cp1252').decode('utf-8')
-    except:
+    except (UnicodeEncodeError, UnicodeDecodeError):
         fixed_text = text
     return unidecode(fixed_text).strip()
 
