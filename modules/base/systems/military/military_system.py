@@ -303,7 +303,7 @@ class MilitarySystem(ISystem):
                 nonlocal units, move_batch, seen_move_units
                 if not move_batch:
                     return
-                state.current_actions = move_batch
+                state.current_actions = list(move_batch)
                 prev_units = units
                 units = self._process_move_actions(state, units, (), capability_speed_by_unit)
                 if units is not prev_units and not state.get_table(UNIT_TABLE).equals(units):
