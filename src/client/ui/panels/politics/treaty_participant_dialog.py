@@ -96,7 +96,8 @@ class TreatyParticipantDialog:
         country_by_tag = dict(countries)
         all_tags = set(country_by_tag)
         self._ineligible_tags.update((self._side_a | self._side_b) - all_tags)
-        sort_by_name = lambda tag: (country_by_tag.get(tag, tag).casefold(), tag)
+        def sort_by_name(tag):
+            return (country_by_tag.get(tag, tag).casefold(), tag)
         available = sorted(all_tags - self._side_a - self._side_b, key=sort_by_name)
         side_a = sorted(self._side_a, key=sort_by_name)
         side_b = sorted(self._side_b, key=sort_by_name)

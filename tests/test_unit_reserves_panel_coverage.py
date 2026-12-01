@@ -432,7 +432,8 @@ def test_category_tabs_skip_missing_rectangles_and_clear_selection_on_change(mon
     panel = UnitReservesPanel()
     panel._selected_unit_ids = {"U1"}
     panel._selection_anchor_unit_id = "U1"
-    rect = lambda x, y, width=30.0, height=18.0: SimpleNamespace(x=x, y=y, width=width, height=height)
+    def rect(x, y, width=30.0, height=18.0):
+        return SimpleNamespace(x=x, y=y, width=width, height=height)
 
     class Session:
         def apply_tab_page_runtime_geometry(self, path):

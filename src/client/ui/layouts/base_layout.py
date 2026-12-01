@@ -21,20 +21,18 @@ class BaseLayout:
 
         # State for the Right-Click Context Menu.
         self._menu_target_id: Optional[int] = None
-        
+
         # Defer popup creation because input callbacks can run outside an ImGui frame.
         self._queued_popup_open: bool = False
-        
+
         self.register_panel("INSPECTOR", RegionInspectorPanel(), visible=False)
         self.register_panel("DATA_INSPECTOR", DataInspectorPanel(), visible=False)
 
-    def register_panel(self, panel_id: str, instance: Any, visible: bool = True, **metadata):
-        self.panels[panel_id] = {
-            "instance": instance,
-            "visible": visible,
-            **metadata
-        }
-    
+    def register_panel(
+        self, panel_id: str, instance: Any, visible: bool = True, **metadata
+    ):
+        self.panels[panel_id] = {"instance": instance, "visible": visible, **metadata}
+
     def show_context_menu(self, region_id: int):
         """
         Public API to trigger the context menu.
@@ -43,7 +41,7 @@ class BaseLayout:
         """
         self._menu_target_id = region_id
         # Queue the request so open_popup runs inside the next render frame.
-        self._queued_popup_open = True 
+        self._queued_popup_open = True
 
     def _render_fps_counter(self, fps: float):
         """
@@ -52,14 +50,16 @@ class BaseLayout:
         """
         # Position at top-left with a small 10px padding
         imgui.set_next_window_pos((10, 10))
-        
+
         # Flags to make the window completely invisible/non-interactive
-        flags = (imgui.WindowFlags_.no_decoration | 
-                 imgui.WindowFlags_.no_inputs | 
-                 imgui.WindowFlags_.no_move | 
-                 imgui.WindowFlags_.no_background |
-                 imgui.WindowFlags_.always_auto_resize)
-                 
+        flags = (
+            imgui.WindowFlags_.no_decoration
+            | imgui.WindowFlags_.no_inputs
+            | imgui.WindowFlags_.no_move
+            | imgui.WindowFlags_.no_background
+            | imgui.WindowFlags_.always_auto_resize
+        )
+
         if imgui.begin("##FPS_Overlay", True, flags):
             # Render as pure white text
             imgui.text_colored((1.0, 1.0, 1.0, 1.0), f"{fps:.0f}")
@@ -76,7 +76,7 @@ class BaseLayout:
 
     def _render_context_menu(self):
         """
-        Draws the popup content. 
+        Draws the popup content.
         Also handles the queued 'open' command safely inside the render loop.
         """
         # Process the queued request here, where an ImGui frame is active.
@@ -89,14 +89,14 @@ class BaseLayout:
 
             if target_id is not None:
                 imgui.text_disabled(f"Target: Region #{target_id}")
-                
+
                 if self.composer.draw_menu_item("View Details", "I"):
                     self.panels["INSPECTOR"]["visible"] = True
                     self.viewport_ctrl.select_region_by_id(target_id)
-                
+
                 if self.composer.draw_menu_item("Center Camera"):
                     self.viewport_ctrl.focus_on_region(target_id)
-                
+
                 imgui.separator()
 
             if self.composer.begin_menu("Map Mode"):
@@ -104,20 +104,22 @@ class BaseLayout:
                 if self.composer.draw_menu_item("Physical (Terrain)"):
                     # This is handled by renderer.draw(mode=...) logic in GameView
                     # You might need to expose a callback or state variable here.
-                    if hasattr(self, 'map_mode'): self.map_mode = "terrain"
+                    if hasattr(self, "map_mode"):
+                        self.map_mode = "terrain"
 
                 imgui.separator()
-                
+
                 # Dynamic Map Modes (Visual Overlay)
                 # We assume viewport_ctrl exposes available modes
                 if hasattr(self.viewport_ctrl, "map_modes"):
                     for key, mode_obj in self.viewport_ctrl.map_modes.items():
-                        is_active = (self.viewport_ctrl.current_mode_key == key)
+                        is_active = self.viewport_ctrl.current_mode_key == key
                         if imgui.menu_item(mode_obj.name, "", is_active)[0]:
                             self.viewport_ctrl.set_map_mode(key)
                             # Ensure we are in political/overlay mode, not pure terrain
-                            if hasattr(self, 'map_mode'): self.map_mode = "political"
-                
+                            if hasattr(self, "map_mode"):
+                                self.map_mode = "political"
+
                 self.composer.end_menu()
 
             if "DATA_INSPECTOR" in self.panels:
@@ -130,7 +132,8 @@ class BaseLayout:
 
             imgui.separator()
             if self.composer.draw_menu_item("Close All Panels"):
-                for p in self.panels.values(): p["visible"] = False
+                for p in self.panels.values():
+                    p["visible"] = False
 
             self.composer.end_popup()
 

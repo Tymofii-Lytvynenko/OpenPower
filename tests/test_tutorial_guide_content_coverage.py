@@ -114,7 +114,8 @@ def test_requirements_and_status_report_ready_or_waiting():
         TutorialStep("step", "body"), lambda _panel_id: False,
     ) is True
     visible = {"A": True, "B": False}
-    callback = lambda panel_id: visible[panel_id]
+    def callback(panel_id):
+        return visible[panel_id]
     assert TutorialGuideContent._requirements_satisfied(step, callback) is True
     assert TutorialGuideContent._status_text(step, callback) == "Ready"
 

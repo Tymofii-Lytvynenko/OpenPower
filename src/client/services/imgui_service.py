@@ -13,11 +13,11 @@ from src.client.ui.core.font_loader import FontLoader
 class ImGuiService:
     """
     Manages the integration between Arcade (Pyglet) and Dear ImGui.
-    
+
     Architecture:
         This class acts as a composable service. It does not control the window;
         instead, the View delegates input and rendering tasks to this service.
-    
+
     Key Responsibilities:
         1. Translating Arcade inputs to ImGui inputs.
         2. Rendering the ImGui draw data using OpenGL 3.3+.
@@ -34,12 +34,12 @@ class ImGuiService:
     ):
         self.window = window
         self.window.switch_to()
-        
+
         # Create a dedicated ImGui context
         self._context = imgui.create_context()
         self._plot_context = implot.create_context() if enable_implot else None
         self.io = imgui.get_io()
-        
+
         # Enable Docking and Keyboard Nav
         self.io.config_flags |= imgui.ConfigFlags_.docking_enable
         self.io.config_flags |= imgui.ConfigFlags_.nav_enable_keyboard
@@ -53,15 +53,17 @@ class ImGuiService:
 
         # Input mapping cache
         self.key_map = self._create_key_map()
-        
+
         self._frame_started = False
         self._current_delta_time = 1.0 / 60.0
         self._real_fps: float = 60.0  # Fast EMA for display
         self._ui_bridge = None
         import os
+
         artifacts = os.environ.get("OPENPOWER_UI_ARTIFACTS")
         if artifacts:
             from src.client.ui.testing.live_bridge import LiveUIBridge
+
             self._ui_bridge = LiveUIBridge(
                 Path(artifacts),
                 capture=self._capture_ui_frame,
@@ -72,9 +74,12 @@ class ImGuiService:
     def _capture_ui_frame(self, path: Path):
         import cv2
         import numpy as np
+
         framebuffer = self.window.ctx.screen
         width, height = framebuffer.size
-        image = np.frombuffer(framebuffer.read(components=4), dtype=np.uint8).reshape(height, width, 4)
+        image = np.frombuffer(framebuffer.read(components=4), dtype=np.uint8).reshape(
+            height, width, 4
+        )
         image = cv2.cvtColor(np.flipud(image), cv2.COLOR_RGBA2BGRA)
         # Read OpenGL on the render thread; compress PNGs in the export worker.
         return image
@@ -82,11 +87,11 @@ class ImGuiService:
     def resize(self, width: int, height: int):
         """
         Updates ImGui display size immediately upon window resize.
-        
+
         Why this is needed:
-            Arcade's on_resize happens asynchronously to the draw loop. If we don't 
-            update ImGui's display_size here, there may be a frame mismatch where 
-            ImGui renders at the old resolution while the window is at the new one, 
+            Arcade's on_resize happens asynchronously to the draw loop. If we don't
+            update ImGui's display_size here, there may be a frame mismatch where
+            ImGui renders at the old resolution while the window is at the new one,
             causing visual artifacts or 'black bars'.
         """
         self.io.display_size = imgui.ImVec2(float(width), float(height))
@@ -102,7 +107,7 @@ class ImGuiService:
         """
         self._current_delta_time = max(delta_time, 1e-6)
         instant_fps = 1.0 / self._current_delta_time
-        
+
         # Alpha = 0.3 (Filters out single-frame timing noise bigger is more sensitive)
         alpha = 0.1
         self._real_fps = (alpha * instant_fps) + ((1.0 - alpha) * self._real_fps)
@@ -120,11 +125,11 @@ class ImGuiService:
 
         # 1. Use the real delta time captured from the game loop
         self.io.delta_time = self._current_delta_time
-        
+
         # 2. Sync Display Size
         width, height = self.window.get_size()
         self.io.display_size = imgui.ImVec2(float(width), float(height))
-        
+
         # 3. Sync DPI
         pixel_ratio = self.window.get_pixel_ratio()
         self.io.display_framebuffer_scale = imgui.ImVec2(pixel_ratio, pixel_ratio)
@@ -150,10 +155,10 @@ class ImGuiService:
         self.renderer.render(draw_data)
         if self._ui_bridge is not None:
             self._ui_bridge.finish_frame()
-        
+
         # --- FIX: CRITICAL RESET FOR ARCADE ---
         # ImGui enables GL_SCISSOR_TEST to clip UI elements. If we don't disable it,
-        # Arcade's subsequent `self.clear()` will only clear the tiny scissor box 
+        # Arcade's subsequent `self.clear()` will only clear the tiny scissor box
         # left by ImGui, leaving "garbage" artifacts on the rest of the screen.
         try:
             # Arcade 3.0 way to disable scissor test
@@ -161,6 +166,7 @@ class ImGuiService:
         except Exception:
             # Fallback for older OpenGL contexts or Pyglet direct access if needed
             from pyglet.gl import GL_SCISSOR_TEST, glDisable
+
             glDisable(GL_SCISSOR_TEST)
 
         self._frame_started = False
@@ -187,28 +193,30 @@ class ImGuiService:
     def on_mouse_press(self, x: float, y: float, button: int, modifiers: int) -> bool:
         # Invert Y because Arcade is Bottom-Left, ImGui is Top-Left
         self.io.add_mouse_pos_event(x, self.window.height - y)
-        
+
         imgui_btn = self._map_mouse_button(button)
         if imgui_btn != -1:
             self.io.add_mouse_button_event(imgui_btn, True)
-        
+
         # Return True if the mouse is hovering over an ImGui window.
         # This tells the View: "Do NOT click on the map, the user clicked a button."
         return self.io.want_capture_mouse
 
     def on_mouse_release(self, x: float, y: float, button: int, modifiers: int) -> bool:
         self.io.add_mouse_pos_event(x, self.window.height - y)
-        
+
         imgui_btn = self._map_mouse_button(button)
         if imgui_btn != -1:
             self.io.add_mouse_button_event(imgui_btn, False)
-            
+
         return self.io.want_capture_mouse
 
-    def on_mouse_drag(self, x: float, y: float, dx: float, dy: float, buttons: int, modifiers: int) -> bool:
+    def on_mouse_drag(
+        self, x: float, y: float, dx: float, dy: float, buttons: int, modifiers: int
+    ) -> bool:
         self.io.add_mouse_pos_event(x, self.window.height - y)
         self._update_modifiers(modifiers)
-        
+
         # Even if dragging, if we started the drag on a window, we block the map.
         return self.io.want_capture_mouse
 
@@ -223,22 +231,22 @@ class ImGuiService:
 
     def on_key_press(self, key: int, modifiers: int) -> bool:
         self._update_modifiers(modifiers)
-        
+
         imgui_key = self.key_map.get(key)
         if imgui_key:
             self.io.add_key_event(imgui_key, True)
-            
+
         # Return True if ImGui has keyboard focus (e.g., typing in a text field).
         # This prevents game hotkeys (like WASD) from triggering while typing.
         return self.io.want_capture_keyboard
 
     def on_key_release(self, key: int, modifiers: int) -> bool:
         self._update_modifiers(modifiers)
-        
+
         imgui_key = self.key_map.get(key)
         if imgui_key:
             self.io.add_key_event(imgui_key, False)
-            
+
         return self.io.want_capture_keyboard
 
     def on_text(self, text: str) -> bool:
@@ -251,15 +259,24 @@ class ImGuiService:
 
     def _update_modifiers(self, modifiers: int):
         """Syncs key modifiers (Ctrl, Alt, Shift) with ImGui state."""
-        self.io.add_key_event(imgui.Key.mod_ctrl, (modifiers & arcade.key.MOD_CTRL) != 0)
-        self.io.add_key_event(imgui.Key.mod_shift, (modifiers & arcade.key.MOD_SHIFT) != 0)
+        self.io.add_key_event(
+            imgui.Key.mod_ctrl, (modifiers & arcade.key.MOD_CTRL) != 0
+        )
+        self.io.add_key_event(
+            imgui.Key.mod_shift, (modifiers & arcade.key.MOD_SHIFT) != 0
+        )
         self.io.add_key_event(imgui.Key.mod_alt, (modifiers & arcade.key.MOD_ALT) != 0)
-        self.io.add_key_event(imgui.Key.mod_super, (modifiers & arcade.key.MOD_COMMAND) != 0)
+        self.io.add_key_event(
+            imgui.Key.mod_super, (modifiers & arcade.key.MOD_COMMAND) != 0
+        )
 
     def _map_mouse_button(self, button: int) -> int:
-        if button == arcade.MOUSE_BUTTON_LEFT: return 0
-        if button == arcade.MOUSE_BUTTON_RIGHT: return 1
-        if button == arcade.MOUSE_BUTTON_MIDDLE: return 2
+        if button == arcade.MOUSE_BUTTON_LEFT:
+            return 0
+        if button == arcade.MOUSE_BUTTON_RIGHT:
+            return 1
+        if button == arcade.MOUSE_BUTTON_MIDDLE:
+            return 2
         return -1
 
     def _create_key_map(self) -> dict[int, imgui.Key]:
@@ -319,10 +336,12 @@ class ImGuiService:
             arcade.key.Y: imgui.Key.y,
             arcade.key.Z: imgui.Key.z,
             # Panel shortcuts and text editing both need the full alphabet.
-            **{getattr(arcade.key, letter.upper()): getattr(imgui.Key, letter)
-               for letter in "abcdefghijklmnopqrstuvwxyz"},
+            **{
+                getattr(arcade.key, letter.upper()): getattr(imgui.Key, letter)
+                for letter in "abcdefghijklmnopqrstuvwxyz"
+            },
         }
-        
+
     @staticmethod
     def get_texture_id(texture: arcade.Texture) -> int:
         """
@@ -331,7 +350,7 @@ class ImGuiService:
         """
         # Arcade 3.0+
         if hasattr(texture, "glo"):
-            return int(texture.glo.glo_id) # type: ignore
-        
+            return int(texture.glo.glo_id)  # type: ignore
+
         # Fallback for Arcade 2.6
-        return int(getattr(texture, "gl_id", 0)) # type: ignore
+        return int(getattr(texture, "gl_id", 0))  # type: ignore

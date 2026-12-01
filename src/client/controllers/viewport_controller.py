@@ -28,12 +28,14 @@ class ViewportController:
     Handles Input -> Camera, Input -> Selection, and State -> Map Modes.
     """
 
-    def __init__(self,
-                 cam_ctrl: CameraController,
-                 world_camera: arcade.Camera2D,
-                 map_renderer: MapRenderer,
-                 net_client: NetworkClient,
-                 on_selection_change: Callable[[Optional[int]], None]):
+    def __init__(
+        self,
+        cam_ctrl: CameraController,
+        world_camera: arcade.Camera2D,
+        map_renderer: MapRenderer,
+        net_client: NetworkClient,
+        on_selection_change: Callable[[Optional[int]], None],
+    ):
 
         self.cam = cam_ctrl
         self.world_cam = world_camera
@@ -56,21 +58,21 @@ class ViewportController:
                 column_name="gdp_per_capita",
                 fallback_to_country=True,
                 use_percentile=True,
-                steps=10
+                steps=10,
             ),
             "gdp_total": GradientMapMode(
                 mode_name="GDP (Total)",
                 column_name="gdp",
                 fallback_to_country=True,
                 use_percentile=True,
-                steps=10
+                steps=10,
             ),
             "gvt_stability": GradientMapMode(
                 mode_name="Government Stability",
                 column_name="gvt_stability",
                 fallback_to_country=True,
                 use_percentile=True,
-                steps=10
+                steps=10,
             ),
             "war_exhaustion": GradientMapMode(
                 mode_name="War Exhaustion",
@@ -101,7 +103,7 @@ class ViewportController:
                 column_name="money_reserves",
                 fallback_to_country=True,
                 use_percentile=True,
-                steps=10
+                steps=10,
             ),
             "human_dev": GradientMapMode(
                 mode_name="Human Development",
@@ -170,7 +172,7 @@ class ViewportController:
     def refresh_map_layer(self, state=None):
         if state is None:
             state = self.net.get_state()
-        
+
         # Safety check if we are in 'terrain' mode or invalid key
         if self.current_mode_key not in self.map_modes:
             self._map_layer_cache_key = self._map_layer_state_key(state)
@@ -182,8 +184,7 @@ class ViewportController:
         # We rely on set_map_mode to have set the enabled/opacity state correctly,
         # but we re-assert it here just in case.
         self.renderer.set_overlay_style(
-            enabled=active_mode.overlay_enabled,
-            opacity=active_mode.opacity
+            enabled=active_mode.overlay_enabled, opacity=active_mode.opacity
         )
         self.renderer.update_overlay(color_map)
         self._map_layer_cache_key = self._map_layer_state_key(state)
@@ -195,9 +196,9 @@ class ViewportController:
         regions = state.tables.get("regions")
         if regions is None:
             return None
-        return regions.select([
-            name for name in ("id", "owner", "controller") if name in regions.columns
-        ])
+        return regions.select(
+            [name for name in ("id", "owner", "controller") if name in regions.columns]
+        )
 
     def refresh_map_layer_if_stale(self, state=None) -> bool:
         """Refresh the map overlay only after relevant state has changed."""
@@ -252,7 +253,8 @@ class ViewportController:
     def focus_on_region(self, region_id: int):
         """Finds a region and rotates the globe to face it."""
         state = self.net.get_state()
-        if "regions" not in state.tables: return
+        if "regions" not in state.tables:
+            return
 
         df = state.tables["regions"]
         row = df.filter(pl.col("id") == region_id)
@@ -270,7 +272,7 @@ class ViewportController:
                     self.renderer.width,
                     self.renderer.height,
                 )
-            
+
             # Force selection
             self.select_region_by_id(region_id)
 
@@ -281,7 +283,9 @@ class ViewportController:
         if self.renderer.projection_mode == "planar":
             self.renderer.focus_planar_pixel(x, y)
         else:
-            self.cam.look_at_pixel_coords(x, y, self.renderer.width, self.renderer.height)
+            self.cam.look_at_pixel_coords(
+                x, y, self.renderer.width, self.renderer.height
+            )
 
     def map_center_fraction(self) -> tuple[float, float]:
         """Return the visible map center as normalized top-left coordinates."""
@@ -313,16 +317,17 @@ class ViewportController:
         fraction = min(1.0, max(0.0, float(value)))
         if self.renderer.projection_mode == "planar":
             transform = self.renderer._planar_renderer.transform
-            transform.zoom = transform.MIN_ZOOM * (
-                transform.MAX_ZOOM / transform.MIN_ZOOM
-            ) ** fraction
+            transform.zoom = (
+                transform.MIN_ZOOM
+                * (transform.MAX_ZOOM / transform.MIN_ZOOM) ** fraction
+            )
             return
 
         low, high = float(self.cam.min_distance), float(self.cam.max_distance)
         self.cam.distance = high - fraction * (high - low)
 
     # --- INPUT HANDLING ---
-    
+
     def on_mouse_press(self, x: float, y: float, button: int):
         if button == arcade.MOUSE_BUTTON_LEFT:
             self._handle_click_selection(x, y)
@@ -371,7 +376,9 @@ class ViewportController:
         if not region_ids:
             return None
 
-        representative_region_id = self._representative_region_id(country_regions, region_ids[0])
+        representative_region_id = self._representative_region_id(
+            country_regions, region_ids[0]
+        )
         centroid = None
         if {"center_x", "center_y"}.issubset(set(country_regions.columns)):
             centroid = calculate_centroid(
@@ -382,7 +389,9 @@ class ViewportController:
         if centroid is not None:
             world_x, world_y = centroid
             if self.renderer.projection_mode == "planar":
-                self.renderer.focus_planar_pixel(world_x, self.renderer.height - world_y)
+                self.renderer.focus_planar_pixel(
+                    world_x, self.renderer.height - world_y
+                )
             else:
                 self.cam.look_at_pixel_coords(
                     world_x,
@@ -402,10 +411,14 @@ class ViewportController:
         """Compatibility wrapper for callers that do not need the focused region."""
         self.focus_on_country(country_tag)
 
-    def _representative_region_id(self, country_regions, fallback_region_id: int) -> int:
+    def _representative_region_id(
+        self, country_regions, fallback_region_id: int
+    ) -> int:
         if "area_km2" not in country_regions.columns:
             return fallback_region_id
-        ranked_regions = country_regions.sort("area_km2", descending=True, nulls_last=True)
+        ranked_regions = country_regions.sort(
+            "area_km2", descending=True, nulls_last=True
+        )
         if ranked_regions.is_empty():
             return fallback_region_id
         return int(ranked_regions["id"][0])
@@ -439,7 +452,9 @@ class ViewportController:
                     authority = authority_rows[authority_col][0]
                     if authority and authority != "None":
                         selected_owner = authority
-                        highlight_ids = df.filter(pl.col(authority_col) == authority)["id"].to_list()
+                        highlight_ids = df.filter(pl.col(authority_col) == authority)[
+                            "id"
+                        ].to_list()
 
         self._commit_selection(region_id, selected_owner, highlight_ids)
 

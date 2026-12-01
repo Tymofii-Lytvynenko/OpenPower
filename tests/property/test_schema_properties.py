@@ -51,7 +51,8 @@ from tests.property.strategies.tables import (
 @given(duplicate_key_tables(), null_key_tables(), tables_with_extras(), wrong_type_tables())
 def test_generated_schema_faults_are_distinguished(duplicate, null_key, extra, wrong):
     registry = WorldSchemaRegistry([TABLE_SCHEMA])
-    issues = lambda frame: {issue.code for issue in registry.validate_state(GameState(tables={'sample': frame}))}
+    def issues(frame):
+        return {issue.code for issue in registry.validate_state(GameState(tables={'sample': frame}))}
     assert 'duplicate_key' in issues(duplicate)
     assert 'null_key' in issues(null_key)
     assert registry.normalize('sample', extra).equals(extra)

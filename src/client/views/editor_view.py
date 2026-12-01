@@ -13,37 +13,37 @@ from src.shared.config import GameConfig
 class EditorView(BaseImGuiView):
     def __init__(self, context: EditorContext, config: GameConfig):
         super().__init__()
-        
+
         self.net = context.net_client
         # BaseImGuiView exposes the window-owned ImGui service as a read-only property.
-        
+
         # 1. Camera
         self.cam_ctrl = CameraController()
-        
+
         # 2. Renderer
         self.renderer = MapRenderer(
             camera=self.cam_ctrl,
-            map_img_path=context.map_path, 
+            map_img_path=context.map_path,
             terrain_img_path=context.terrain_path,
-            map_data=context.map_data
+            map_data=context.map_data,
         )
         self.layout = EditorLayout(
             self.net,
             None,
             on_projection_change=self.renderer.set_projection_mode,
         )
-        
+
         self.world_cam = arcade.Camera2D()
-        
+
         # 3. Viewport Controller
         self.viewport_ctrl = ViewportController(
             cam_ctrl=self.cam_ctrl,
             world_camera=self.world_cam,
             map_renderer=self.renderer,
             on_selection_change=self.on_selection_changed,
-            net_client=self.net
+            net_client=self.net,
         )
-        
+
         self.selected_region_id = None
 
     def on_show_view(self):
@@ -52,10 +52,12 @@ class EditorView(BaseImGuiView):
 
     def _refresh_political_data(self):
         state = self.net.get_state()
-        if "regions" not in state.tables: return
-        
+        if "regions" not in state.tables:
+            return
+
         df = state.get_table("regions")
-        if "owner" not in df.columns: return
+        if "owner" not in df.columns:
+            return
 
         unique_owners = df["owner"].unique().to_list()
         color_map = generate_political_colors(unique_owners)
@@ -67,13 +69,13 @@ class EditorView(BaseImGuiView):
     def on_draw(self):
         self.clear()
         self.imgui.new_frame()
-        
+
         self.world_cam.use()
         current_mode = self.layout.get_current_render_mode()
-        is_overlay_enabled = (current_mode != "terrain")
+        is_overlay_enabled = current_mode != "terrain"
         self.renderer.set_overlay_style(enabled=is_overlay_enabled, opacity=0.90)
         self.renderer.draw()
-        
+
         self.window.use()
         self.layout.render(self.imgui.io.framerate)
         self.imgui.render()

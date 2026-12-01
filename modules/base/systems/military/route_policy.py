@@ -108,9 +108,10 @@ class MilitaryRoutePlanner:
         ):
             default_cost = self._geographic_cost
         else:
-            default_cost = lambda left, right: self._prepared_geographic_cost(
-                prepared_graph, left, right
-            )
+            def default_cost(left, right):
+                return self._prepared_geographic_cost(
+                            prepared_graph, left, right
+                        )
         if explicit_waypoints is not None:
             path = (source, *(self._integer(item) for item in explicit_waypoints), destination)
             return self._validate_explicit(path, region_by_id, graph, can_enter, default_cost)

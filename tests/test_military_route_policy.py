@@ -19,7 +19,8 @@ from src.shared.state import GameState
 class MilitaryRoutePlannerTest(unittest.TestCase):
     def test_rejects_missing_endpoints_and_invalid_explicit_waypoints(self) -> None:
         planner = MilitaryRoutePlanner()
-        can_enter = lambda _region, _final: True
+        def can_enter(_region, _final):
+            return True
 
         missing_endpoint = planner.plan(
             9, 2, [{"id": 2}], None, can_enter
@@ -79,7 +80,8 @@ class MilitaryRoutePlannerTest(unittest.TestCase):
         with patch.object(planner, "_adjacency", wraps=planner._adjacency) as build_graph:
             graph = planner.prepare(regions, edges)
             for blocked in (None, 2, 3):
-                allowed = lambda region, _final, blocked=blocked: region["id"] != blocked
+                def allowed(region, _final, blocked=blocked):
+                    return region["id"] != blocked
                 plan = planner.plan(1, 4, regions, edges, allowed, prepared_graph=graph)
                 assert plan.region_ids == ((1, 3, 4) if blocked == 2 else (1, 2, 4))
                 assert plan.travel_cost == 2.0
@@ -110,7 +112,8 @@ class MilitaryRoutePlannerTest(unittest.TestCase):
     def test_rejects_transit_through_inaccessible_region_and_non_adjacent_manual_route(self) -> None:
         regions = [{"id": value} for value in range(1, 4)]
         edges = [{"region_id": 1, "neighbor_region_id": 2}, {"region_id": 2, "neighbor_region_id": 3}]
-        allowed = lambda region, _final: region["id"] != 2
+        def allowed(region, _final):
+            return region["id"] != 2
         planner = MilitaryRoutePlanner()
 
         blocked = planner.plan(1, 3, regions, edges, allowed)

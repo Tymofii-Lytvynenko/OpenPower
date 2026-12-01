@@ -253,7 +253,8 @@ def test_country_info_keeps_guide_visible_and_focuses_only_on_transition(
     harness.main_bar_y["value"] = 700.0
     window = GuidedTutorialWindow()
     window.open("interface")
-    panel_visible = lambda panel_id: panel_id == "COUNTRY_MORE_INFO"
+    def panel_visible(panel_id):
+        return panel_id == "COUNTRY_MORE_INFO"
 
     window.render(panel_visible)
     window.render(panel_visible)

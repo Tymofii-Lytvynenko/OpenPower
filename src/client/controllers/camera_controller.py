@@ -10,7 +10,7 @@ class CameraController:
     3D Orbit Camera Controller.
     Manages View and Projection matrices for the Globe.
     """
-    
+
     def __init__(
         self,
         distance: float = 2.6,
@@ -18,29 +18,29 @@ class CameraController:
         max_distance: float = 6.0,
         fov_deg: float = 60.0,
         near: float = 0.02,
-        far: float = 100.0
+        far: float = 100.0,
     ):
         # Camera parameters
         self.target = np.array([0.0, 0.0, 0.0], dtype=np.float32)
         self.distance = distance
         self.min_distance = min_distance
         self.max_distance = max_distance
-        
+
         self.fov_deg = fov_deg
         self.near = near
         self.far = far
-        
+
         # Rotation state (Radians)
         self.yaw = np.radians(-120.0)
         self.pitch = np.radians(-10.0)
         self.max_pitch = float(np.radians(89.0))
         self.base_flip = np.pi
-        
+
         # Matrices (Cached)
         self._u_model = np.eye(4, dtype=np.float32)
         self._u_view = np.eye(4, dtype=np.float32)
         self._u_proj = np.eye(4, dtype=np.float32)
-        
+
         # Cached matrices for picking
         self._u_vp_np: Optional[np.ndarray] = None
         self._u_model_np: Optional[np.ndarray] = None
@@ -48,7 +48,7 @@ class CameraController:
 
     def update_matrices(self, window_width: int, window_height: int) -> None:
         """Recalculate matrices based on current Yaw/Pitch/Zoom."""
-        
+
         # 1. Clamp Pitch
         self.pitch = float(np.clip(self.pitch, -self.max_pitch, self.max_pitch))
         cache_key = (
@@ -64,20 +64,24 @@ class CameraController:
         )
         if cache_key == self._matrix_cache_key:
             return
-        
+
         # 2. Model Matrix: Rotate the Globe (Base Flip + User Rotation)
         # Note: We rotate the MODEL, not the Camera eye, to simulate orbiting.
-        self._u_model = self._rot_x(self.pitch) @ self._rot_y(self.yaw) @ self._rot_x(self.base_flip)
-        
+        self._u_model = (
+            self._rot_x(self.pitch)
+            @ self._rot_y(self.yaw)
+            @ self._rot_x(self.base_flip)
+        )
+
         # 3. View Matrix: Camera is fixed at 'distance' looking at 0,0,0
         eye = np.array([0.0, 0.0, self.distance], dtype=np.float32)
         up = np.array([0.0, 1.0, 0.0], dtype=np.float32)
         self._u_view = self._look_at(eye, self.target, up)
-        
+
         # 4. Projection Matrix
         aspect = float(window_width) / float(max(window_height, 1))
         self._u_proj = self._perspective(self.fov_deg, aspect, self.near, self.far)
-        
+
         # 5. Cache for picking
         vp = self._u_proj @ self._u_view
         self._u_vp_np = np.ascontiguousarray(vp, dtype=np.float32)
@@ -96,9 +100,13 @@ class CameraController:
         """Zoom in/out."""
         zoom_speed = 0.1
         self.distance -= float(scroll_y) * zoom_speed
-        self.distance = float(np.clip(self.distance, self.min_distance, self.max_distance))
+        self.distance = float(
+            np.clip(self.distance, self.min_distance, self.max_distance)
+        )
 
-    def look_at_pixel_coords(self, px: float, py: float, texture_width: float, texture_height: float):
+    def look_at_pixel_coords(
+        self, px: float, py: float, texture_width: float, texture_height: float
+    ):
         """
         Rotates the camera so the specific pixel on the texture map is centered.
         Used for 'Focus on Region'.
@@ -111,7 +119,7 @@ class CameraController:
         # 3. Apply to Camera.
         # Map textures are uploaded flipped vertically and the model has base_flip,
         # so positive geo latitude is the correct pitch for centering rendered pixels.
-        self.yaw = -lon - (np.pi / 2.0) 
+        self.yaw = -lon - (np.pi / 2.0)
         self.pitch = lat
 
     def look_at_pixel_fraction(
@@ -142,9 +150,9 @@ class CameraController:
         return (
             self._mat4_tuple_colmajor(self._u_model),
             self._mat4_tuple_colmajor(self._u_view),
-            self._mat4_tuple_colmajor(self._u_proj)
+            self._mat4_tuple_colmajor(self._u_proj),
         )
-    
+
     def get_cached_matrices(self) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
         return self._u_vp_np, self._u_model_np
 
@@ -155,12 +163,14 @@ class CameraController:
         return (0.0, 0.0, float(self.distance))
 
     # --- MATH UTILS ---
-    
+
     def _mat4_tuple_colmajor(self, m: np.ndarray) -> tuple[float, ...]:
         m = np.asarray(m, dtype=np.float32)
         return tuple(m.T.reshape(16))
-    
-    def _perspective(self, fov_deg: float, aspect: float, z_near: float, z_far: float) -> np.ndarray:
+
+    def _perspective(
+        self, fov_deg: float, aspect: float, z_near: float, z_far: float
+    ) -> np.ndarray:
         f = 1.0 / np.tan(np.radians(fov_deg) * 0.5)
         m = np.zeros((4, 4), dtype=np.float32)
         m[0, 0] = f / max(aspect, 1e-6)
@@ -169,8 +179,10 @@ class CameraController:
         m[2, 3] = (2.0 * z_far * z_near) / (z_near - z_far)
         m[3, 2] = -1.0
         return m
-    
-    def _look_at(self, eye: np.ndarray, target: np.ndarray, up: np.ndarray) -> np.ndarray:
+
+    def _look_at(
+        self, eye: np.ndarray, target: np.ndarray, up: np.ndarray
+    ) -> np.ndarray:
         f = target - eye
         f = f / (np.linalg.norm(f) + 1e-8)
         u = up / (np.linalg.norm(up) + 1e-8)
@@ -185,17 +197,21 @@ class CameraController:
         m[1, 3] = -np.dot(u, eye)
         m[2, 3] = np.dot(f, eye)
         return m
-    
+
     def _rot_x(self, a: float) -> np.ndarray:
         c, s = np.cos(a), np.sin(a)
         m = np.eye(4, dtype=np.float32)
-        m[1, 1] = c; m[1, 2] = -s
-        m[2, 1] = s; m[2, 2] = c
+        m[1, 1] = c
+        m[1, 2] = -s
+        m[2, 1] = s
+        m[2, 2] = c
         return m
-    
+
     def _rot_y(self, a: float) -> np.ndarray:
         c, s = np.cos(a), np.sin(a)
         m = np.eye(4, dtype=np.float32)
-        m[0, 0] = c; m[0, 2] = s
-        m[2, 0] = -s; m[2, 2] = c
+        m[0, 0] = c
+        m[0, 2] = s
+        m[2, 0] = -s
+        m[2, 2] = c
         return m

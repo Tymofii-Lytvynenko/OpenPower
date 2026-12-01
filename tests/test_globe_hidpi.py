@@ -52,7 +52,8 @@ class GlobeHiDpiTest(unittest.TestCase):
                     texture=flag_texture, texture_id=flag_texture.glo,
                     entry_for=lambda _owner: SimpleNamespace(u0=0, v0=0, u1=1, v1=1),
                 )
-                noop = lambda *args, **kwargs: None
+                def noop(*args, **kwargs):
+                    return None
                 overlay = SimpleNamespace(render=noop)
                 view = SimpleNamespace(
                     window=window, clear=window.clear, renderer=renderer,
