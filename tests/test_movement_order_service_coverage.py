@@ -8,7 +8,7 @@ from modules.base.systems.military.movement_order_service import (
 
 def _route(*, region_ids=(1, 2), target_region_id=2):
     return SimpleNamespace(
-        action=object(),
+        action=SimpleNamespace(target_latitude=None, target_longitude=None),
         unit_id="unit-1",
         owner="USA",
         deployment_dispatch=False,
@@ -165,8 +165,9 @@ def test_plan_movement_reports_blocked_domain_from_route_planner():
 
 def test_local_move_records_arrival_and_preserves_failed_positional_order():
     service = object.__new__(MilitaryMoveOrderService)
+    service._unit_order_workflow = SimpleNamespace(clear_pending_order=Mock())
     route = _route(region_ids=(1,))
-    context = SimpleNamespace(result_rows=[])
+    context = SimpleNamespace(state=SimpleNamespace(), route_by_unit={}, result_rows=[])
     service._record = Mock()
 
     assert service._handle_local_move(context, {"id": "unit-1"}, route)
