@@ -425,7 +425,10 @@ def test_capture_failure_is_reported_and_close_is_idempotent(monkeypatch, tmp_pa
 
 def test_screenshot_export_writes_frame_and_overlay(monkeypatch, tmp_path):
     bridge, _telemetry, _io = harness(monkeypatch, tmp_path, capture=Mock(return_value=b"pixels"))
-    cv2 = SimpleNamespace(IMWRITE_PNG_COMPRESSION=1, imwrite=Mock(return_value=True))
+    cv2 = SimpleNamespace(
+        IMWRITE_PNG_COMPRESSION=1,
+        imwrite=Mock(side_effect=lambda path, *_args: Path(path).write_bytes(b"png") or True),
+    )
     overlay = types.ModuleType("src.client.ui.testing.overlay")
     overlay.save_overlay = Mock(return_value="overlay.png")
     monkeypatch.setitem(sys.modules, "cv2", cv2)
@@ -437,7 +440,7 @@ def test_screenshot_export_writes_frame_and_overlay(monkeypatch, tmp_path):
     assert report["screenshot"] == str(tmp_path / "actual.png")
     assert report["overlay"] == "overlay.png"
     cv2.imwrite.assert_called_once_with(
-        str(tmp_path / "actual.png"), b"pixels", [cv2.IMWRITE_PNG_COMPRESSION, 1]
+        str(tmp_path / "actual.pending.png"), b"pixels", [cv2.IMWRITE_PNG_COMPRESSION, 1]
     )
     overlay.save_overlay.assert_called_once()
     bridge.close()
