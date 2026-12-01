@@ -14,10 +14,11 @@ def test_budget_system_applies_and_bounds_tax_and_sector_ratios_from_one_action(
             "countries": pl.DataFrame(
                 {"id": ["AAA"], "personal_income_tax_rate": [0.2], "budget_health_ratio": [0.5]}
             )
-        }
+        },
+        globals={"player_country_map": {"player-1": "AAA"}},
     )
     ensure_base_tables(state)
-    action = ActionUpdateBudget(
+    rejected_action = ActionUpdateBudget(
         player_id="player-1",
         country_tag="AAA",
         allocations={
@@ -26,8 +27,22 @@ def test_budget_system_applies_and_bounds_tax_and_sector_ratios_from_one_action(
         },
     )
 
-    BudgetSystem()._handle_update_budget(state, action)
+    BudgetSystem()._handle_update_budget(state, rejected_action)
 
     country = state.get_table("countries").row(0, named=True)
-    assert country["personal_income_tax_rate"] == 1.0
-    assert country["budget_health_ratio"] == 0.0
+    assert country["personal_income_tax_rate"] == 0.2
+    assert country["budget_health_ratio"] == 0.5
+
+    valid_action = ActionUpdateBudget(
+        player_id="player-1",
+        country_tag="AAA",
+        allocations={
+            "personal_income_tax_rate": 0.8,
+            "budget_health_ratio": 0.1,
+        },
+    )
+    BudgetSystem()._handle_update_budget(state, valid_action)
+
+    country = state.get_table("countries").row(0, named=True)
+    assert country["personal_income_tax_rate"] == 0.8
+    assert country["budget_health_ratio"] == 0.1

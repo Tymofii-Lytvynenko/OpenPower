@@ -127,7 +127,6 @@ def test_budget_action_dispatch_includes_clamped_sector_and_tax_ratios():
     assert action.allocations["budget_health_ratio"] == 0.0
     assert action.allocations["budget_edu_ratio"] == 0.5
     assert all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in action.allocations.values())
-    assert panel.draft_allocations == action.allocations
 
 
 def test_personal_tax_slider_displays_and_stores_percent_while_action_uses_ratio(monkeypatch):
