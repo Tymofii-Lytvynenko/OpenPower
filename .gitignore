@@ -269,3 +269,5 @@ Desktop.ini
 
 # Hypothesis local example database.
 .hypothesis/
+
+run_openpower.bat

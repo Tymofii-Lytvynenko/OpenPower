@@ -1,4 +1,5 @@
 import threading
+import traceback
 from typing import Any, Callable
 
 import arcade
@@ -94,6 +95,7 @@ class LoadingView(arcade.View):
                 except Exception as error:
                     # View construction can fail after background loading succeeded;
                     # keep the error screen available instead of crashing the client.
+                    traceback.print_exc()
                     self.error = error
                     cancel = getattr(self.task, "cancel", None)
                     if callable(cancel):
