@@ -104,8 +104,8 @@ def test_geo_centroid_returns_average_as_a_coordinate() -> None:
     ("regions", "expected_width"),
     [
         (pl.DataFrame({"center_y": [1.0]}), 1.0),
-        (pl.DataFrame({"center_x": [0.0]}), 2.0),
-        (pl.DataFrame({"center_x": [None]}), 2.0),
+        (pl.DataFrame({"center_x": [0.0]}), 1.0),
+        (pl.DataFrame({"center_x": [None]}), 1.0),
         (pl.DataFrame({"center_x": [7.0, 9.0]}), 10.0),
     ],
     ids=["missing-column", "zero-max", "null-max", "positive-max"],

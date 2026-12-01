@@ -50,5 +50,5 @@ def test_navigation_service_builds_target_view_and_delegates_transition() -> Non
     with patch("src.client.views.new_game_view.NewGameView") as new_game_view:
         service.show_new_game_screen(session, config)
 
-    new_game_view.assert_called_once_with(session, config)
+    new_game_view.assert_called_once_with(session, config, scenario=False)
     window.show_view.assert_called_once_with(new_game_view.return_value)

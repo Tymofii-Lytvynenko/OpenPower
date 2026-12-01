@@ -25,9 +25,9 @@ def test_reset_battle_tables_initializes_empty_projection_tables():
         BATTLE_TABLE,
         BATTLE_UNITS_TABLE,
         BATTLE_PARTICIPANTS_TABLE,
-        OCCUPATIONS_TABLE,
     ):
         assert state.get_table(table_name).is_empty()
+    assert OCCUPATIONS_TABLE not in state.tables
 
 
 def test_country_strength_sync_handles_missing_identifier_and_count_column():
