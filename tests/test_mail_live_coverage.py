@@ -131,7 +131,7 @@ def test_empty_content_shows_empty_state_and_delete_all_closes_when_every_item_i
     imgui.end_child.assert_called_once_with()
     assert FakeWidgets.calls[0][4] == "mail.delete_all"
     panel._render_message_detail()
-    panel._render_proposal_detail(context(), "UKR")
+    panel._render_proposal_detail(SimpleNamespace(tables={}), context(), "UKR")
 
     panel._inbox_state.dismiss("message", "existing")
     items = [{"inbox_kind": "message", "id": "existing"}]
@@ -319,14 +319,14 @@ def test_proposal_detail_opens_callbacks_and_sends_accept_or_reject_actions(monk
     panel._view_item({"inbox_kind": "proposal", **proposal}, context())
     assert panel._proposal_detail["id"] == "proposal-1"
     imgui.open_popup.assert_called_once_with("MailTreatyProposal")
-    panel._render_proposal_detail(context(), "UKR")
+    panel._render_proposal_detail(SimpleNamespace(tables={}), context(), "UKR")
     imgui.end_popup.assert_not_called()
 
     imgui.begin_popup.return_value = True
     imgui.button.side_effect = lambda _label, *args, **kwargs: kwargs.get("test_id") in {
         "mail.treaty.proposal-1.details", "mail.treaty.proposal-1.accept",
     }
-    panel._render_proposal_detail(context(net_client=net_client), "UKR")
+    panel._render_proposal_detail(SimpleNamespace(tables={}), context(net_client=net_client), "UKR")
     treaty_opened.assert_called_once_with("proposal-1")
     net_client.send_action.assert_called_once()
     accept = net_client.send_action.call_args.args[0]
@@ -338,7 +338,7 @@ def test_proposal_detail_opens_callbacks_and_sends_accept_or_reject_actions(monk
 
     net_client.send_action.reset_mock()
     imgui.button.side_effect = lambda _label, *args, **kwargs: kwargs.get("test_id") == "mail.treaty.proposal-1.reject"
-    panel._render_proposal_detail(context(net_client=net_client), "UKR")
+    panel._render_proposal_detail(SimpleNamespace(tables={}), context(net_client=net_client), "UKR")
     reject = net_client.send_action.call_args.args[0]
     assert isinstance(reject, ActionRespondTreaty)
     assert reject.accept is False
@@ -349,11 +349,11 @@ def test_proposal_controls_hide_when_popup_is_closed_or_country_cannot_respond(m
     panel = LiveMailPanel()
     panel._proposal_detail = {"id": "p2", "required_responses": ["UKR"]}
 
-    panel._render_proposal_detail(context(), "UKR")
+    panel._render_proposal_detail(SimpleNamespace(tables={}), context(), "UKR")
     imgui.button.assert_not_called()
     imgui.begin_popup.return_value = True
-    panel._render_proposal_detail(context(own=False, net_client=Mock()), "UKR")
-    panel._render_proposal_detail(context(own=True, net_client=Mock()), "POL")
+    panel._render_proposal_detail(SimpleNamespace(tables={}), context(own=False, net_client=Mock()), "UKR")
+    panel._render_proposal_detail(SimpleNamespace(tables={}), context(own=True, net_client=Mock()), "POL")
     imgui.button.assert_not_called()
     assert imgui.end_popup.call_count == 2
 
