@@ -1,12 +1,18 @@
 from collections import defaultdict
 
+from hypothesis import given
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
 
 from src.engine.command_pipeline import CommandPipeline
 from src.shared.commands import COMMAND_SCHEMA_VERSION
 from src.shared.state import GameState
-from tests.property.strategies.commands import actors, command
+from tests.property.strategies.commands import (
+    actors,
+    command,
+    invalid_envelopes,
+    valid_envelopes,
+)
 
 
 class CommandMachine(RuleBasedStateMachine):
@@ -83,10 +89,6 @@ class CommandMachine(RuleBasedStateMachine):
 
 
 TestCommandMachine = CommandMachine.TestCase
-
-from hypothesis import given
-
-from tests.property.strategies.commands import invalid_envelopes, valid_envelopes
 
 
 @given(valid_envelopes())

@@ -5,7 +5,15 @@ from hypothesis import strategies as st
 
 from src.shared.schema import ColumnSpec, TableSchema, WorldSchemaRegistry
 from src.shared.state import GameState
-from tests.property.strategies.tables import TABLE_SCHEMA, valid_tables
+from tests.property.strategies.tables import (
+    TABLE_SCHEMA,
+    duplicate_key_tables,
+    missing_columns,
+    null_key_tables,
+    tables_with_extras,
+    valid_tables,
+    wrong_type_tables,
+)
 
 
 @given(valid_tables(), st.booleans())
@@ -39,13 +47,6 @@ def test_incompatible_cast_and_conflicting_schema_rejected(text):
     with pytest.raises(RuntimeError, match='conflict'):
         registry.register(TableSchema('sample', {'id': ColumnSpec(pl.String)}))
 
-from tests.property.strategies.tables import (
-    duplicate_key_tables,
-    missing_columns,
-    null_key_tables,
-    tables_with_extras,
-    wrong_type_tables,
-)
 
 
 @given(duplicate_key_tables(), null_key_tables(), tables_with_extras(), wrong_type_tables())

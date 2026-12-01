@@ -1,4 +1,5 @@
-from hypothesis import given
+import pytest
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from src.engine.simulator import Engine
@@ -9,6 +10,7 @@ from src.shared.system_interfaces import SystemAccess
 from src.shared.system_state import SYSTEM_STATE_HELPER
 from src.simulation.fingerprint import state_fingerprint
 from tests.property.strategies.tables import valid_tables
+from tests.property.strategies.world_state import world_states
 
 
 class SampleSystem:
@@ -76,11 +78,6 @@ def test_real_time_system_replay_and_runtime_restore(frame, seed, commands):
             assert active_engine.step(state, actions, 0.6).success
             active_engine.snapshot_system_state(state)
         assert state_fingerprint(first) == state_fingerprint(second)
-
-import pytest
-from hypothesis import settings
-
-from tests.property.strategies.world_state import world_states
 
 
 @pytest.mark.slow
