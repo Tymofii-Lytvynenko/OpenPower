@@ -326,7 +326,8 @@ def test_proposal_detail_opens_callbacks_and_sends_accept_or_reject_actions(monk
     imgui.button.side_effect = lambda _label, *args, **kwargs: kwargs.get("test_id") in {
         "mail.treaty.proposal-1.details", "mail.treaty.proposal-1.accept",
     }
-    panel._render_proposal_detail(SimpleNamespace(tables={}), context(net_client=net_client), "UKR")
+    pending_state = SimpleNamespace(tables={"pending_treaties": pl.DataFrame([proposal])})
+    panel._render_proposal_detail(pending_state, context(net_client=net_client), "UKR")
     treaty_opened.assert_called_once_with("proposal-1")
     net_client.send_action.assert_called_once()
     accept = net_client.send_action.call_args.args[0]
@@ -338,7 +339,8 @@ def test_proposal_detail_opens_callbacks_and_sends_accept_or_reject_actions(monk
 
     net_client.send_action.reset_mock()
     imgui.button.side_effect = lambda _label, *args, **kwargs: kwargs.get("test_id") == "mail.treaty.proposal-1.reject"
-    panel._render_proposal_detail(SimpleNamespace(tables={}), context(net_client=net_client), "UKR")
+    pending_state = SimpleNamespace(tables={"pending_treaties": pl.DataFrame([proposal])})
+    panel._render_proposal_detail(pending_state, context(net_client=net_client), "UKR")
     reject = net_client.send_action.call_args.args[0]
     assert isinstance(reject, ActionRespondTreaty)
     assert reject.accept is False
