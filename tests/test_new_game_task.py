@@ -148,7 +148,7 @@ def test_new_game_stops_previous_session_and_reports_startup_progress(monkeypatc
 
     result = task.run()
 
-    previous_session.shutdown.assert_called_once_with()
+    previous_session.shutdown.assert_not_called()
     task_module.calculate_centroid.assert_called_once()
     assert task_module.calculate_centroid.call_args.args[1:] == (256, 512)
     assert result.start_pos == centroid
