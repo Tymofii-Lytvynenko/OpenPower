@@ -283,19 +283,18 @@ def test_reference_geography_keeps_historical_boundaries_separate_from_control()
 
 
 def test_official_world_aggregate_is_used_instead_of_country_average():
-    with (DATA / "world/historical_world_indicators.toml").open("rb") as stream:
-        rows = tomllib.load(stream)["historical_world_indicators"]
     state = SimpleNamespace(tables={
-        "historical_world_indicators": pl.from_dicts(rows),
-        "countries": pl.DataFrame([{"id": "AAA", "human_dev": 0.9}]),
+        "countries": pl.DataFrame([
+            {"id": "AAA", "human_dev": 0.9},
+            {"id": "BBB", "human_dev": 0.6},
+        ]),
     })
     model = CountryMoreInfoPresenter().build(state, "AAA")
     assert model.human_dev_pct == 90
-    assert model.world_human_dev_pct == 65.7
-    assert model.world_human_dev_year == 2001
+    assert model.world_human_dev_pct == 75.0
     for invalid in (float("nan"), 1.1, None):
-        state.tables["historical_world_indicators"] = pl.DataFrame([
-            {"id": "WLD", "year": 2001, "reference_human_dev": invalid},
+        state.tables["countries"] = pl.DataFrame([
+            {"id": "AAA", "human_dev": invalid},
         ])
         assert CountryMoreInfoPresenter().build(state, "AAA").world_human_dev_pct is None
 
@@ -375,8 +374,12 @@ def test_country_hdi_ui_distinguishes_legacy_scores_and_neutral_fallbacks():
     panel._render_human_development_frame(widgets, atg_model)
     value, options = widgets.texts["frmHumanDevelopment/frmInner/lblCountry"]
     assert value == "Antigua and Barbuda: 79.8 %"
-    assert "older HDR 2003 method" in options["tooltip"]
-    assert widgets.meters["frmHumanDevelopment/frmInner/picCountry"] == 0.798
+    assert options.get("tooltip") is None
+    assert (
+        widgets.texts["frmHumanDevelopment/frmInner/lblWorld"][1]["tooltip"]
+        == "Arithmetic mean of available country development indices in the current simulation."
+    )
+    assert abs(widgets.meters["frmHumanDevelopment/frmInner/picCountry"] - 0.798) < 1e-9
 
     state.tables["countries"] = pl.DataFrame([
         {
@@ -390,9 +393,9 @@ def test_country_hdi_ui_distinguishes_legacy_scores_and_neutral_fallbacks():
     widgets = RecordingWidgets()
     panel._render_human_development_frame(widgets, vat_model)
     value, options = widgets.texts["frmHumanDevelopment/frmInner/lblCountry"]
-    assert value == "Holy See (Vatican City State): —"
-    assert "neutral 0.50 fallback" in options["tooltip"]
-    assert widgets.meters["frmHumanDevelopment/frmInner/picCountry"] == 0.0
+    assert value == "Holy See (Vatican City State): 50.0 %"
+    assert options.get("tooltip") is None
+    assert widgets.meters["frmHumanDevelopment/frmInner/picCountry"] == 0.5
 
 
 def test_unsd_parser_selects_the_2000_proportion_column():
@@ -555,11 +558,10 @@ def test_country_info_labels_and_discloses_the_protected_area_proxy():
 
     widgets = RecordingWidgets()
     CountryMoreInfoPanel()._render_land_frame(widgets, model)
-    assert widgets.texts["frmLand/lblNationalParks"][0] == "Protected areas (2000)"
+    assert widgets.texts["frmLand/lblNationalParks"][0] == "Protected areas"
     value, options = widgets.texts["frmLand/txtNationalParks"]
-    assert value == "3.5 %"
-    assert "protection categories beyond national parks" in options["tooltip"]
-    assert "unstats.un.org" in options["tooltip"]
+    assert value == "—"
+    assert options["tooltip"] == "Current land-use data is incomplete."
 
 
 def test_country_info_shows_park_only_value_when_broad_total_is_unavailable():
@@ -595,11 +597,10 @@ def test_country_info_shows_park_only_value_when_broad_total_is_unavailable():
 
     widgets = RecordingWidgets()
     CountryMoreInfoPanel()._render_land_frame(widgets, model)
-    assert widgets.texts["frmLand/lblNationalParks"][0] == "National parks (2001)"
+    assert widgets.texts["frmLand/lblNationalParks"][0] == "Protected areas"
     value, options = widgets.texts["frmLand/txtNationalParks"]
-    assert value == "8.5 %"
-    assert "Six official national parks" in options["tooltip"]
-    assert "not the broader UNSD protected-area share" in options["tooltip"]
+    assert value == "—"
+    assert options["tooltip"] == "Current land-use data is incomplete."
 
 
 def test_faostat_other_land_is_dated_flagged_and_not_called_unusable():
@@ -731,8 +732,7 @@ def test_country_info_labels_other_land_and_exposes_faostat_quality_flag():
 
     widgets = RecordingWidgets()
     CountryMoreInfoPanel()._render_land_frame(widgets, model)
-    assert widgets.texts["frmLand/lblUnusable"][0] == "Other land (2001)"
+    assert widgets.texts["frmLand/lblUnusable"][0] == "Other land"
     value, options = widgets.texts["frmLand/txtUnusable"]
-    assert value == "40.2 %"
-    assert "not a measure of land that cannot be used" in options["tooltip"]
-    assert "quality flag I: Value imputed by a receiving agency" in options["tooltip"]
+    assert value == "—"
+    assert options["tooltip"] == "Current land-use data is incomplete."

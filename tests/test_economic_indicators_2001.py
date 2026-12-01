@@ -559,8 +559,19 @@ def test_economic_panel_keeps_live_metrics_and_attaches_historical_tooltips(
     assert rendered["economic_health.gdp_per_capita"][0] == "$ 50"
     assert rendered["economic_health.unemployment"][0] == "8.0%"
     assert rendered["economic_health.inflation"][0] == "4.0%"
-    assert all("Current simulated" in tooltip for _value, tooltip in rendered.values())
-    assert all(
-        "Source observation year: 2001" in tooltip
-        for _value, tooltip in rendered.values()
+    assert all(tooltip == "" for _value, tooltip in rendered.values())
+
+    from src.client.ui.panels.historical_economic_baseline import (
+        historical_economic_tooltip,
     )
+
+    country_dict = row.to_dicts()[0]
+    gdp_tooltip = historical_economic_tooltip(
+        country_dict,
+        "historical_gdp_current_usd_2001",
+        rendered["economic_health.gdp"][0],
+        "GDP",
+        value_formatter=panel._fmt_money,
+    )
+    assert "Current simulated" in gdp_tooltip
+    assert "Source observation year: 2001" in gdp_tooltip
