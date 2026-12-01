@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -914,7 +915,43 @@ def run_custom_checks(root: Path) -> list[Finding]:
     findings.extend(_manifest_findings(root, modules))
     findings.extend(_dynamic_import_findings(root, source_files))
     findings.extend(_client_mutation_findings(root, source_files))
+    findings.extend(_to_dicts_findings(root, source_files))
     return sorted(findings, key=lambda finding: (finding.path.as_posix(), finding.line, finding.message))
+
+
+def _to_dicts_findings(root: Path, source_files: Iterable[Path]) -> list[Finding]:
+    """Flag any new .to_dicts() calls in module systems above the ratchet baseline."""
+    baseline_path = root / "tools" / "to_dicts_baseline.json"
+    baseline: dict[str, int] = {}
+    if baseline_path.exists():
+        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+
+    findings: list[Finding] = []
+    for path in source_files:
+        rel = path.relative_to(root).as_posix()
+        if not rel.startswith("modules/") or "/systems/" not in rel:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        calls = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "to_dicts"
+        ]
+        allowed = int(baseline.get(rel, 0))
+        if len(calls) > allowed:
+            line = calls[-1].lineno
+            findings.append(
+                Finding(
+                    path=path,
+                    line=line,
+                    message=(
+                        f"Found {len(calls)} '.to_dicts()' call(s) (baseline={allowed}). "
+                        "Use Polars DataFrame/LazyFrame expressions instead of converting to Python dicts."
+                    ),
+                )
+            )
+    return findings
 
 
 def _run_import_linter(root: Path) -> tuple[int, str]:
