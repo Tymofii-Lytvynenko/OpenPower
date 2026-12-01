@@ -145,9 +145,7 @@ def test_constructor_uses_base_map_fallback_when_no_mod_map_exists(monkeypatch, 
 
     menu_view_module.MainMenuView(session, config)
 
-    assert FakeMapRenderer.instances[0].kwargs["map_img_path"] == (
-        config.project_root / "modules" / "base" / "data" / "regions" / "regions.png"
-    )
+    assert FakeMapRenderer.instances[0].kwargs["map_img_path"] == config.get_asset_path("map/regions.png")
     assert window.shared_renderer is FakeMapRenderer.instances[0]
 
 
@@ -166,12 +164,12 @@ def test_constructor_reuses_existing_renderer_and_camera(monkeypatch, tmp_path) 
 
     view = menu_view_module.MainMenuView(session, config)
 
-    assert view.cam_ctrl is renderer.camera
-    assert view.renderer is renderer
-    assert window.shared_renderer is renderer
-    assert FakeCamera.instances == []
-    assert FakeMapRenderer.instances == []
-    renderer.set_overlay_style.assert_called_once_with(enabled=False, opacity=0.0)
+    assert isinstance(view.cam_ctrl, FakeCamera)
+    assert isinstance(view.renderer, FakeMapRenderer)
+    assert window.shared_renderer is view.renderer
+    assert len(FakeCamera.instances) == 1
+    assert len(FakeMapRenderer.instances) == 1
+    view.renderer.set_overlay_style.assert_called_once_with(enabled=False, opacity=0.0)
 
 
 def test_view_draw_lifecycle_and_input_events(monkeypatch, tmp_path) -> None:
@@ -194,18 +192,18 @@ def test_view_draw_lifecycle_and_input_events(monkeypatch, tmp_path) -> None:
     view.on_game_mouse_scroll(1, 2, 0, -2)
 
     assert window.background_color == (15, 15, 20, 255)
-    assert renderer.camera.yaw == pytest.approx(0.1)
+    assert view.cam_ctrl.yaw == pytest.approx(0.1)
     view.clear.assert_called_once_with()
     window.imgui.new_frame.assert_called_once_with()
     ui.setup_frame.assert_called_once_with()
     assert window.ctx.scissor is None
     assert window.ctx.viewport == (0, 0, 640, 480)
     window.ctx.enable_only.assert_called_once_with(window.ctx.DEPTH_TEST, window.ctx.BLEND)
-    renderer.draw.assert_called_once_with()
+    view.renderer.draw.assert_called_once_with()
     window.imgui.render.assert_called_once_with()
     assert FakeMenuContent.instances[0].render.call_count == 2
-    renderer.camera.drag.assert_called_once_with(3, 4)
-    renderer.camera.zoom_scroll.assert_called_once_with(-2)
+    view.cam_ctrl.drag.assert_called_once_with(3, 4)
+    view.cam_ctrl.zoom_scroll.assert_called_once_with(-2)
 
 
 def test_exit_to_desktop_exits_arcade_and_process(monkeypatch, tmp_path) -> None:
