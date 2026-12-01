@@ -6,8 +6,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-import polars as pl
-
 from src.client.ui.panels.service.campaign_presenter import CampaignPresenter
 from src.client.ui.panels.shared.panel_data import safe_int, safe_text
 

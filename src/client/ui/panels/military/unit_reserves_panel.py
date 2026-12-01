@@ -15,7 +15,6 @@ from src.client.ui.panels.military.unit_training_confirmation import (
 )
 from src.shared.actions import ActionDispatchUnitDeployment
 
-
 _GML_ROOT = "Unit_Ground_Deployment_Window"
 _CATEGORY_NAMES = ("GROUND", "AIR", "NAVAL", "STRATEGIC")
 _CATEGORY_LISTS = (

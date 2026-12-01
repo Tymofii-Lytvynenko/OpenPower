@@ -6,9 +6,9 @@ from unittest.mock import patch
 
 import polars as pl
 
-from src.client.ui.core.primitives import UIPrimitives as Prims
 from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.panel_context import PanelRenderContext
+from src.client.ui.core.primitives import UIPrimitives as Prims
 from src.client.ui.panels.demographics_panel import DemographicsPanel
 from src.shared.state import GameState
 

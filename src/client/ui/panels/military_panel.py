@@ -1,10 +1,10 @@
-from src.client.ui.core.instrumented_imgui import imgui
-from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.gml_widgets import GMLWidgets
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
-from src.client.ui.panels.military.presenter import MilitaryPresenter
+from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.layouts.main_pillar_positions import main_pillar_position
+from src.client.ui.panels.military.presenter import MilitaryPresenter
 
 
 class MilitaryPanel:

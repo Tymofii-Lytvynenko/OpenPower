@@ -10,7 +10,6 @@ from src.client.ui.layouts.gml_layout import active_gml_layout
 from src.client.ui.panels.service.campaign_presenter import CampaignPresenter
 from src.shared.actions import ActionResolveAdvisorRecommendation
 
-
 _WINDOW_ID = "advisor.recommendation.window"
 _GML_TEMPLATE = "Advisor_Window"
 _BASE_SIZE = (319.0, 250.0)

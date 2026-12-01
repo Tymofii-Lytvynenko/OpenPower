@@ -2,9 +2,14 @@ from copy import deepcopy
 
 import polars as pl
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
-from src.shared.snapshots import SnapshotProtocolError, StateSnapshotDecoder, StateSnapshotEncoder
+from src.shared.snapshots import (
+    SnapshotProtocolError,
+    StateSnapshotDecoder,
+    StateSnapshotEncoder,
+)
 from src.shared.state import GameState
 from src.simulation.fingerprint import state_fingerprint
 from tests.property.strategies.tables import valid_tables

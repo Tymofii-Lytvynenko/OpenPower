@@ -1,7 +1,10 @@
 import polars as pl
 
 from modules.base.schema import BASE_TABLE_SCHEMAS, build_base_schema_registry
-from modules.base.systems.world.random_event_policy import EVENT_DEFINITIONS, validate_catalog
+from modules.base.systems.world.random_event_policy import (
+    EVENT_DEFINITIONS,
+    validate_catalog,
+)
 from modules.base.systems.world.random_events_system import RandomEventsSystem
 from src.shared.actions import ActionRespondToRandomEvent, ActionSetRandomEventControls
 from src.shared.events import EventRandomEventTriggered

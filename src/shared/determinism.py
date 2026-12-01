@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Sequence, TypeVar
 
-
 _MASK_64 = (1 << 64) - 1
 _NON_ZERO_SEED = 0x9E3779B97F4A7C15
 _XORSHIFT_MULTIPLIER = 0x2545F4914F6CDD1D

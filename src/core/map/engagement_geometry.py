@@ -7,7 +7,6 @@ from typing import Any
 
 from src.core.map.geo import EquirectangularProjection, GeoCoordinate
 
-
 EARTH_RADIUS_KM = 6371.0
 ENGAGEMENT_RADIUS_KM = 50.0
 _KILOMETERS_PER_LATITUDE_DEGREE = 110.574

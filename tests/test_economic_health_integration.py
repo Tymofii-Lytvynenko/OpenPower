@@ -1,13 +1,14 @@
-import polars as pl
 from dataclasses import asdict
 
-from src.engine.journal import DomainEventJournal
+import polars as pl
+
 from modules.base.schema import build_base_schema_registry
+from modules.base.systems.demographics.population_system import PopulationSystem
 from modules.base.systems.economy.budget_system import BudgetSystem
 from modules.base.systems.economy.economic_health_system import EconomicHealthSystem
 from modules.base.systems.economy.internal_economy_system import InternalEconomySystem
-from modules.base.systems.demographics.population_system import PopulationSystem
 from modules.base.systems.politics.politics_system import PoliticsSystem
+from src.engine.journal import DomainEventJournal
 from src.server.io.data_load_manager import DataLoader
 from src.server.io.save_writer import SaveWriter
 from src.shared.actions import (
@@ -16,8 +17,8 @@ from src.shared.actions import (
     ActionResolveDebtContract,
     ActionSetTax,
 )
-from src.shared.events import EventEconomicTransition, EventNewDay, EventRealSecond
 from src.shared.config import GameConfig
+from src.shared.events import EventEconomicTransition, EventNewDay, EventRealSecond
 from src.shared.state import GameState
 
 

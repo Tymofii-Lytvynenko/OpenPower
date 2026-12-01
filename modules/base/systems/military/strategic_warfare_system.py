@@ -10,11 +10,6 @@ from typing import Any
 
 import polars as pl
 
-from src.shared.actions import ActionLaunchStrategicStrike, ActionProduceStrategicWeapon
-from src.shared.events import DomainGameEvent, EventMessageCreated, EventNewDay
-from src.shared.state import GameState
-from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.strategic_profiles import DEFAULT_DEFENSE, PAYLOAD_PROFILES
 from modules.base.systems.military.authority_policy import player_controls_country
 from modules.base.systems.military.readiness_policy import (
     READINESS_FORTIFIED,
@@ -22,6 +17,11 @@ from modules.base.systems.military.readiness_policy import (
     READINESS_READY,
     ReadinessPolicy,
 )
+from src.shared.actions import ActionLaunchStrategicStrike, ActionProduceStrategicWeapon
+from src.shared.events import DomainGameEvent, EventMessageCreated, EventNewDay
+from src.shared.state import GameState
+from src.shared.strategic_profiles import DEFAULT_DEFENSE, PAYLOAD_PROFILES
+from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 
 
 @dataclass

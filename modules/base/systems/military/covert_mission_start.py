@@ -13,7 +13,6 @@ from src.shared.covert_mission_options import (
     mission_sector,
 )
 
-
 TagNormalizer = Callable[[Any], str]
 FiniteNumber = Callable[[Any], float]
 AuthorizationCheck = Callable[[Any, Any, str], bool]

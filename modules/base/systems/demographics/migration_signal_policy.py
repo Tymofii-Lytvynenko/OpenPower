@@ -8,7 +8,6 @@ from typing import Any, Mapping, Protocol, Sequence
 
 from src.shared.events import EventMigrationSignalUpdated
 
-
 SignalEffectKey = tuple[str, str, str]
 
 

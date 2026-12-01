@@ -7,8 +7,8 @@ from src.shared.actions import (
     ActionCancelForeignUnitOrder,
     ActionDispatchUnitDeployment,
     ActionRespondForeignUnitOrder,
-    ActionSetProductionPriority,
     ActionSetProductionPaused,
+    ActionSetProductionPriority,
 )
 
 

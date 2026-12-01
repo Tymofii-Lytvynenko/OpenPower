@@ -1,5 +1,8 @@
-from modules.base.systems.world.ai.budget_policy import BudgetPolicy, BudgetSurvivalPolicy
 from modules.base.systems.world.ai.battle_strategy_policy import BattleStrategyPolicy
+from modules.base.systems.world.ai.budget_policy import (
+    BudgetPolicy,
+    BudgetSurvivalPolicy,
+)
 from modules.base.systems.world.ai.covert_policy import CovertOperationsPolicy
 from modules.base.systems.world.ai.diplomacy_policy import DiplomacyPolicy
 from modules.base.systems.world.ai.economic_policy import EconomicPolicy
@@ -16,7 +19,9 @@ from modules.base.systems.world.ai.political_policy import (
     PoliticalElectionPolicy,
     PoliticalLawPolicy,
 )
-from modules.base.systems.world.ai.strategic_warfare_policy import StrategicWarfarePolicy
+from modules.base.systems.world.ai.strategic_warfare_policy import (
+    StrategicWarfarePolicy,
+)
 from modules.base.systems.world.ai.war_policy import WarPolicy
 
 __all__ = [

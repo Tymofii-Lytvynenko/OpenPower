@@ -3,7 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import src.client.ui.panels.politics.political_overview_panel as overview_module
-from src.client.ui.panels.politics.political_overview_panel import PoliticalOverviewPanel
+from src.client.ui.panels.politics.political_overview_panel import (
+    PoliticalOverviewPanel,
+)
 
 
 def political_overview(**overrides):

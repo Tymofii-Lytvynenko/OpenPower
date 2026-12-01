@@ -6,13 +6,19 @@ import pytest
 
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.military.covert_cell_control import set_cell_activity
-from modules.base.systems.military.covert_operations_system import CovertOperationsSystem
+from modules.base.systems.military.covert_operations_system import (
+    CovertOperationsSystem,
+)
 from modules.base.systems.military.region_route_snapshot import RegionRouteSnapshot
 from modules.base.systems.military.region_travel_time import RegionTravelTime
-from src.shared.actions import ActionRetargetCovertCell, ActionSetCovertCellActivity, ActionSetCovertCellAssignment
-from src.shared.actions import ActionRetireCovertCell
-from src.shared.state import GameState
 from src.client.ui.panels.military.covert_roster_controls import CovertRosterControls
+from src.shared.actions import (
+    ActionRetargetCovertCell,
+    ActionRetireCovertCell,
+    ActionSetCovertCellActivity,
+    ActionSetCovertCellAssignment,
+)
+from src.shared.state import GameState
 
 
 def world():

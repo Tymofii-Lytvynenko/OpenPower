@@ -1,9 +1,8 @@
 """Staged identity statuses with snapshot validation and safe dispatch ordering."""
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 from src.shared.actions import ActionSetCountryIdentityPolicy
-
 
 STATUSES = ("official", "legal", "restricted", "illegal")
 

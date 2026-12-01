@@ -5,7 +5,10 @@ from unittest.mock import MagicMock, call
 import pytest
 
 from src.client.ui.core import theme
-from src.client.ui.core.gml_tooltip import render_gml_tooltip, resolve_gml_tooltip_geometry
+from src.client.ui.core.gml_tooltip import (
+    render_gml_tooltip,
+    resolve_gml_tooltip_geometry,
+)
 
 
 def test_gml_tooltip_sizes_short_text_and_sits_above_left_of_cursor():

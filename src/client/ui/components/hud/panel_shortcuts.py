@@ -2,7 +2,6 @@
 from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.instrumented_imgui import imgui
 
-
 PANEL_SHORTCUTS = (
     ("l", "UNIT_LIST", "unit_list.panel"),
     ("d", "UNIT_RESERVES", "unit_reserves.panel"),

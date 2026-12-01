@@ -5,7 +5,6 @@ from uuid import uuid4
 
 from main import main
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 

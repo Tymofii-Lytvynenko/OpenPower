@@ -4,51 +4,67 @@ from typing import Any, Iterable
 
 import polars as pl
 
-from modules.base.systems.military.combat_round_resolver import (
-    CombatOutcome as CombatOutcome,
-    CombatResolutionPolicy as CombatResolutionPolicy,
-    CombatRoundResolver,
-    normalize_country_tag as normalize_country_tag,
-)
-
-from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_HELPER
-from src.shared.events import EventNewHour
-from src.shared.actions import ActionAttackUnit, ActionMoveUnit
-from src.shared.state import GameState
 from modules.base.systems.military.alliance_policy import AlliancePolicy
-from modules.base.systems.military.battle_conclusion_builder import BattleConclusionBuilder
+from modules.base.systems.military.battle_conclusion_builder import (
+    BattleConclusionBuilder,
+)
+from modules.base.systems.military.battle_occupation_policy import (
+    UNCLAIMED_TAGS as UNCLAIMED_TAGS,
+)
 from modules.base.systems.military.battle_occupation_policy import (
     BattleOccupationPolicy,
-    UNCLAIMED_TAGS as UNCLAIMED_TAGS,
 )
 from modules.base.systems.military.battle_region_processor import (
     BattleRegionProcessor,
     BattleRegionScanRequest,
 )
+from modules.base.systems.military.battle_snapshot_builder import (
+    BattleSnapshotBuilder,
+)
+from modules.base.systems.military.battle_victory_finalizer import (
+    BattleVictoryFinalizer,
+    VictoryFinalizationOperations,
+)
+from modules.base.systems.military.battle_victory_finalizer import (
+    VictoryResolutionBatch as _VictoryResolutionBatch,
+)
+from modules.base.systems.military.combat_round_resolver import (
+    CombatOutcome as CombatOutcome,
+)
+from modules.base.systems.military.combat_round_resolver import (
+    CombatResolutionPolicy as CombatResolutionPolicy,
+)
+from modules.base.systems.military.combat_round_resolver import (
+    CombatRoundResolver,
+)
+from modules.base.systems.military.combat_round_resolver import (
+    normalize_country_tag as normalize_country_tag,
+)
 from modules.base.systems.military.combat_state_publisher import (
     BATTLE_TABLE,
-    BATTLE_UNITS_TABLE as BATTLE_UNITS_TABLE,
     COUNTRIES_WARS_TABLE,
     REGIONS_TABLE,
     UNITS_TABLE,
     CombatStatePublisher,
 )
-from modules.base.systems.military.battle_snapshot_builder import (
-    BattleSnapshotBuilder,
-)
-from modules.base.systems.military.war_index import (
-    ConflictContext as ConflictContext,
-    WarIndex as WarIndex,
-    WarRecord as WarRecord,
-)
-from modules.base.systems.military.battle_victory_finalizer import (
-    BattleVictoryFinalizer,
-    VictoryFinalizationOperations,
-    VictoryResolutionBatch as _VictoryResolutionBatch,
+from modules.base.systems.military.combat_state_publisher import (
+    BATTLE_UNITS_TABLE as BATTLE_UNITS_TABLE,
 )
 from modules.base.systems.military.readiness_policy import ReadinessPolicy
-
+from modules.base.systems.military.war_index import (
+    ConflictContext as ConflictContext,
+)
+from modules.base.systems.military.war_index import (
+    WarIndex as WarIndex,
+)
+from modules.base.systems.military.war_index import (
+    WarRecord as WarRecord,
+)
+from src.shared.actions import ActionAttackUnit, ActionMoveUnit
+from src.shared.events import EventNewHour
+from src.shared.state import GameState
+from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
+from src.shared.system_state import SYSTEM_STATE_HELPER
 
 BATTLE_SCHEMA: dict[str, pl.DataType] = {
     "id": pl.Utf8,

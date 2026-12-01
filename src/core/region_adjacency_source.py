@@ -8,8 +8,8 @@ from typing import Iterable
 
 import polars as pl
 
-from src.core.region_adjacency import REGION_ADJACENCY_SCHEMA, RegionAdjacencyBuilder
 from src.core.paths import resolve_region_map_path
+from src.core.region_adjacency import REGION_ADJACENCY_SCHEMA, RegionAdjacencyBuilder
 from src.shared.config import GameConfig
 
 

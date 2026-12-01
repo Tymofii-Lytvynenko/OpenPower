@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 from modules.base.systems.world.infrastructure_policy import (
     DEFAULT_CATEGORY_POLICIES,
-    InfrastructureCategoryPolicy,
     _legacy_ratio,
     _valid_policy,
     aggregate_weighted_values,

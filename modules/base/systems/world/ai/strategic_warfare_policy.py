@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
 import math
+from collections.abc import Mapping
 from typing import Any
 
 import polars as pl
@@ -9,7 +9,6 @@ import polars as pl
 from modules.base.systems.world.ai.common import active_war_pairs, country_frame
 from src.core.ai_framework import AITableContext, empty_candidates
 from src.shared.actions import ActionLaunchStrategicStrike, GameAction
-
 
 _CANDIDATE_SCHEMA = {
     "target_country_id": pl.Utf8,

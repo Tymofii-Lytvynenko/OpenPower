@@ -13,7 +13,6 @@ from src.shared.events import EventNewDay
 from src.shared.state import GameState
 from src.simulation.actions import ActionScript
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCENARIO_PATH = (
     PROJECT_ROOT

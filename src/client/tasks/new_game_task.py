@@ -1,19 +1,20 @@
-import time
 import threading
-import polars as pl
-import arcade
-from pathlib import Path
+import time
 from dataclasses import dataclass
-from typing import Optional, Any
+from typing import Any, Optional
 
-from src.shared.config import GameConfig
-from src.client.utils.coords_util import calculate_centroid
+import arcade
+import polars as pl
+
 from src.client.tasks.session_startup import (
     check_cancelled,
     create_session_until_ready,
     shutdown_session,
     wait_for_initial_state,
 )
+from src.client.utils.coords_util import calculate_centroid
+from src.shared.config import GameConfig
+
 
 @dataclass
 class NewGameContext:

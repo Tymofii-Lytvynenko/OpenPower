@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.gml_widgets import GMLWidgets
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.testability import semantic_region
 from src.client.ui.layouts.gml_popup import gml_popup_modal
 

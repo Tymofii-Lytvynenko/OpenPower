@@ -16,7 +16,9 @@ from modules.base.systems.economy.consumption_fast_path import (
 )
 from modules.base.systems.economy.input_validation import validate_numeric_columns
 from modules.base.systems.economy.production_basis_builder import ProductionBasisBuilder
-from modules.base.systems.economy.regional_production_cycle import apply_national_production_changes
+from modules.base.systems.economy.regional_production_cycle import (
+    apply_national_production_changes,
+)
 from modules.base.systems.economy.resource_market_policy import (
     validate_market_policy_update,
 )

@@ -6,12 +6,13 @@ import polars as pl
 import pytest
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
+)
 from modules.base.systems.politics.politics_system import PoliticsSystem
 from src.shared.actions import ActionSetElectionOverride
 from src.shared.events import EventPoliticalElectionOverrideApplied
 from src.shared.state import GameState
-
 
 MINUTES_PER_DAY = 24 * 60
 

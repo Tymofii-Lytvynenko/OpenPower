@@ -3,7 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 import src.client.ui.components.shared.advisor_recommendation_window as advisor_module
-from src.client.ui.components.shared.advisor_recommendation_window import AdvisorRecommendationWindow
+from src.client.ui.components.shared.advisor_recommendation_window import (
+    AdvisorRecommendationWindow,
+)
 from src.shared.actions import ActionResolveAdvisorRecommendation
 
 

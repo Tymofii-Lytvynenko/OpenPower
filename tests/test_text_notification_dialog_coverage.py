@@ -2,7 +2,9 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 
 from src.client.ui.components.shared import text_notification_dialog as dialog_module
-from src.client.ui.components.shared.text_notification_dialog import TextNotificationDialog
+from src.client.ui.components.shared.text_notification_dialog import (
+    TextNotificationDialog,
+)
 
 
 def _install_render_surface(monkeypatch, *, opened=True, visible=True, clicked=False):

@@ -3,16 +3,17 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from statistics import median
-from types import SimpleNamespace
 from time import perf_counter
+from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 import arcade
 import numpy as np
-from PIL import Image
 import pytest
 from imgui_bundle import imgui
+from PIL import Image
 
+import src.client.renderers.unit_flag_atlas as unit_flag_atlas_module
 from src.client.renderers.unit_batch_renderer import UnitBatchRenderer
 from src.client.renderers.unit_flag_atlas import (
     FLAG_ATLAS_CELL_HEIGHT,
@@ -22,7 +23,6 @@ from src.client.renderers.unit_flag_atlas import (
     UnitFlagAtlas,
 )
 from src.client.renderers.unit_projection import ProjectedUnit
-import src.client.renderers.unit_flag_atlas as unit_flag_atlas_module
 
 
 def _fake_upload(atlas: UnitFlagAtlas, uploaded: list[Image.Image]) -> None:
@@ -360,10 +360,10 @@ def test_live_linear_filtering_does_not_sample_adjacent_flag_cells(tmp_path: Pat
     from OpenGL.GL import (
         GL_BLEND,
         GL_RENDERER,
+        GL_RGBA,
+        GL_UNSIGNED_BYTE,
         GL_VENDOR,
         GL_VERSION,
-        GL_UNSIGNED_BYTE,
-        GL_RGBA,
         glDisable,
         glFinish,
         glGetString,

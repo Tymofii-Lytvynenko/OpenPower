@@ -2,7 +2,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import src.client.ui.components.hud.unit_order_targeting_prompt as targeting_module
-from src.client.ui.components.hud.unit_order_targeting_prompt import UnitOrderTargetingPrompt
+from src.client.ui.components.hud.unit_order_targeting_prompt import (
+    UnitOrderTargetingPrompt,
+)
 
 
 def _imgui_mock():

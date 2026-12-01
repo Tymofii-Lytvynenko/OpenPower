@@ -3,7 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.client.ui.panels.military import battle_inspection_windows as windows_module
-from src.client.ui.panels.military.battle_inspection_windows import BattleInspectionWindows
+from src.client.ui.panels.military.battle_inspection_windows import (
+    BattleInspectionWindows,
+)
 
 
 class FakeWidgets:

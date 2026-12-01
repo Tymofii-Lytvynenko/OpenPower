@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
 READINESS_PARKED = "parked"
 READINESS_READY = "ready"
 READINESS_FORTIFIED = "fortified"

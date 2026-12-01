@@ -11,13 +11,13 @@ from imgui_bundle import imgui
 
 from src.client.renderers.battle_effect_renderer import BattleEffectRenderer
 from src.client.renderers.unit_projection import UnitProjectionService
+from src.shared.state import GameState
 from tests.test_battle_visual_fixtures import (
     build_battle_frame,
     build_camera,
     build_region_frame,
     build_unit_frame,
 )
-from src.shared.state import GameState
 
 
 class _DiscardDrawList:

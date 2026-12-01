@@ -14,7 +14,6 @@ from modules.base.systems.military.covert_resource_effects import (
 )
 from src.shared.covert_mission_options import mission_effect_modifier
 
-
 _SUCCESSFUL_OUTCOMES = frozenset({"success", "partial_success"})
 _POLITICAL_IMPACTS = {
     "assassination": 0.025,

@@ -3,7 +3,9 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-from modules.base.systems.demographics.population_growth import calculate_population_growth
+from modules.base.systems.demographics.population_growth import (
+    calculate_population_growth,
+)
 
 
 def test_vectorized_growth_matches_cohort_formula_and_preserves_region_columns() -> None:

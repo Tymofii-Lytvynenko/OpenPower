@@ -1,7 +1,10 @@
 import polars as pl
 
 from modules.base.systems.military.covert_metrics import (
-    cell_metric_frames, metric_count, metric_value, population_metric_frame,
+    cell_metric_frames,
+    metric_count,
+    metric_value,
+    population_metric_frame,
 )
 
 

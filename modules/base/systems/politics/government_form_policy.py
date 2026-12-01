@@ -4,21 +4,24 @@ from __future__ import annotations
 
 import polars as pl
 
-from modules.base.systems.politics.government_transition import apply_government_transition
-from modules.base.systems.politics.political_policy import DEFAULT_ELECTION_INTERVAL_MINUTES
+from modules.base.systems.politics.foreign_constitutional_policy import (
+    build_foreign_government_effects,
+)
+from modules.base.systems.politics.government_transition import (
+    apply_government_transition,
+)
+from modules.base.systems.politics.political_policy import (
+    DEFAULT_ELECTION_INTERVAL_MINUTES,
+)
 from modules.base.systems.world.authority_policy import (
     can_change_foreign_government,
     foreign_government_change_restriction,
     player_controls_country,
 )
-from modules.base.systems.politics.foreign_constitutional_policy import (
-    build_foreign_government_effects,
-)
 from src.shared.actions import ActionSetGovernmentForm
 from src.shared.determinism import DeterministicRuntime
 from src.shared.events import EventGovernmentFormChanged, EventMartialLawChanged
 from src.shared.state import GameState
-
 
 _ACTIVE_CRISIS_STATUSES = frozenset({"pending", "active", "open", "escalated"})
 _MAX_INT64 = 9_223_372_036_854_775_807

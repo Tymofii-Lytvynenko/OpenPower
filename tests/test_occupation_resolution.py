@@ -3,8 +3,8 @@ import unittest
 import polars as pl
 
 from modules.base.systems.military.combat_system import CombatSystem
-from modules.base.systems.military.occupation_system import OccupationSystem
 from modules.base.systems.military.military_system import UNIT_SCHEMA, UnitFactory
+from modules.base.systems.military.occupation_system import OccupationSystem
 from src.core.map.geo import GeoCoordinate
 from src.shared.events import EventNewHour
 from src.shared.state import GameState

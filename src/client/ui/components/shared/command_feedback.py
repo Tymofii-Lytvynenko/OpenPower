@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 
-from src.client.ui.components.shared.generic_message_dialog import GenericMessageDialog
 from src.client.services.journal_cursor import JournalCursor
+from src.client.ui.components.shared.generic_message_dialog import GenericMessageDialog
 
 
 class CommandFeedback:

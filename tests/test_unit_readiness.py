@@ -14,7 +14,11 @@ from modules.base.systems.military.readiness_system import (
 )
 from src.core.map.geo import GeoCoordinate
 from src.shared.actions import ActionAttackUnit, ActionMoveUnit, ActionSetUnitReadiness
-from src.shared.events import EventUnitReadinessCanceled, EventUnitReadinessCompleted, EventUnitReadinessStarted
+from src.shared.events import (
+    EventUnitReadinessCanceled,
+    EventUnitReadinessCompleted,
+    EventUnitReadinessStarted,
+)
 from src.shared.state import GameState
 
 

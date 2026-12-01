@@ -1,4 +1,7 @@
-from src.client.services.country_profile import PROFILE_METRICS, suggest_country_profiles
+from src.client.services.country_profile import (
+    PROFILE_METRICS,
+    suggest_country_profiles,
+)
 
 
 def test_missing_profile_metrics_use_openpower_model_defaults() -> None:

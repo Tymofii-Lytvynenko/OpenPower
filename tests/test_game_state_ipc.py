@@ -1,10 +1,13 @@
 import unittest
+
 import polars as pl
+
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.military.research_program_system import ResearchProgramSystem
 from src.shared.actions import ActionUpdateResearchFunding
-from src.shared.state import GameState
 from src.shared.events import EventSystemError
+from src.shared.state import GameState
+
 
 class TestGameStateIPC(unittest.TestCase):
     def test_ipc_roundtrip_all_tables(self):

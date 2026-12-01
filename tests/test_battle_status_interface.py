@@ -2,7 +2,10 @@ import unittest
 
 import polars as pl
 
-from src.client.ui.panels.military.presenter import MilitaryPresenter, battle_balance_estimate_label
+from src.client.ui.panels.military.presenter import (
+    MilitaryPresenter,
+    battle_balance_estimate_label,
+)
 from src.shared.state import GameState
 
 

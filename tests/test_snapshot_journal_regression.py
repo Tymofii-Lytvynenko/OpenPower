@@ -16,6 +16,7 @@ def test_delta_journal_payload_does_not_alias_previous_snapshot():
 
 def test_replayed_delta_cannot_replace_newer_snapshot():
     import pytest
+
     from src.shared.snapshots import SnapshotProtocolError
 
     state = GameState()

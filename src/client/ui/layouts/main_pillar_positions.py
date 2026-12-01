@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from src.client.ui.core.instrumented_imgui import imgui
 
-
 # All five source-sized panels fit edge to edge at 1473 logical pixels with
 # the Economy panel's 19-pixel right margin.
 WIDE_LAYOUT_MIN_WIDTH = 1473.0

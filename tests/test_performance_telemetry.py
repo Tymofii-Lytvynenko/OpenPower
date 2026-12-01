@@ -3,7 +3,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from src.core.telemetry import PerformanceAggregator, PerformanceCollector, TelemetrySnapshot
+from src.core.telemetry import (
+    PerformanceAggregator,
+    PerformanceCollector,
+    TelemetrySnapshot,
+)
 
 
 def test_aggregate_and_dto_roundtrip():
@@ -112,6 +116,7 @@ def test_session_100_ticks_preserves_state(tmp_path):
 
 def test_publisher_full_queue_and_service_export(tmp_path, monkeypatch):
     from queue import Queue
+
     from src.client.services.telemetry_service import TelemetryService
     from src.server.telemetry_publisher import TelemetryPublisher
     from src.shared.telemetry_types import TelemetryControl
@@ -139,6 +144,7 @@ def test_publisher_full_queue_and_service_export(tmp_path, monkeypatch):
 
 def test_optional_memory_dependency(monkeypatch):
     import sys
+
     from src.core.telemetry.memory import sample_memory
     collector = PerformanceCollector(True)
     monkeypatch.setitem(sys.modules, "psutil", None)
@@ -148,9 +154,9 @@ def test_optional_memory_dependency(monkeypatch):
 
 def test_server_process_publishes_and_survives_full_telemetry_queue(monkeypatch):
     import multiprocessing as mp
-    import queue
     import time
     from pathlib import Path
+
     from src.server.server_process import run_server_process
     from src.shared.telemetry_types import TelemetryControl
 
@@ -191,7 +197,9 @@ def test_server_process_publishes_and_survives_full_telemetry_queue(monkeypatch)
 
 def test_performance_panel_opens_and_closes_in_real_imgui(tmp_path, caplog):
     from queue import Queue
+
     from imgui_bundle import imgui
+
     from src.client.services.telemetry_service import TelemetryService
     from src.client.ui.components.hud.panel_manager import PanelManager
     from src.client.ui.panels.service.performance_panel import PerformancePanel

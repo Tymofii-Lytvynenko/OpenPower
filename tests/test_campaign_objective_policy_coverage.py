@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import polars as pl
 
-from modules.base.systems.world.campaign_objective_policy import _rows, measure_objective
+from modules.base.systems.world.campaign_objective_policy import (
+    _rows,
+    measure_objective,
+)
 from src.shared.state import GameState
 
 

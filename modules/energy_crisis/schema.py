@@ -4,7 +4,6 @@ import polars as pl
 
 from src.shared.schema import ColumnSpec, TableSchema
 
-
 ENERGY_CRISIS_SCHEMA = TableSchema(
     name="energy_crises",
     columns={

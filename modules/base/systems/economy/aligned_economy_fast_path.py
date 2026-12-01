@@ -8,7 +8,6 @@ import polars as pl
 from src.shared.economy_meta import RESOURCE_MAPPING
 from src.shared.numeric import stable_nonnegative_row_totals
 
-
 _RESOURCE_ORDER = tuple(sorted(RESOURCE_MAPPING))
 _RESOURCE_LEDGER_METADATA = pl.DataFrame(
     [

@@ -1,9 +1,8 @@
 import polars as pl
 
-from modules.base.systems.economy.market_index_layout import MarketIndexLayoutResolver
 from modules.base.systems.economy.market_data import _FastMarketContext
+from modules.base.systems.economy.market_index_layout import MarketIndexLayoutResolver
 from src.shared.state import GameState
-
 
 _RESOURCE_PHYSICS = {"cereals": {"is_storable": True, "decay_rate": 0.1}}
 

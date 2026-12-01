@@ -5,7 +5,6 @@ from typing import Any, Callable, Iterable
 
 import polars as pl
 
-
 SAVE_FORMAT_VERSION = 2
 MigrationFunc = Callable[[dict[str, Any], dict[str, pl.DataFrame]], None]
 

@@ -5,12 +5,12 @@ Snapshots summarize the retained rolling window, not lifetime totals.
 """
 from __future__ import annotations
 
+import logging
 from collections import deque
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass
-import logging
-from math import ceil, isfinite
 from functools import wraps
+from math import ceil, isfinite
 from threading import Lock
 from time import perf_counter_ns
 from typing import Literal

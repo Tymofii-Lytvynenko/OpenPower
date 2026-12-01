@@ -1,12 +1,14 @@
-import arcade
-import numpy as np
 import time
 from pathlib import Path
 from types import MappingProxyType
-from typing import Dict, Tuple, Optional, List, Set, Any, Mapping
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
+
+import arcade
+import numpy as np
 from PIL import Image
 
 from src.core.cache_service import CacheService
+
 
 class TextureManager:
     """

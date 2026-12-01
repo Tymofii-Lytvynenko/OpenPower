@@ -6,7 +6,6 @@ from typing import Dict, List, Mapping, Sequence
 
 import rtoml
 
-
 _ENGINE_VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _DEFAULT_ENGINE_VERSION = "0.1.0"
 

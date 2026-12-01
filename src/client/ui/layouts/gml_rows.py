@@ -4,9 +4,15 @@ from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
-from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.gml_widgets import GMLWidgets
-from src.client.ui.layouts.gml_layout import GMLComponent, GMLRect, GMLWindowLayout, GMLLayoutSession, use_gml_layout
+from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.layouts.gml_layout import (
+    GMLComponent,
+    GMLLayoutSession,
+    GMLRect,
+    GMLWindowLayout,
+    use_gml_layout,
+)
 
 
 def _component_kind(component_type: str) -> str:

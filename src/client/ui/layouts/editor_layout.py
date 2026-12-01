@@ -1,6 +1,8 @@
-from src.client.ui.core.instrumented_imgui import imgui
 from typing import Callable, Optional
+
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
+
 
 class EditorLayout:
     def __init__(

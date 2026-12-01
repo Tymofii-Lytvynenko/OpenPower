@@ -3,11 +3,11 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-from modules.base.systems.economy.trade_system import TradeSystem
 from modules.base.systems.economy.regional_production_cycle import (
     apply_national_production_changes,
     refresh_regional_production,
 )
+from modules.base.systems.economy.trade_system import TradeSystem
 from modules.base.systems.economy.treaty_trade_policy import TreatyTradePolicy
 from modules.base.systems.world.recognition_policy import regional_trade_access_allowed
 from src.shared.state import GameState

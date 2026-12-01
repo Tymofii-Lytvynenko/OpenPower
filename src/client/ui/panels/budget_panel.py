@@ -1,27 +1,25 @@
-from src.client.ui.core.panel_close_intent import PanelCloseIntent
-from src.client.ui.core.formatting import format_signed_currency
-
 import polars as pl
-from imgui_bundle import icons_fontawesome_6
-from src.client.ui.core.instrumented_imgui import imgui
 
-from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.core.primitives import UIPrimitives as Prims
-from src.client.ui.core.containers import WindowManager
-from src.client.ui.core.panel_context import PanelRenderContext
-from src.client.ui.layouts.gml_layout import active_gml_layout
 from src.client.ui.components.shared.dirty_close_confirmation import (
     CloseDecision,
     DirtyCloseConfirmation,
     SaveConfirmationPreferences,
 )
-from src.shared.actions import ActionUpdateBudget
-from src.shared.budget_policy import BUDGET_DEMAND_MULTIPLIER, BUDGET_SECTOR_WEIGHTS
+from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.formatting import format_signed_currency
+from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.core.panel_close_intent import PanelCloseIntent
+from src.client.ui.core.panel_context import PanelRenderContext
+from src.client.ui.core.primitives import UIPrimitives as Prims
+from src.client.ui.core.theme import GAMETHEME
+from src.client.ui.layouts.gml_layout import active_gml_layout
 from src.client.ui.panels.budget_allocations import (
     country_budget_allocations,
     default_budget_allocations,
     normalize_budget_ratio,
 )
+from src.shared.actions import ActionUpdateBudget
+from src.shared.budget_policy import BUDGET_DEMAND_MULTIPLIER, BUDGET_SECTOR_WEIGHTS
 
 
 class BudgetPanel:

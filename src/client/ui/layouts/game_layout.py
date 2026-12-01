@@ -2,50 +2,67 @@ from typing import Optional
 
 import arcade
 import polars as pl
-from src.client.ui.core.instrumented_imgui import imgui
-
-from src.client.services.network_client_service import NetworkClient
-from src.client.ui.components.hud.central_bar import CentralBar
-from src.client.ui.components.hud.country_selector import resolve_country_status
-from src.client.ui.components.hud.context_menu import ContextMenu
-from src.client.ui.components.hud.thematic_map_legend import ThematicMapLegend
-from src.client.ui.components.hud.system_bar import SystemBar
-from src.client.ui.components.hud.toggle_bar import ToggleBar
-from src.client.ui.components.hud.mini_map import MiniMapPanel
-from src.client.ui.components.main_menu_content import MainMenuContent, build_in_game_menu_actions
-from src.client.ui.components.guided_tutorial_window import GuidedTutorialWindow
-from src.client.ui.components.settings_content import GameSettingsContent
-from src.client.ui.components.hud.panel_shortcuts import consume_panel_shortcuts
-from src.client.ui.components.hud.panel_manager import PanelManager, PanelSpec
-from src.client.ui.panels.service.performance_panel import PerformancePanel
 from imgui_bundle import icons_fontawesome_6
+
+from src.client.controllers.unit_move_orders import UnitMoveOrders
+from src.client.services.autosave_scheduler import AutosaveScheduler
+from src.client.services.network_client_service import NetworkClient
+from src.client.ui.components.guided_tutorial_window import GuidedTutorialWindow
+from src.client.ui.components.hud.central_bar import CentralBar
+from src.client.ui.components.hud.context_menu import ContextMenu
+from src.client.ui.components.hud.country_selector import resolve_country_status
+from src.client.ui.components.hud.mini_map import MiniMapPanel
+from src.client.ui.components.hud.panel_manager import PanelManager, PanelSpec
+from src.client.ui.components.hud.panel_shortcuts import consume_panel_shortcuts
+from src.client.ui.components.hud.system_bar import SystemBar
+from src.client.ui.components.hud.thematic_map_legend import ThematicMapLegend
+from src.client.ui.components.hud.toggle_bar import ToggleBar
+from src.client.ui.components.main_menu_content import (
+    MainMenuContent,
+    build_in_game_menu_actions,
+)
+from src.client.ui.components.settings_content import GameSettingsContent
+from src.client.ui.components.shared.advisor_recommendation_window import (
+    AdvisorRecommendationWindow,
+)
+from src.client.ui.components.shared.battle_summary_dialog import BattleSummaryDialog
+from src.client.ui.components.shared.command_feedback import CommandFeedback
+from src.client.ui.components.shared.covert_outcome_dialog import CovertOutcomeDialog
+from src.client.ui.components.shared.dirty_close_confirmation import (
+    SaveConfirmationPreferences,
+)
+from src.client.ui.components.shared.game_over_dialog import GameOverDialog
+from src.client.ui.components.shared.generic_message_dialog import GenericMessageDialog
+from src.client.ui.components.shared.generic_question_dialog import (
+    GenericQuestionDialog,
+)
+from src.client.ui.components.shared.save_game_dialog import SaveGameDialog
+from src.client.ui.components.shared.text_notification_dialog import (
+    TextNotificationDialog,
+)
+from src.client.ui.components.shared.unit_order_feedback import UnitOrderFeedback
 from src.client.ui.core.composer import UIComposer
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.components.shared.dirty_close_confirmation import SaveConfirmationPreferences
-from src.client.ui.components.shared.generic_message_dialog import GenericMessageDialog
-from src.client.ui.components.shared.generic_question_dialog import GenericQuestionDialog
-from src.client.ui.components.shared.command_feedback import CommandFeedback
-from src.client.ui.components.shared.unit_order_feedback import UnitOrderFeedback
-from src.client.ui.components.shared.save_game_dialog import SaveGameDialog
-from src.client.ui.components.shared.battle_summary_dialog import BattleSummaryDialog
-from src.client.ui.components.shared.advisor_recommendation_window import AdvisorRecommendationWindow
-from src.client.ui.components.shared.game_over_dialog import GameOverDialog
-from src.core.saves import list_available_saves
-from src.shared.actions import ActionSaveGame
-from src.client.services.autosave_scheduler import AutosaveScheduler
 from src.client.ui.layouts.game_panel_registry import build_game_panel_specs
+from src.client.ui.panels.military.battle_inspection_windows import (
+    BattleInspectionWindows,
+)
+from src.client.ui.panels.military.presenter import MilitaryPresenter
+from src.client.ui.panels.military.unit_attack_confirmation import (
+    UnitAttackConfirmation,
+)
+from src.client.ui.panels.military.unit_reorganization_windows import (
+    UnitReorganizationWindows,
+)
 from src.client.ui.panels.service.feed_presenter import FeedPresenter
 from src.client.ui.panels.service.mail_inbox_state import MailInboxState
-from src.client.ui.panels.military.unit_reorganization_windows import UnitReorganizationWindows
-from src.client.ui.components.shared.covert_outcome_dialog import CovertOutcomeDialog
-from src.client.ui.components.shared.text_notification_dialog import TextNotificationDialog
+from src.client.ui.panels.service.performance_panel import PerformancePanel
 from src.client.ui.panels.service.treaty_refusal_report import treaty_refusal_report
-from src.client.ui.panels.military.battle_inspection_windows import BattleInspectionWindows
-from src.client.ui.panels.military.presenter import MilitaryPresenter
-from src.client.controllers.unit_move_orders import UnitMoveOrders
-from src.client.ui.panels.military.unit_attack_confirmation import UnitAttackConfirmation
+from src.core.saves import list_available_saves
+from src.shared.actions import ActionSaveGame
 
 
 class GameLayout:

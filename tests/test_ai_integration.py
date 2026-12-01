@@ -5,7 +5,7 @@ import polars as pl
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.economy.budget_system import BudgetSystem
 from modules.base.systems.military.combat_system import CombatSystem
-from modules.base.systems.military.military_system import MilitarySystem, UNIT_SCHEMA
+from modules.base.systems.military.military_system import UNIT_SCHEMA, MilitarySystem
 from modules.base.systems.military.research_program_system import ResearchProgramSystem
 from modules.base.systems.world.ai_system import AISystem
 from modules.base.systems.world.bootstrap_system import BootstrapSystem

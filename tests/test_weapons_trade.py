@@ -4,9 +4,9 @@ import unittest
 
 import polars as pl
 
+from modules.base.schema import ensure_base_tables
 from modules.base.systems.military.military_system import MilitarySystem
 from modules.base.systems.military.weapons_trade_policy import WeaponsTradePolicy
-from modules.base.schema import ensure_base_tables
 from src.shared.actions import ActionBuyMarketUnit
 from src.shared.state import GameState
 

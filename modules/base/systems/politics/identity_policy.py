@@ -6,7 +6,6 @@ import math
 from collections import defaultdict
 from typing import Any
 
-
 IDENTITY_STATUSES = ("official", "legal", "restricted", "illegal")
 IDENTITY_TYPES = ("language", "religion")
 _MINUTES_PER_DAY = 24 * 60

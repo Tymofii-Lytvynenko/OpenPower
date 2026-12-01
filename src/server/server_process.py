@@ -1,18 +1,18 @@
-import time
 import os
+import time
 from multiprocessing.queues import Queue
 from multiprocessing.synchronize import Event
 from queue import Empty, Full
 from typing import Optional
 
 from src.core.telemetry import PerformanceCollector
-from src.server.telemetry_publisher import TelemetryPublisher
-from src.shared.telemetry_types import TelemetryControl
 from src.engine.clock import FixedStepClock
 from src.server.session import GameSession
+from src.server.telemetry_publisher import TelemetryPublisher
 from src.shared.commands import CommandEnvelope
 from src.shared.config import GameConfig
 from src.shared.snapshots import StateSnapshotEncoder
+from src.shared.telemetry_types import TelemetryControl
 
 
 def _drain_queue(queue_obj):

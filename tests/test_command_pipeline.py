@@ -10,7 +10,6 @@ from src.shared.commands import COMMAND_SCHEMA_VERSION, CommandEnvelope, Command
 from src.shared.config import GameConfig
 from src.shared.state import GameState
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 

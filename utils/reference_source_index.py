@@ -7,7 +7,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from utils.reference_cpp_parser import cpp_functions, find_matching as _find_matching, mask_cpp_noncode
+from utils.reference_cpp_parser import cpp_functions, mask_cpp_noncode
+from utils.reference_cpp_parser import find_matching as _find_matching
 
 
 def _source_index(source_dir: Path) -> dict[str, Any]:

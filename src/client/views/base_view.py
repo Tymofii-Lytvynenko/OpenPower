@@ -1,5 +1,7 @@
+from typing import Any
+
 import arcade
-from typing import Optional, Any
+
 from src.client.services.imgui_service import ImGuiService
 from src.client.views.imgui_input_router import (
     ImGuiInputRouter,
@@ -8,6 +10,7 @@ from src.client.views.imgui_input_router import (
     MouseMotionInput,
     MouseScrollInput,
 )
+
 
 class BaseImGuiView(arcade.View):
     """

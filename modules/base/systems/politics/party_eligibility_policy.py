@@ -1,11 +1,18 @@
 """Authoritative party batches with explicitly confirmed constitutional targets."""
 import polars as pl
 
+from modules.base.systems.politics.government_transition import (
+    apply_government_transition,
+)
+from modules.base.systems.politics.party_constitution_policy import (
+    plan_party_constitution,
+)
 from modules.base.systems.world.authority_policy import player_controls_country
-from src.shared.events import EventPoliticalPartyEligibilityChanged, EventGovernmentFormChanged
 from src.shared.determinism import DeterministicRuntime
-from modules.base.systems.politics.government_transition import apply_government_transition
-from modules.base.systems.politics.party_constitution_policy import plan_party_constitution
+from src.shared.events import (
+    EventGovernmentFormChanged,
+    EventPoliticalPartyEligibilityChanged,
+)
 
 
 def _key(value):

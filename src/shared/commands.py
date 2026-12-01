@@ -5,7 +5,6 @@ from enum import Enum
 
 from src.shared.actions import GameAction
 
-
 COMMAND_SCHEMA_VERSION = 1
 LOCAL_SESSION_ACTOR_ID = "local_admin"
 COMMAND_PROTOCOL_ERROR = "protocol_error"

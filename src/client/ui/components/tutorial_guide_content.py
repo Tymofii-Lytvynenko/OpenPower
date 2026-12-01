@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.testability import semantic_region

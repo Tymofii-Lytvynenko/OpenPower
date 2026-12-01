@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from src.client.ui.core.containers import WindowManager

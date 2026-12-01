@@ -21,7 +21,6 @@ from src.shared.actions import (
     GameAction,
 )
 
-
 _POLITICAL_TABLES = frozenset(
     {
         "countries",

@@ -8,6 +8,7 @@ from typing import Any
 
 import polars as pl
 
+from modules.base.systems.military.authority_policy import player_controls_country
 from modules.base.systems.military.capability_catalog import (
     TRAINING_LEVELS,
     get_role_profile,
@@ -21,13 +22,15 @@ from modules.base.systems.military.training_eligibility_policy import (
     training_cost,
     training_level_steps,
 )
-from modules.base.systems.military.authority_policy import player_controls_country
-from src.shared.actions import ActionCancelUnitTraining, ActionSetUnitTrainingPaused, ActionTrainUnit
+from src.shared.actions import (
+    ActionCancelUnitTraining,
+    ActionSetUnitTrainingPaused,
+    ActionTrainUnit,
+)
 from src.shared.events import EventRealSecond
 from src.shared.state import GameState
-from src.shared.system_state import SYSTEM_STATE_CACHE
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-
+from src.shared.system_state import SYSTEM_STATE_CACHE
 
 _SECONDS_PER_DAY = 24 * 60 * 60
 _TRAINING_ORDER_SCHEMA: dict[str, pl.DataType] = {

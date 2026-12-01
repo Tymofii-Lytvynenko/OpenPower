@@ -3,8 +3,10 @@ from collections import defaultdict
 
 import polars as pl
 
-from modules.base.systems.military.capability_catalog import DEFAULT_ROLE_PROFILES, canonical_role
-
+from modules.base.systems.military.capability_catalog import (
+    DEFAULT_ROLE_PROFILES,
+    canonical_role,
+)
 
 COUNT_SCHEMA = {"battle_id": pl.Utf8, "side": pl.Utf8, "category": pl.Utf8,
                 "unit_quantity": pl.Int64, "complete": pl.Boolean, "sampled_at_minute": pl.Int64}

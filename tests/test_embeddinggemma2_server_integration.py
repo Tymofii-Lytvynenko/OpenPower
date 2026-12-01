@@ -9,7 +9,6 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-
 SERVER_URL = os.environ.get("REPOWISE_EMBEDDING_TEST_URL", "").rstrip("/")
 MODEL_ID = os.environ.get("REPOWISE_EMBEDDING_TEST_MODEL", "embeddinggemma-2")
 

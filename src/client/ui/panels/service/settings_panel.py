@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from src.client.ui.core.instrumented_imgui import imgui
-
 from src.client.services.game_settings_service import GameSettingsService
 from src.client.ui.components.settings_content import GameSettingsContent
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
 
 

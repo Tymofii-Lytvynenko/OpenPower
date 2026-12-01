@@ -2,14 +2,17 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from typing import Any
 
 import polars as pl
 
 from modules.base.systems.world.authority_policy import player_controls_country
 from modules.base.systems.world.peace_deal_policy import PeaceDealPolicy
-from src.shared.actions import ActionOfferPeace, ActionRespondPeaceDeal, ActionSubmitPeaceDeal
+from src.shared.actions import (
+    ActionOfferPeace,
+    ActionRespondPeaceDeal,
+    ActionSubmitPeaceDeal,
+)
 from src.shared.events import (
     EventPeaceDealProposed,
     EventPeaceDealResolved,

@@ -2,12 +2,12 @@ import math
 from typing import Callable
 
 import polars as pl
-from src.client.ui.core.instrumented_imgui import imgui
 
-from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.core.primitives import UIPrimitives as Prims
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
+from src.client.ui.core.primitives import UIPrimitives as Prims
+from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.layouts.main_pillar_positions import main_pillar_position
 
 

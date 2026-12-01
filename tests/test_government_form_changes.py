@@ -9,7 +9,9 @@ from modules.base.systems.politics.foreign_constitutional_policy import (
     _tags,
     build_foreign_government_effects,
 )
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
+)
 from src.shared.actions import ActionSetGovernmentForm
 from src.shared.events import (
     EventGovernmentFormChanged,

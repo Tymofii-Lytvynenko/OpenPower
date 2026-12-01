@@ -13,10 +13,10 @@ from modules.base.systems.world.recognition_system import (
 )
 from src.shared.actions import ActionCastRecognitionVote
 from src.shared.events import (
+    EventNewDay,
     EventRecognitionCaseOpened,
     EventRecognitionCaseResolved,
     EventRecognitionWithdrawn,
-    EventNewDay,
 )
 from src.shared.state import GameState
 

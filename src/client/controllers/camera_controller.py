@@ -1,7 +1,9 @@
+from typing import Optional, Tuple
+
 import numpy as np
-from typing import Tuple, Optional
 
 from src.core.map.geo import EquirectangularProjection, MapPixelCoordinate
+
 
 class CameraController:
     """

@@ -4,7 +4,10 @@ from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.layouts.gml_layout import active_gml_layout
-from src.client.ui.panels.military.map_information import selected_unit_composition, region_control
+from src.client.ui.panels.military.map_information import (
+    region_control,
+    selected_unit_composition,
+)
 
 
 class MapInformationWindows:

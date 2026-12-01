@@ -1,10 +1,13 @@
-import arcade
 import threading
-from typing import Callable, Any
+from typing import Any, Callable
+
+import arcade
+
+from src.client.interfaces.loading import LoadingTask
+from src.client.ui.components.shared.loading_status_panel import LoadingStatusPanel
 from src.client.ui.core.composer import UIComposer
 from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.components.shared.loading_status_panel import LoadingStatusPanel
-from src.client.interfaces.loading import LoadingTask
+
 
 class LoadingView(arcade.View):
     def __init__(self, 

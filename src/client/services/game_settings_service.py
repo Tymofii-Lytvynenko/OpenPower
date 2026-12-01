@@ -20,6 +20,7 @@ from src.shared.geo_names import (
     normalize_geo_language_code,
 )
 
+
 @dataclass(frozen=True, slots=True)
 class LanguageOption:
     code: str

@@ -14,6 +14,7 @@ from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess
 from src.shared.system_state import SYSTEM_STATE_HELPER
 
+
 class DummySystem(ISystem):
     access = SystemAccess()
     runtime_state_contract = {

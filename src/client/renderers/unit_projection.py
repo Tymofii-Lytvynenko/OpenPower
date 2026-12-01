@@ -5,7 +5,6 @@ from dataclasses import dataclass
 import numpy as np
 
 from src.client.controllers.camera_controller import CameraController
-from src.core.map.geo import EquirectangularProjection
 from src.client.renderers.unit_projection_data import (
     PreparedUnitProjectionData,
     RegionAnchor,
@@ -14,7 +13,7 @@ from src.client.renderers.unit_projection_preparer import (
     UnitGeographyResolver,
     UnitProjectionDataPreparer,
 )
-
+from src.core.map.geo import EquirectangularProjection
 
 UNIT_BILLBOARD_BASE_WIDTH = 17.0
 UNIT_BILLBOARD_ZOOM_BONUS = 9.0

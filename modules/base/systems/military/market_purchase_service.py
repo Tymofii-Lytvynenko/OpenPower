@@ -7,8 +7,14 @@ from typing import Any, Callable, Protocol
 
 import polars as pl
 
-from modules.base.systems.military.movement_access import MovementAccessContext, MovementAccessPolicy
-from modules.base.systems.military.movement_duration import DEFAULT_MOVE_MINUTES, MovementDurationPolicy
+from modules.base.systems.military.movement_access import (
+    MovementAccessContext,
+    MovementAccessPolicy,
+)
+from modules.base.systems.military.movement_duration import (
+    DEFAULT_MOVE_MINUTES,
+    MovementDurationPolicy,
+)
 from modules.base.systems.military.route_policy import MilitaryRoutePlanner, RoutePlan
 from modules.base.systems.military.weapons_trade_policy import WeaponsTradePolicy
 from modules.base.systems.world.demilitarization_policy import DemilitarizationPolicy

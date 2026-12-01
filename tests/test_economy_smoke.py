@@ -1,10 +1,12 @@
 import unittest
 from pathlib import Path
-from src.shared.config import GameConfig
+
+from modules.base.schema import ensure_base_tables
 from src.engine.mod_manager import ModManager
 from src.engine.simulator import Engine
 from src.server.io.data_load_manager import DataLoader
-from modules.base.schema import ensure_base_tables
+from src.shared.config import GameConfig
+
 
 class TestEconomySmoke(unittest.TestCase):
     def test_one_cycle_simulation(self):

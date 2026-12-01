@@ -4,7 +4,10 @@ from types import SimpleNamespace
 import pytest
 
 from src.client.ui.panels.military import unit_reserves_panel
-from src.client.ui.panels.military.unit_reserves_panel import UnitReservesPanel, _capital_region_id
+from src.client.ui.panels.military.unit_reserves_panel import (
+    UnitReservesPanel,
+    _capital_region_id,
+)
 from src.shared.actions import ActionDispatchUnitDeployment
 
 

@@ -27,12 +27,12 @@ This guarantees 100% mathematical stability, 0 negative values, and perfect scal
 =========================================================================================
 """
 
-import polars as pl
-from pathlib import Path
-from dataclasses import dataclass
 import logging
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List
-import random
+
+import polars as pl
 
 # Configure production logging
 logging.basicConfig(

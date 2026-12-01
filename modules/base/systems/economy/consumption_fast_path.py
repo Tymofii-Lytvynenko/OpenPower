@@ -9,7 +9,6 @@ import polars as pl
 
 from src.shared.numeric import stable_total
 
-
 _INITIAL_COLUMNS = frozenset(
     {
         "country_id",

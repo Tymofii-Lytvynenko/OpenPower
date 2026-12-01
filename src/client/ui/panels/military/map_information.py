@@ -3,7 +3,10 @@ from dataclasses import dataclass
 
 import polars as pl
 
-from src.client.ui.panels.shared.panel_data import resolve_country_name, resolve_region_name
+from src.client.ui.panels.shared.panel_data import (
+    resolve_country_name,
+    resolve_region_name,
+)
 from src.client.ui.panels.shared.unit_categories import unit_category
 
 

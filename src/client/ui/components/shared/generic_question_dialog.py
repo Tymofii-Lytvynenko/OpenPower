@@ -1,8 +1,9 @@
 """Reusable one-shot question with the source Generic_Question_Window canvas."""
-from dataclasses import dataclass
 from collections.abc import Callable
-from src.client.ui.core.instrumented_imgui import imgui
+from dataclasses import dataclass
+
 from src.client.ui.core.gml_widgets import GMLWidgets
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.testability import semantic_region
 from src.client.ui.layouts.gml_layout import gml_child_frame
 from src.client.ui.layouts.gml_message_geometry import measure_gml_message_geometry

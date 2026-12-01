@@ -9,9 +9,8 @@ import polars as pl
 
 from modules.base.systems.military.authority_policy import player_controls_country
 from modules.base.systems.military.unit_order_workflow import sync_unit_readiness
-
 from src.core.map.geo import GeoCoordinate
-from src.shared.actions import ActionAttackUnit, ActionMoveUnit
+from src.shared.actions import ActionAttackUnit
 from src.shared.state import GameState
 
 

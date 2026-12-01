@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
-from typing import Any, Optional, TYPE_CHECKING
-
-from src.client.ui.core.instrumented_imgui import imgui
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Optional
 
 from src.client.controllers.camera_controller import CameraController
+from src.client.renderers.globe_overlay_projection import GlobeOverlayProjection
 from src.client.renderers.unit_batch_renderer import UnitBatchRenderer
 from src.client.renderers.unit_flag_atlas import UnitFlagAtlas
-from src.client.renderers.globe_overlay_projection import GlobeOverlayProjection
 from src.client.renderers.unit_projection import (
     PreparedUnitProjectionData,
     ProjectedUnit,
@@ -21,10 +19,15 @@ from src.client.renderers.unit_route_overlay import (
     sample_route_waypoints,
     selected_unit_route_overlays,
 )
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.primitives import UIPrimitives, UnitCompositionRow
 from src.client.ui.core.theme import GAMETHEME
-from src.core.map.geo import EquirectangularProjection, GeoCoordinate, MapPixelCoordinate
 from src.core.map.engagement_geometry import EARTH_RADIUS_KM, ENGAGEMENT_RADIUS_KM
+from src.core.map.geo import (
+    EquirectangularProjection,
+    GeoCoordinate,
+    MapPixelCoordinate,
+)
 
 if TYPE_CHECKING:
     from src.shared.state import GameState

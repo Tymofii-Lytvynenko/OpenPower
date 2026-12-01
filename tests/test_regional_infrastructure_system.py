@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import unittest
 import copy
-from unittest.mock import patch
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import polars as pl
 
@@ -12,7 +12,10 @@ from modules.base.schema import build_base_schema_registry, ensure_base_tables
 from modules.base.systems.world.infrastructure_system import InfrastructureSystem
 from src.server.io.data_load_manager import DataLoader
 from src.server.io.save_writer import SaveWriter
-from src.shared.actions import ActionCancelInfrastructureProject, ActionInvestRegionalInfrastructure
+from src.shared.actions import (
+    ActionCancelInfrastructureProject,
+    ActionInvestRegionalInfrastructure,
+)
 from src.shared.config import GameConfig
 from src.shared.events import EventRandomEventTriggered
 from src.shared.state import GameState

@@ -8,7 +8,6 @@ import numpy as np
 import polars as pl
 from PIL import Image
 
-
 REGION_ADJACENCY_SCHEMA = {
     "region_id": pl.Int32,
     "neighbor_region_id": pl.Int32,

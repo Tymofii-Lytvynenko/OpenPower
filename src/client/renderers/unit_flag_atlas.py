@@ -7,10 +7,9 @@ from typing import Any, Iterable, Optional
 
 import arcade
 from PIL import Image, ImageOps
+
 from src.client.ui.core.instrumented_imgui import imgui
-
 from src.core.paths import ProjectPaths
-
 
 FLAG_ATLAS_CELL_WIDTH = 32
 FLAG_ATLAS_CELL_HEIGHT = 22

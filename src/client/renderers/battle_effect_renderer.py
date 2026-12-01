@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import logging
 import math
 import time
-from typing import Any, Callable, Iterable, Mapping, Optional, TYPE_CHECKING
-
-from src.client.ui.core.instrumented_imgui import imgui
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Optional
 
 from src.client.renderers.globe_overlay_projection import (
     GlobeOverlayProjection,
     ProjectedSurfacePoint,
 )
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
 from src.client.utils.color_generator import generate_political_colors
 from src.core.map.geo import EquirectangularProjection, MapPixelCoordinate

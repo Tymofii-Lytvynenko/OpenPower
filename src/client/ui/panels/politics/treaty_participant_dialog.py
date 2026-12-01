@@ -4,7 +4,10 @@ from src.client.renderers.flag_renderer import FlagRenderer
 from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.layouts.gml_layout import active_gml_layout
-from src.client.ui.panels.shared.panel_data import active_country_tags, resolve_country_name
+from src.client.ui.panels.shared.panel_data import (
+    active_country_tags,
+    resolve_country_name,
+)
 
 
 class TreatyParticipantDialog:

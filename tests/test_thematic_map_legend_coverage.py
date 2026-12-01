@@ -3,7 +3,10 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import src.client.ui.components.hud.thematic_map_legend as legend_module
-from src.client.ui.components.hud.thematic_map_legend import LegendCountry, ThematicMapLegend
+from src.client.ui.components.hud.thematic_map_legend import (
+    LegendCountry,
+    ThematicMapLegend,
+)
 
 
 def _table(rows, columns):

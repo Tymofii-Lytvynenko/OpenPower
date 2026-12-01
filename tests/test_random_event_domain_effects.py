@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import polars as pl
 
+import tests.test_migration_system as migration_test
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.demographics.migration_system import MigrationSystem
 from modules.base.systems.demographics.population_system import PopulationSystem
@@ -12,7 +13,6 @@ from modules.base.systems.politics.politics_system import PoliticsSystem
 from modules.base.systems.world.random_event_effects import aggregate_active_effects
 from src.shared.events import EventNewDay, EventRealSecond
 from src.shared.state import GameState
-import tests.test_migration_system as migration_test
 
 
 def _add_effect(

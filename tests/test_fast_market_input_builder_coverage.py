@@ -2,9 +2,16 @@ import numpy as np
 import polars as pl
 import pytest
 
-from modules.base.systems.economy.fast_market_input_builder import FastMarketInputBuilder
-from modules.base.systems.economy.market_data import _FastMarketContext, _FastMarketLayout
-from modules.base.systems.economy.missing_column_warning_registry import MissingColumnWarningRegistry
+from modules.base.systems.economy.fast_market_input_builder import (
+    FastMarketInputBuilder,
+)
+from modules.base.systems.economy.market_data import (
+    _FastMarketContext,
+    _FastMarketLayout,
+)
+from modules.base.systems.economy.missing_column_warning_registry import (
+    MissingColumnWarningRegistry,
+)
 from src.shared.state import GameState
 
 

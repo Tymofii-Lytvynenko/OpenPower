@@ -2,24 +2,28 @@ from typing import NamedTuple
 
 import numpy as np
 import polars as pl
-from src.shared.economy_meta import RESOURCE_MAPPING
-from src.shared.budget_policy import BUDGET_DEMAND_MULTIPLIER, BUDGET_SECTOR_WEIGHTS
-from modules.base.systems.world.random_event_effects import aggregate_active_effects
-from modules.base.systems.world.authority_policy import player_controls_country
+
 from modules.base.systems.economy.unit_upkeep import (
-    BASE_UNIT_COST, readiness_upkeep_by_country, readiness_upkeep_factors,
+    BASE_UNIT_COST,
+    readiness_upkeep_by_country,
+    readiness_upkeep_factors,
 )
-from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_CACHE
-from src.shared.state import GameState
+from modules.base.systems.politics.political_effect_policy import (
+    aggregate_political_effects,
+)
+from modules.base.systems.world.authority_policy import player_controls_country
+from modules.base.systems.world.random_event_effects import aggregate_active_effects
+from src.shared.actions import ActionUpdateBudget
+from src.shared.budget_policy import BUDGET_DEMAND_MULTIPLIER, BUDGET_SECTOR_WEIGHTS
+from src.shared.economy_meta import RESOURCE_MAPPING
+from src.shared.events import EventRealSecond
 from src.shared.numeric import (
     stable_group_sums,
     stable_nonnegative_row_totals,
 )
-from src.shared.actions import ActionUpdateBudget
-from src.shared.events import EventRealSecond
-from modules.base.systems.politics.political_effect_policy import aggregate_political_effects
-
+from src.shared.state import GameState
+from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
+from src.shared.system_state import SYSTEM_STATE_CACHE
 
 _REQUIRED_COUNTRY_DEFAULTS = {
     "gdp": 0.0, "human_dev": 0.5, "personal_income_tax_rate": 0.2,

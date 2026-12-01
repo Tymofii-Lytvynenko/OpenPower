@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import polars as pl
 
 import modules.base.systems.military.military_system as military_module
-from modules.base.systems.military.military_system import MilitarySystem, UNIT_SCHEMA
+from modules.base.systems.military.military_system import UNIT_SCHEMA, MilitarySystem
 from src.core.map.geo import GeoCoordinate
 from src.shared.state import GameState
 

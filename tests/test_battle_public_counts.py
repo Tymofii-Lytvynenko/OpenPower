@@ -2,11 +2,11 @@ from types import SimpleNamespace
 
 import polars as pl
 
-from modules.base.systems.military.battle_public_counts import public_battle_counts
 from modules.base.schema import ensure_base_tables
+from modules.base.systems.military.battle_public_counts import public_battle_counts
 from src.client.ui.panels.military.battle_public_counts import observed_category_counts
-from src.shared.state import GameState
 from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
+from src.shared.state import GameState
 
 
 def sample():

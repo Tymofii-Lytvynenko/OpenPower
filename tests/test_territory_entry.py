@@ -6,7 +6,10 @@ import pytest
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.military.military_system import MilitarySystem, UnitFactory
 from modules.base.systems.military.movement_access import MovementAccessPolicy
-from modules.base.systems.military.territory_entry import validate_territory_entry, authorized_entry_moves
+from modules.base.systems.military.territory_entry import (
+    authorized_entry_moves,
+    validate_territory_entry,
+)
 from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
 from src.core.map.geo import GeoCoordinate
 from src.shared.actions import ActionInvadeTerritory

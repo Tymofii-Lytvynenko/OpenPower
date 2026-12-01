@@ -9,7 +9,9 @@ import polars as pl
 
 from modules.base.systems.military.alliance_policy import AlliancePolicy
 from modules.base.systems.military.battle_anchor_policy import resolve_battle_anchor
-from modules.base.systems.military.battle_occupation_policy import BattleOccupationPolicy
+from modules.base.systems.military.battle_occupation_policy import (
+    BattleOccupationPolicy,
+)
 from modules.base.systems.military.battle_snapshot_builder import (
     ActiveBattleSnapshotRequest,
     BattleSnapshotBuilder,
@@ -22,7 +24,6 @@ from modules.base.systems.military.readiness_system import cancel_readiness_for_
 from modules.base.systems.military.war_index import ConflictContext, WarIndex
 from src.shared.events import EventBattleParticipantRejected, EventBattleStarted
 from src.shared.state import GameState
-
 
 BATTLE_TABLE = "battles"
 BATTLE_UNITS_TABLE = "battle_units"

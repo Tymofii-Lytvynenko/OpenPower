@@ -7,7 +7,11 @@ from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.window_placement import center_window
 from src.client.ui.layouts.gml_layout import gml_child_frame
 from src.client.ui.panels.military.presenter import MilitaryPresenter
-from src.shared.covert_mission_options import UNIT_CATEGORY_OPTIONS, mission_sector, resource_label
+from src.shared.covert_mission_options import (
+    UNIT_CATEGORY_OPTIONS,
+    mission_sector,
+    resource_label,
+)
 
 
 class CovertOutcomeDialog:

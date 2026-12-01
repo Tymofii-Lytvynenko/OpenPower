@@ -1,20 +1,21 @@
 import polars as pl
+
 from modules.base.systems.demographics.population_growth import (
     CHILDBEARING_YEARS,
-    DAYS_PER_YEAR,
+    COHORT_COLUMNS,
     DAILY_CHILDREN_AGING,
     DAILY_WORKING_AGE_AGING,
-    FEMALE_RATIO,
-    COHORT_COLUMNS,
+    DAYS_PER_YEAR,
     DEATH_RATE_COLUMN,
+    FEMALE_RATIO,
     calculate_population_growth,
     store_cohorts,
     with_birth_rate,
 )
+from src.shared.events import EventRealSecond
+from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 from src.shared.system_state import SYSTEM_STATE_CACHE
-from src.shared.state import GameState
-from src.shared.events import EventRealSecond
 
 DEFAULT_DEATH_RATE_PER_1000 = 10.0
 

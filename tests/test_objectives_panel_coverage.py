@@ -7,7 +7,10 @@ import pytest
 
 from src.client.ui.panels.service import objectives_panel as panel_module
 from src.client.ui.panels.service.objectives_panel import ObjectivesPanel
-from src.shared.actions import ActionResolveAdvisorRecommendation, ActionSetSphereDelegation
+from src.shared.actions import (
+    ActionResolveAdvisorRecommendation,
+    ActionSetSphereDelegation,
+)
 
 
 class FakeClient:

@@ -1,7 +1,10 @@
 """Preflight voluntary constitutional transitions caused by party-count changes."""
 from dataclasses import dataclass
+
+from modules.base.systems.politics.political_policy import (
+    DEFAULT_ELECTION_INTERVAL_MINUTES,
+)
 from src.shared.party_policy import party_count_transitions
-from modules.base.systems.politics.political_policy import DEFAULT_ELECTION_INTERVAL_MINUTES
 
 
 @dataclass(frozen=True)

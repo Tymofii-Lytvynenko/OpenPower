@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import numpy as np
 import arcade
+import numpy as np
 
 
 class SphereMesh:

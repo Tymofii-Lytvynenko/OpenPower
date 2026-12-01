@@ -1,6 +1,6 @@
-import polars as pl
-from src.shared.state import GameState
 from src.shared.config import GameConfig
+from src.shared.state import GameState
+
 
 class DataExporter:
     """

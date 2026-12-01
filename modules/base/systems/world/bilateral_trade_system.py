@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 from typing import Any
 
@@ -31,7 +30,6 @@ from src.shared.events import (
 )
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-
 
 _TRADE_ACTIONS = (
     ActionCreateTradeDeal,

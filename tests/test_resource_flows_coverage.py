@@ -1,7 +1,10 @@
 import polars as pl
 import pytest
 
-from src.client.ui.panels.resource_flows import build_resource_flows, validate_resource_ledger
+from src.client.ui.panels.resource_flows import (
+    build_resource_flows,
+    validate_resource_ledger,
+)
 
 
 def _ledger():

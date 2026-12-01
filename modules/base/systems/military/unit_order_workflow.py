@@ -10,7 +10,6 @@ import polars as pl
 from src.shared.actions import ActionAttackUnit, ActionMoveUnit
 from src.shared.state import GameState
 
-
 UNIT_PENDING_ORDER_SCHEMA: dict[str, pl.DataType] = {
     "id": pl.Utf8,
     "unit_id": pl.Utf8,

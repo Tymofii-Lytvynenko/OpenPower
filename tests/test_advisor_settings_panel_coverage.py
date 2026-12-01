@@ -11,7 +11,6 @@ from src.client.ui.panels.service import advisor_settings_panel as panel_module
 from src.client.ui.panels.service.advisor_settings_panel import AdvisorSettingsPanel
 from src.shared.advisor_settings import ADVISOR_STATUS_COLUMNS, preferences_from_modes
 
-
 DEFAULT_MODES = {"economy": "manual", "politics": "automatic", "military": "confirmations"}
 
 

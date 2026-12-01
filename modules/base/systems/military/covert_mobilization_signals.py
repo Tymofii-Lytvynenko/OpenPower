@@ -18,7 +18,6 @@ from modules.base.systems.military.covert_policy import (
 from src.shared.events import EventUnitReadinessStarted
 from src.shared.state import GameState
 
-
 TagNormalizer = Callable[[Any], str]
 FiniteNumber = Callable[[Any], float]
 RegionalTelecomCapacity = Callable[[GameState, Mapping[str, Any], Mapping[str, Any]], float]

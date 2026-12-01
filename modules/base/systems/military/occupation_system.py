@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import polars as pl
 
 from src.shared.events import EventNewHour
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-
 
 OCCUPATION_SCHEMA = {
     "region_id": pl.Int32,

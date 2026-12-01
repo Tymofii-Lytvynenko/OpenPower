@@ -1,8 +1,10 @@
-import polars as pl
 import math
 from typing import Optional
 
+import polars as pl
+
 from src.core.map.geo import EquirectangularProjection, GeoCoordinate
+
 
 def image_to_world(x: float, y: float, map_height: float) -> tuple[float, float]:
     """

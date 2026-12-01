@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+
 import polars as pl
 
 from src.client.ui.core.panel_context import PanelRenderContext

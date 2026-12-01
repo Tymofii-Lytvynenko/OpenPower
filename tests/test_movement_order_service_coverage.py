@@ -1,7 +1,9 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from modules.base.systems.military.movement_order_service import MilitaryMoveOrderService
+from modules.base.systems.military.movement_order_service import (
+    MilitaryMoveOrderService,
+)
 
 
 def _route(*, region_ids=(1, 2), target_region_id=2):

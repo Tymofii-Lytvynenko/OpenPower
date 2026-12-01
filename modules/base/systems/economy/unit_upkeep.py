@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import math
-import polars as pl
 
+import polars as pl
 
 BASE_UNIT_COST = 500_000.0
 _READINESS_STATUSES = ("parked", "ready", "fortified")

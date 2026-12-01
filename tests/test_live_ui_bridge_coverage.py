@@ -1,7 +1,6 @@
 import json
 import sys
 import types
-from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace

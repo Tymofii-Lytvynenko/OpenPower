@@ -9,7 +9,6 @@ from typing import Any
 
 import polars as pl
 
-
 DEFAULT_LAW_TRANSITION_MINUTES = 30 * 24 * 60
 
 _LAW_CATALOG: dict[str, dict[str, Any]] = {

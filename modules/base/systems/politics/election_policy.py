@@ -7,7 +7,6 @@ import math
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-
 MAX_OVERRIDE_DURATION_DAYS = 36_500
 MAX_GAME_MINUTE = (1 << 63) - 1
 

@@ -4,7 +4,7 @@ import math
 import re
 import unicodedata
 from pathlib import Path
-from typing import Sequence, Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
 import polars as pl
 import rtoml

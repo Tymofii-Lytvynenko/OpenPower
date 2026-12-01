@@ -1,8 +1,8 @@
 """Measure and apply the source auto-height behavior used by GML message dialogs."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.layouts.gml_layout import GMLLayoutSession, get_gml_layout, gml_style

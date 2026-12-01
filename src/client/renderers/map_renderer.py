@@ -1,21 +1,26 @@
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import arcade
 import arcade.gl
-import numpy as np
-from typing import Optional, List, Dict, Tuple, Set, Any
-from pathlib import Path
 
-from src.core.map_data import RegionMapData
-from src.core.map_indexer import MapIndexer
-from src.client.shader_registry import ShaderRegistry
-from src.client.renderers.sphere_mesh import SphereMesh
-from src.client.renderers.base_renderer import BaseRenderer
 from src.client.controllers.camera_controller import CameraController
-from src.client.renderers.texture_manager import TextureManager
+from src.client.renderers.base_renderer import BaseRenderer
 from src.client.renderers.planar_map_renderer import PlanarMapRenderer
+from src.client.renderers.sphere_mesh import SphereMesh
+from src.client.renderers.texture_manager import TextureManager
+from src.client.shader_registry import ShaderRegistry
 from src.client.utils.picking_utils import PickingUtils
 from src.core.cache_service import CacheService
+from src.core.map.geo import (
+    EquirectangularProjection,
+    GeoCoordinate,
+    MapPixelCoordinate,
+)
+from src.core.map_data import RegionMapData
+from src.core.map_indexer import MapIndexer
 from src.core.paths import ProjectPaths
-from src.core.map.geo import EquirectangularProjection, GeoCoordinate, MapPixelCoordinate
+
 
 def renderer_matches_map(renderer, map_data: RegionMapData) -> bool:
     """Reuse the globe across sessions only when they loaded the same map revision."""

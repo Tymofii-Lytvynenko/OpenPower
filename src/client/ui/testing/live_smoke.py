@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 import os
-from uuid import uuid4
 from pathlib import Path
+from uuid import uuid4
 
 
 def run_live_smoke(output: Path) -> int:
     """Verify file commands and screenshots against a real hidden Arcade window."""
     import arcade
+
     from src.client.services.imgui_service import ImGuiService
     from src.client.ui.core.containers import WindowManager
     from src.client.ui.core.instrumented_imgui import imgui

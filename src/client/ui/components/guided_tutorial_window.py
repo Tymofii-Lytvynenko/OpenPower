@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from imgui_bundle import imgui
 
+from src.client.ui.components.hud.main_bar_geometry import main_bar_bounds
 from src.client.ui.components.tutorial_arrow_window import TutorialArrowWindow
 from src.client.ui.components.tutorial_guide_content import (
     TUTORIAL_GUIDE_MIN_WIDTH,
@@ -11,9 +12,8 @@ from src.client.ui.components.tutorial_guide_content import (
     TutorialGuideContent,
 )
 from src.client.ui.core.containers import WindowManager
-from src.client.ui.components.hud.main_bar_geometry import main_bar_bounds
-from src.client.ui.core.window_placement import max_unoccupied_horizontal_width
 from src.client.ui.core.ui_anchor_registry import UIAnchorRegistry
+from src.client.ui.core.window_placement import max_unoccupied_horizontal_width
 
 # Keep auto-placed guides below the 38px shortcut strip and its 8px clearance.
 SYSTEM_BAR_CLEARANCE = 46.0

@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from src.client.renderers import map_renderer as map_renderer_module
-from src.client.renderers.base_renderer import BaseRenderer
 from src.client.renderers.map_renderer import MapRenderer
 from src.core.map.geo import EquirectangularProjection, MapPixelCoordinate
 

@@ -2,6 +2,8 @@ import unittest
 
 import polars as pl
 
+from modules.base.systems.military.capability_catalog import TRAINING_LEVELS
+from modules.base.systems.military.capability_system import MilitaryCapabilitySystem
 from modules.base.systems.world.ai import (
     BudgetPolicy,
     BudgetSurvivalPolicy,
@@ -16,19 +18,21 @@ from modules.base.systems.world.ai.common import (
     relation_matrix,
     treaty_member_rows,
 )
-from modules.base.systems.world.ai.military_policies import MilitaryROIPolicy
-from modules.base.systems.world.ai.military_policies import _finite_float, _safe_int
-from modules.base.systems.military.capability_catalog import TRAINING_LEVELS
 from modules.base.systems.world.ai.diplomacy_policy import TREATY_PROFILES
+from modules.base.systems.world.ai.military_policies import (
+    MilitaryROIPolicy,
+    _finite_float,
+    _safe_int,
+)
 from modules.base.systems.world.ai_system import AISystem
 from src.core.ai_framework import AITableContext, DeclarativeAIFramework
 from src.shared.actions import (
     ActionAttackUnit,
     ActionBuildUnit,
     ActionBuyMarketUnit,
+    ActionDeclareWar,
     ActionJoinTreaty,
     ActionLeaveTreaty,
-    ActionDeclareWar,
     ActionMoveUnit,
     ActionOfferPeace,
     ActionQueueUnitProduction,
@@ -38,7 +42,6 @@ from src.shared.actions import (
 )
 from src.shared.events import EventNewDay
 from src.shared.state import GameState
-from modules.base.systems.military.capability_system import MilitaryCapabilitySystem
 from src.shared.treaties import TREATY_DEFINITIONS
 
 

@@ -5,7 +5,10 @@ import json
 import polars as pl
 import pytest
 
-from modules.base.systems.world.campaign_system import CampaignSetupSystem, CampaignSystem
+from modules.base.systems.world.campaign_system import (
+    CampaignSetupSystem,
+    CampaignSystem,
+)
 from src.shared.actions import ActionSetSphereDelegation, ActionStartCampaign
 from tests.test_campaign_system import _add_scenario, _start, _state
 

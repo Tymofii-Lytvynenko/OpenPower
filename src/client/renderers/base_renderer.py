@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Optional
+
 import arcade
-import numpy as np
 
 
 class BaseRenderer(ABC):

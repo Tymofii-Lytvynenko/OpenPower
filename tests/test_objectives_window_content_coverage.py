@@ -4,7 +4,9 @@ from unittest.mock import Mock
 import pytest
 
 from src.client.ui.panels.service import objectives_window_content as content_module
-from src.client.ui.panels.service.objectives_window_content import ObjectivesWindowContent
+from src.client.ui.panels.service.objectives_window_content import (
+    ObjectivesWindowContent,
+)
 
 
 class FakeWidgets:

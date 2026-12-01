@@ -1,15 +1,15 @@
 import unittest
 from types import SimpleNamespace
 
-from src.shared.system_interfaces import ICheckpointedSystem, ISystem, SystemAccess
 from src.engine.simulator import Engine
+from src.shared.state import GameState
+from src.shared.system_interfaces import ICheckpointedSystem, ISystem, SystemAccess
 from src.shared.system_state import (
     SYSTEM_STATE_CACHE,
     SYSTEM_STATE_CHECKPOINT,
     runtime_state_contract,
     validate_runtime_state_contract,
 )
-from src.shared.state import GameState
 
 
 class UndeclaredStateSystem(ISystem):

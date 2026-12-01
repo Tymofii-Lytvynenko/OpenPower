@@ -1,4 +1,3 @@
-import math
 
 def lerp_color(val: float, min_val: float, max_val: float, 
                start_color: tuple[int, int, int], 

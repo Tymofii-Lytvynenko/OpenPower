@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from src.client.utils.diplomacy_utils import get_military_enemies
-from src.shared.actions import ActionMoveUnit, ActionInvadeTerritory
+from src.shared.actions import ActionInvadeTerritory, ActionMoveUnit
 
 
 @dataclass(frozen=True)

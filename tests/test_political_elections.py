@@ -6,7 +6,9 @@ import polars as pl
 
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.politics.election_policy import resolve_election
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
+)
 from src.shared.events import EventPoliticalElectionResolved
 from src.shared.state import GameState
 

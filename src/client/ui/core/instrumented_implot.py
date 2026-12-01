@@ -6,7 +6,7 @@ from functools import wraps
 
 from imgui_bundle import implot as native_implot
 
-from src.client.ui.core.instrumented_imgui import _source, _site_id
+from src.client.ui.core.instrumented_imgui import _site_id, _source
 from src.client.ui.core.testability import Rect, active_telemetry
 
 

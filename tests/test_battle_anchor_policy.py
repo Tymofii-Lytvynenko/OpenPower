@@ -9,7 +9,10 @@ from modules.base.systems.military.battle_anchor_policy import (
     normalize_longitude,
     resolve_battle_anchor,
 )
-from src.server.state_migrations import migrate_tactical_combat_state, validate_tactical_combat_state
+from src.server.state_migrations import (
+    migrate_tactical_combat_state,
+    validate_tactical_combat_state,
+)
 from src.shared.state import GameState
 
 

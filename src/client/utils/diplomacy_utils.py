@@ -1,6 +1,6 @@
-from typing import Set, Optional
-from src.shared.state import GameState
+from typing import Optional, Set
 
+from src.shared.state import GameState
 
 MILITARY_ALLIANCE_TYPES = {
     "alliance",

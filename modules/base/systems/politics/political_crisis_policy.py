@@ -7,7 +7,6 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-
 _SUPPORTED_TYPES = frozenset({"protest", "strike", "paralysis", "government_crisis"})
 _METRICS = {
     "approval": "gvt_approval",
@@ -447,7 +446,7 @@ def assess_regime_change(
     result_reason = (
         f"Regime-change path '{path.path_id}' succeeded."
         if success
-        else f"Regime-change attempt failed because " + ", ".join(reasons) + "."
+        else "Regime-change attempt failed because " + ", ".join(reasons) + "."
     )
     return (
         RegimeChangeAssessment(

@@ -1,12 +1,14 @@
 import arcade
-from src.shared.config import GameConfig
-from src.client.views.base_view import BaseImGuiView
-from src.client.renderers.map_renderer import MapRenderer
-from src.client.ui.layouts.editor_layout import EditorLayout
+
 from src.client.controllers.camera_controller import CameraController
 from src.client.controllers.viewport_controller import ViewportController
-from src.client.utils.color_generator import generate_political_colors
+from src.client.renderers.map_renderer import MapRenderer
 from src.client.tasks.editor_loading_task import EditorContext
+from src.client.ui.layouts.editor_layout import EditorLayout
+from src.client.utils.color_generator import generate_political_colors
+from src.client.views.base_view import BaseImGuiView
+from src.shared.config import GameConfig
+
 
 class EditorView(BaseImGuiView):
     def __init__(self, context: EditorContext, config: GameConfig):

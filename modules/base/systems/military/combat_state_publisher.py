@@ -6,12 +6,14 @@ from typing import Any
 
 import polars as pl
 
-from modules.base.systems.military.battle_public_counts import COUNT_SCHEMA, public_battle_counts
+from modules.base.systems.military.battle_public_counts import (
+    COUNT_SCHEMA,
+    public_battle_counts,
+)
 from modules.base.systems.military.battle_region_processor import BattleRegionScanResult
 from modules.base.systems.military.combat_round_resolver import normalize_country_tag
 from src.shared.events import EventOccupationChanged
 from src.shared.state import GameState
-
 
 BATTLE_TABLE = "battles"
 BATTLE_UNITS_TABLE = "battle_units"

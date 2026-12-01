@@ -1,8 +1,9 @@
-import rtoml
 import csv
 import math
 from numbers import Real
 from pathlib import Path
+
+import rtoml
 
 # Path to the directory containing country economy TOML files
 TARGET_DIR = Path("modules/base/data/countries/countries_res")
@@ -140,8 +141,8 @@ def main():
         else:
             clean_count += 1
 
-    print(f"\nValidation Result:")
-    print(f"------------------")
+    print("\nValidation Result:")
+    print("------------------")
     print(f"Clean files: {clean_count}")
     print(f"Files with errors: {error_count}")
     print(f"Total files checked: {len(files)}")

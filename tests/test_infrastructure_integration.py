@@ -7,8 +7,10 @@ import polars as pl
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.demographics.population_system import PopulationSystem
 from modules.base.systems.economy.internal_economy_system import InternalEconomySystem
+from modules.base.systems.military.covert_operations_system import (
+    CovertOperationsSystem,
+)
 from modules.base.systems.military.military_system import MilitarySystem
-from modules.base.systems.military.covert_operations_system import CovertOperationsSystem
 from modules.base.systems.world.infrastructure_system import InfrastructureSystem
 from src.core.map.geo import GeoCoordinate
 from tests.test_regional_infrastructure_fixtures import build_infrastructure_state

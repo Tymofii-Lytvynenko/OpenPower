@@ -12,11 +12,11 @@ from here and never needs to know how the process is started.
 import multiprocessing as mp
 from typing import Optional
 
-from src.shared.config import GameConfig
 from src.core.map_data import RegionMapData
 from src.core.paths import resolve_region_map_path
-from src.server.server_process import run_server_process
 from src.server.process_bundle import ServerProcessBundle
+from src.server.server_process import run_server_process
+from src.shared.config import GameConfig
 
 
 def _resolve_map_path(config: GameConfig):

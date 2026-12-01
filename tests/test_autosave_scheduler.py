@@ -2,9 +2,13 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 from src.client.services.autosave_scheduler import AutosaveScheduler
-from src.client.services.game_settings_service import GameSettings, GameSettingsRepository, GameSettingsService
-from src.client.ui.components.shared.command_feedback import CommandFeedback
+from src.client.services.game_settings_service import (
+    GameSettings,
+    GameSettingsRepository,
+    GameSettingsService,
+)
 from src.client.ui.components.settings_content import GameSettingsContent
+from src.client.ui.components.shared.command_feedback import CommandFeedback
 
 
 class Settings:
@@ -134,6 +138,7 @@ def test_autosave_results_are_quiet_but_manual_save_results_are_reported():
 
 def test_scheduled_save_reaches_real_session_and_writes_a_loadable_slot(tmp_path):
     import polars as pl
+
     from src.client.services.network_client_service import NetworkClient
     from src.core.saves import list_available_saves
     from src.engine.simulator import Engine

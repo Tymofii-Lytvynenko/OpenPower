@@ -1,16 +1,23 @@
 """Source-sized battle inspection composed with OpenPower's battle commands."""
-from src.client.ui.components.shared.battle_summary_dialog import BattleSummaryDialog
 from src.client.renderers.flag_renderer import FlagRenderer
+from src.client.ui.components.shared.battle_summary_dialog import BattleSummaryDialog
 from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.instrumented_imgui import imgui
-from src.client.ui.layouts.gml_layout import gml_child_frame
 from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.panels.military.battle_inspection import BattleInspection, category_counts
-from src.client.ui.panels.military.battle_position_map import render_battle_positions
+from src.client.ui.layouts.gml_layout import gml_child_frame
 from src.client.ui.panels.military.battle_force_cards import render_battle_force_cards
+from src.client.ui.panels.military.battle_inspection import (
+    BattleInspection,
+    category_counts,
+)
+from src.client.ui.panels.military.battle_position_map import render_battle_positions
 from src.client.ui.panels.military.battle_public_counts import observed_category_counts
-from src.client.ui.panels.shared.panel_data import normalize_side, resolve_country_name, resolve_region_name
+from src.client.ui.panels.shared.panel_data import (
+    normalize_side,
+    resolve_country_name,
+    resolve_region_name,
+)
 
 
 class BattleInspectionWindows:

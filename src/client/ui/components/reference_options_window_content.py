@@ -6,7 +6,6 @@ from src.client.ui.core.testability import semantic_region
 from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.layouts.gml_layout import active_gml_layout
 
-
 _TAB_PATH = "Options_Window/frmInner/tabOptions"
 _SOURCE_TABS = (
     ("profile", "PROFILE", "Tab1"),

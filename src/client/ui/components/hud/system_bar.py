@@ -1,10 +1,10 @@
 """REFERENCE system shortcuts rendered in their source GML coordinate slots."""
 from __future__ import annotations
 
+from src.client.ui.components.shared.gml_slide_transition import GMLSlideTransition
+from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.core.gml_widgets import GMLWidgets
-from src.client.ui.components.shared.gml_slide_transition import GMLSlideTransition
 from src.client.ui.layouts.gml_layout import (
     create_gml_layout_session,
     get_gml_layout,

@@ -15,7 +15,6 @@ from src.simulation.fingerprint import state_fingerprint
 from src.simulation.runner import SimulationRunConfig, SimulationRunReport
 from src.simulation.serialization import dumps_line
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 

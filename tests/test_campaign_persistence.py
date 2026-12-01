@@ -3,7 +3,10 @@ from __future__ import annotations
 import polars as pl
 
 from modules.base.schema import build_base_schema_registry
-from modules.base.systems.world.campaign_system import CampaignSetupSystem, CampaignSystem
+from modules.base.systems.world.campaign_system import (
+    CampaignSetupSystem,
+    CampaignSystem,
+)
 from src.server.io.data_load_manager import DataLoader
 from src.server.io.save_writer import SaveWriter
 from src.shared.actions import ActionSetSphereDelegation, ActionStartCampaign
@@ -11,7 +14,6 @@ from src.shared.config import GameConfig
 from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
 from src.shared.state import GameState
 from tests.test_campaign_system import _add_scenario, _state
-
 
 _CAMPAIGN_TABLES = (
     "campaign_scenarios",

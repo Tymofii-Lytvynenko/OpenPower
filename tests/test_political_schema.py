@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import polars as pl
 
-from modules.base.schema import build_base_schema_registry, ensure_base_tables
+from modules.base.schema import ensure_base_tables
 from src.shared.state import GameState
 
 

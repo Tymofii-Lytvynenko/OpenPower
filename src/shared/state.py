@@ -1,9 +1,10 @@
 import copy
 import dataclasses
-import polars as pl
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping
+
+import polars as pl
 
 from src.shared.actions import GameAction
 from src.shared.determinism import DeterminismState

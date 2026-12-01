@@ -5,10 +5,10 @@ from unittest.mock import Mock
 import polars as pl
 
 from src.client.ui.core.panel_context import PanelRenderContext
-from src.client.ui.panels.service.mail_inbox_state import MailInboxState
-from src.client.ui.panels.service.mail_panel import MailPanel
 from src.client.ui.panels.service import mail_live as mail_module
+from src.client.ui.panels.service.mail_inbox_state import MailInboxState
 from src.client.ui.panels.service.mail_live import LiveMailPanel
+from src.client.ui.panels.service.mail_panel import MailPanel
 from src.shared.actions import ActionRespondTreaty
 
 

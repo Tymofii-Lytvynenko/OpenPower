@@ -4,12 +4,12 @@ import polars as pl
 import pytest
 
 from modules.base.systems.world.treaty_diplomacy import (
-    DiplomacySystem,
     MESSAGE_SCHEMA,
     NEWS_SCHEMA,
     RELATIONS_SCHEMA,
-    TreatyGeography,
     WAR_SCHEMA,
+    DiplomacySystem,
+    TreatyGeography,
 )
 from src.shared.actions import (
     ActionExpelTreatyMember,

@@ -1,6 +1,8 @@
 import polars as pl
 
-from modules.base.systems.economy.fast_market_eligibility import FastMarketEligibilityPolicy
+from modules.base.systems.economy.fast_market_eligibility import (
+    FastMarketEligibilityPolicy,
+)
 from src.shared.state import GameState
 
 

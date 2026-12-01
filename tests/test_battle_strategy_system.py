@@ -10,7 +10,11 @@ import polars as pl
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.military.battle_strategy_system import BattleStrategySystem
 from modules.base.systems.military.combat_system import CombatSystem
-from modules.base.systems.military.military_system import MilitarySystem, UNIT_SCHEMA, UnitFactory
+from modules.base.systems.military.military_system import (
+    UNIT_SCHEMA,
+    MilitarySystem,
+    UnitFactory,
+)
 from src.core.map.geo import GeoCoordinate
 from src.shared.actions import ActionOccupyRegion, ActionSetBattleStrategy
 from src.shared.state import GameState

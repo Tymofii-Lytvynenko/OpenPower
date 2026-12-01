@@ -7,7 +7,11 @@ from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.window_placement import center_window
 from src.client.ui.layouts.gml_layout import gml_child_frame
-from src.client.ui.panels.shared.panel_data import normalize_side, resolve_country_name, resolve_region_name
+from src.client.ui.panels.shared.panel_data import (
+    normalize_side,
+    resolve_country_name,
+    resolve_region_name,
+)
 from src.client.ui.panels.shared.unit_categories import unit_category
 
 

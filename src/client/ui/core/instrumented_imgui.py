@@ -4,8 +4,8 @@ from __future__ import annotations
 import ast
 import inspect
 import math
+from functools import lru_cache, wraps
 from pathlib import Path
-from functools import wraps, lru_cache
 
 from imgui_bundle import imgui as native_imgui
 

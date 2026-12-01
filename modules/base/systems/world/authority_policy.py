@@ -7,7 +7,6 @@ from typing import Any
 from src.shared.diplomacy import countries_at_war
 from src.shared.region_control import country_region_control_proportion
 
-
 TRUSTED_SYSTEM_ACTORS = frozenset({"SERVER", "AI", "AI_SYSTEM"})
 LOCAL_CLIENT_ACTORS = frozenset({"LOCAL_ADMIN", "LOCAL_PLAYER"})
 FOREIGN_GOVERNMENT_CONTROL_THRESHOLD = 0.75

@@ -10,7 +10,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Iterator, Sequence
 
-
 _LAYOUT_DATA = Path(__file__).with_name("gml_layouts.json")
 _ACTIVE_LAYOUT: contextvars.ContextVar["GMLLayoutSession | None"] = contextvars.ContextVar(
     "openpower_gml_layout", default=None

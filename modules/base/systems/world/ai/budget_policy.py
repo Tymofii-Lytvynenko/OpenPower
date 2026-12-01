@@ -5,10 +5,13 @@ from typing import Any
 
 import polars as pl
 
-from modules.base.systems.world.ai.common import active_war_members, country_frame, with_defaults
+from modules.base.systems.world.ai.common import (
+    active_war_members,
+    country_frame,
+    with_defaults,
+)
 from src.core.ai_framework import AITableContext
 from src.shared.actions import ActionUpdateBudget, GameAction
-
 
 BUDGET_COLUMNS = (
     "budget_health_ratio",

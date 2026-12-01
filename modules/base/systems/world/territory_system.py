@@ -1,9 +1,15 @@
 import polars as pl
+
+from src.shared.actions import (
+    ActionAnnexRegion,
+    ActionOccupyRegion,
+    ActionSetRegionOwner,
+)
+from src.shared.events import EventTerritoryOwnershipChanged
+from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 from src.shared.system_state import SYSTEM_STATE_CACHE
-from src.shared.state import GameState
-from src.shared.actions import ActionAnnexRegion, ActionOccupyRegion, ActionSetRegionOwner
-from src.shared.events import EventTerritoryOwnershipChanged
+
 
 class TerritorySystem(ISystem):
     access = SystemAccess(

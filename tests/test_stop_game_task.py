@@ -7,8 +7,8 @@ from unittest.mock import patch
 import pytest
 
 from src.client.services.navigation_service import NavigationService
-from src.client.tasks.stop_game_task import StopGameTask
 from src.client.tasks.session_startup import TaskCancelledError
+from src.client.tasks.stop_game_task import StopGameTask
 
 
 class _Session:

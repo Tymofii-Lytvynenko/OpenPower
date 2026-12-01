@@ -2,8 +2,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.client.renderers.unit_renderer import UnitDragPreview, UnitRenderer
-from src.core.map.geo import GeoCoordinate
 from src.client.ui.core.theme import GAMETHEME
+from src.core.map.geo import GeoCoordinate
 
 
 class DrawList:

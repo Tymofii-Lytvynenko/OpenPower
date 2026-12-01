@@ -1,12 +1,15 @@
-import polars as pl
-from unittest.mock import patch
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from modules.base.schema import ensure_base_tables
-from modules.base.systems.military.covert_operations_system import CovertOperationsSystem
-from modules.base.systems.world.ai_system import AISystem
+import polars as pl
+
 import modules.base.systems.world.ai.covert_policy as covert_policy_module
+from modules.base.schema import ensure_base_tables
+from modules.base.systems.military.covert_operations_system import (
+    CovertOperationsSystem,
+)
 from modules.base.systems.world.ai.covert_policy import CovertOperationsPolicy
+from modules.base.systems.world.ai_system import AISystem
 from src.core.ai_framework import AITableContext
 from src.shared.actions import (
     ActionCreateCovertCell,

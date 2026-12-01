@@ -4,21 +4,22 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 
-from src.client.ui.components.hud import country_selector as country_selector_module
 from src.client.controllers.viewport_controller import ViewportController
 from src.client.ui.components.hud import central_bar as central_bar_module
-from src.client.ui.components.hud.central_bar import CentralBar
+from src.client.ui.components.hud import country_selector as country_selector_module
 from src.client.ui.components.hud.country_selector import (
     CountryOption,
     CountrySelector,
     CountryStatus,
-    country_status_label,
     country_options_from_state,
+    country_status_label,
     resolve_country_status,
+)
+from src.client.ui.components.shared.dirty_close_confirmation import (
+    SaveConfirmationPreferences,
 )
 from src.client.ui.layouts import game_layout as game_layout_module
 from src.client.ui.layouts.game_layout import GameLayout
-from src.client.ui.components.shared.dirty_close_confirmation import SaveConfirmationPreferences
 from src.shared.state import GameState
 
 

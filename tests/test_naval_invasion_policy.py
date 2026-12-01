@@ -4,7 +4,12 @@ import unittest
 
 import polars as pl
 
-from modules.base.systems.military.military_system import MOVEMENT_ROUTE_SCHEMA, UNIT_SCHEMA, MilitarySystem, UnitFactory
+from modules.base.systems.military.military_system import (
+    MOVEMENT_ROUTE_SCHEMA,
+    UNIT_SCHEMA,
+    MilitarySystem,
+    UnitFactory,
+)
 from modules.base.systems.military.naval_invasion_policy import NavalInvasionPolicy
 from src.core.map.geo import GeoCoordinate
 from src.shared.state import GameState

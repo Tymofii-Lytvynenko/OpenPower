@@ -5,7 +5,10 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.client.renderers import planar_map_renderer as planar_module
-from src.client.renderers.planar_map_renderer import PlanarMapRenderer, PlanarMapTransform
+from src.client.renderers.planar_map_renderer import (
+    PlanarMapRenderer,
+    PlanarMapTransform,
+)
 
 
 class RecordingProgram(dict):

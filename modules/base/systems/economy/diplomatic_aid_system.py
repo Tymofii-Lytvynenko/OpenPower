@@ -7,10 +7,9 @@ from typing import Any
 
 import polars as pl
 
-from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 from src.shared.events import EventRealSecond
 from src.shared.state import GameState
-
+from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 
 TRANSFER_SCHEMA = {
     "treaty_id": pl.Utf8,

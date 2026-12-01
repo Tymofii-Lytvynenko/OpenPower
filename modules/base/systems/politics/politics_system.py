@@ -2,7 +2,7 @@ import json
 import math
 
 import polars as pl
-from modules.base.systems.world.random_event_effects import aggregate_active_effects
+
 from modules.base.systems.politics.political_crisis_policy import (
     evaluate_crisis_transitions,
     normalize_crisis_rules,
@@ -11,15 +11,17 @@ from modules.base.systems.politics.political_effect_policy import (
     aggregate_political_effects_by_type,
     bounded_modifier,
 )
-from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_CACHE
-from src.shared.state import GameState
+from modules.base.systems.world.random_event_effects import aggregate_active_effects
 from src.shared.determinism import DeterministicRuntime
 from src.shared.events import (
     EventMessageCreated,
     EventNewDay,
     EventPoliticalCrisisChanged,
 )
+from src.shared.state import GameState
+from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
+from src.shared.system_state import SYSTEM_STATE_CACHE
+
 
 class PoliticsSystem(ISystem):
     access = SystemAccess(

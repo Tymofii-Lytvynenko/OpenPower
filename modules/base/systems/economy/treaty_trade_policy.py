@@ -10,7 +10,6 @@ from typing import Any, Callable
 
 import polars as pl
 
-
 TRADE_FLOW_SCHEMA = {
     "exporter_id": pl.Utf8,
     "importer_id": pl.Utf8,

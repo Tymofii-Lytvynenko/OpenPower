@@ -1,5 +1,6 @@
 import polars as pl
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from src.shared.determinism import DeterministicRuntime
 from src.shared.state import GameState

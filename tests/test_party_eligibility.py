@@ -1,14 +1,19 @@
 from types import SimpleNamespace
+
 import polars as pl
 import pytest
 
 from modules.base.schema import ensure_base_tables
+from modules.base.systems.politics.party_constitution_policy import (
+    plan_party_constitution,
+)
 from modules.base.systems.politics.party_eligibility_policy import (
     process_party_changes,
     validate_party_changes,
 )
-from modules.base.systems.politics.party_constitution_policy import plan_party_constitution
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
+)
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.panels.politics import party_policy_draft as party_draft_module
 from src.client.ui.panels.politics.party_policy_draft import PartyPolicyDraft
@@ -105,7 +110,9 @@ def test_noop_batch_does_not_emit_a_duplicate_change_event():
 
 
 def test_legacy_builtin_form_gets_party_metadata_while_explicit_denial_survives():
-    from modules.base.systems.politics.political_policy import default_government_form_rules
+    from modules.base.systems.politics.political_policy import (
+        default_government_form_rules,
+    )
     rules = pl.DataFrame([
         dict(government_form_id="multi-party democracy", party_policy_editable=None, minimum_eligible_parties=1, maximum_eligible_parties=0),
         dict(government_form_id="centralized republic", party_policy_editable=False, minimum_eligible_parties=1, maximum_eligible_parties=0),
@@ -279,7 +286,9 @@ def test_constitutional_transition_rejection_is_atomic(mode):
 
 
 def test_question_answer_is_one_shot_and_no_restores_the_previous_draft():
-    from src.client.ui.components.shared.generic_question_dialog import GenericQuestionDialog
+    from src.client.ui.components.shared.generic_question_dialog import (
+        GenericQuestionDialog,
+    )
     from src.client.ui.panels.politics.internal_laws_panel import InternalLawsPanel
     state, system = transition_world()
     panel = InternalLawsPanel()

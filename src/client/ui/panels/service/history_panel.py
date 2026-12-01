@@ -2,11 +2,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.client.ui.core.instrumented_imgui import imgui
 import polars as pl
 
+from src.client.services.history_indicator_catalog import (
+    history_indicator_sort_key,
+    history_indicator_source_label,
+)
+from src.client.services.history_query_service import HistoryQueryService
 from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.gml_widgets import GMLWidgets
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.layouts.gml_layout import (
@@ -15,13 +20,10 @@ from src.client.ui.layouts.gml_layout import (
     resume_gml_layout,
     suspend_gml_layout,
 )
-from src.client.ui.panels.shared.panel_widgets import draw_empty_state
-from src.client.ui.panels.service.history_event_marker_layer import HistoryEventMarkerLayer
-from src.client.services.history_indicator_catalog import (
-    history_indicator_sort_key,
-    history_indicator_source_label,
+from src.client.ui.panels.service.history_event_marker_layer import (
+    HistoryEventMarkerLayer,
 )
-from src.client.services.history_query_service import HistoryQueryService
+from src.client.ui.panels.shared.panel_widgets import draw_empty_state
 
 
 class HistoryPanel:

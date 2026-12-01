@@ -6,7 +6,10 @@ from typing import Any
 
 import polars as pl
 
-from modules.base.systems.military.route_policy import MilitaryRoutePlanner, RegionRouteGraph
+from modules.base.systems.military.route_policy import (
+    MilitaryRoutePlanner,
+    RegionRouteGraph,
+)
 
 
 class RegionRouteSnapshot:

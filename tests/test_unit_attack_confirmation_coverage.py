@@ -3,7 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import src.client.ui.panels.military.unit_attack_confirmation as confirmation_module
-from src.client.ui.panels.military.unit_attack_confirmation import UnitAttackConfirmation
+from src.client.ui.panels.military.unit_attack_confirmation import (
+    UnitAttackConfirmation,
+)
 
 
 class Ui:

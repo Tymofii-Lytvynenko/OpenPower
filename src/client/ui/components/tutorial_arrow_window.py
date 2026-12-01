@@ -6,7 +6,6 @@ from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.ui_anchor_registry import UIAnchor
 
-
 TUTORIAL_ARROW_SIZE = 50.0
 
 

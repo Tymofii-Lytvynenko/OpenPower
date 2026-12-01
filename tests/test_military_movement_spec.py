@@ -10,8 +10,8 @@ from modules.base.schema import ensure_base_tables
 from modules.base.systems.military.military_system import (
     DEFAULT_MOVE_MINUTES,
     UNIT_SCHEMA,
-    MovementDurationPolicy,
     MilitarySystem,
+    MovementDurationPolicy,
     UnitFactory,
 )
 from src.core.map.geo import EquirectangularProjection, GeoCoordinate

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from src.client.ui.components.hud.main_bar_geometry import main_bar_bounds
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.layouts.gml_layout import get_gml_layout
 from src.client.ui.layouts.gml_rows import gml_row
 from src.client.ui.panels.service.feed_presenter import FeedPresenter

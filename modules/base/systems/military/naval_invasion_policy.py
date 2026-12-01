@@ -9,7 +9,6 @@ from modules.base.systems.military.war_policy import hostile_country_pairs
 from src.core.map.engagement_geometry import interpolate_geo
 from src.core.map.geo import GeoCoordinate
 
-
 CAPITAL_SHIP_TYPES = frozenset({"aircraft_carriers", "battleships", "battlecruisers", "cruisers", "capital_ship"})
 
 

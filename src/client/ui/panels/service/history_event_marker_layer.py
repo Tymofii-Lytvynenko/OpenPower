@@ -9,7 +9,6 @@ from src.client.ui.components.shared.history_tooltip_window import (
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
 
-
 _MARKER_SIZE = 7.0
 _MARKER_MERGE_DISTANCE = _MARKER_SIZE + 1.0
 _MAX_EVENTS_PER_MARKER = 4

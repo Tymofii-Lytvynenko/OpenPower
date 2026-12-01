@@ -1,5 +1,6 @@
 """Source-sized modal scope shared by composed question dialogs."""
 from contextlib import contextmanager
+
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.testability import semantic_region
 from src.client.ui.layouts.gml_layout import (

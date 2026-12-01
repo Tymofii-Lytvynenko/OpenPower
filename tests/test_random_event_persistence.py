@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 
+import tests.test_random_events_system as random_event_fixture
 from modules.base.schema import build_base_schema_registry
 from modules.base.systems.world.random_events_system import RandomEventsSystem
 from src.server.io.data_load_manager import DataLoader
@@ -10,7 +11,6 @@ from src.shared.actions import ActionRespondToRandomEvent, ActionSetRandomEventC
 from src.shared.config import GameConfig
 from src.shared.events import EventNewDay
 from src.shared.state import GameState
-import tests.test_random_events_system as random_event_fixture
 
 
 def test_random_event_state_survives_snapshot_save_load_and_deterministic_continuation(tmp_path):

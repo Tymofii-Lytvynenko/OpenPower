@@ -1,11 +1,12 @@
 from collections.abc import Callable
-from typing import Optional, Any
-from src.client.ui.core.instrumented_imgui import imgui
+from typing import Any, Optional
 
-from src.client.ui.core.composer import UIComposer
 from src.client.ui.components.hud.panel_manager import PanelManager
+from src.client.ui.core.composer import UIComposer
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.testability import semantic_region
 from src.shared.treaties import treaty_type_labels
+
 
 class ContextMenu:
     """

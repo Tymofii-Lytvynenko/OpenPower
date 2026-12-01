@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch
 import polars as pl
 import pytest
 
-from src.client.ui.components.hud.panel_manager import PanelManager
 from src.client.ui.components.hud.context_menu import ContextMenu
+from src.client.ui.components.hud.panel_manager import PanelManager
 from src.client.ui.components.shared.dirty_close_confirmation import CloseDecision
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.panels.politics.internal_laws_panel import InternalLawsPanel
@@ -104,9 +104,9 @@ def test_actual_internal_laws_handles_navigation_close(monkeypatch, decision):
 @pytest.mark.parametrize("kind", ["budget", "resources", "advisor", "economic-health"])
 def test_existing_dirty_panels_compose_the_deferred_navigation_signal(kind):
     from src.client.ui.panels.budget_panel import BudgetPanel
+    from src.client.ui.panels.economic_health_panel import EconomicHealthPanel
     from src.client.ui.panels.resources_panel import ResourcesPanel
     from src.client.ui.panels.service.advisor_settings_panel import AdvisorSettingsPanel
-    from src.client.ui.panels.economic_health_panel import EconomicHealthPanel
     panel = {
         "budget": BudgetPanel,
         "resources": ResourcesPanel,

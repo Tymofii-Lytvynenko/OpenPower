@@ -6,10 +6,12 @@ import polars as pl
 
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.economy.budget_system import BudgetSystem
-from modules.base.systems.economy.unit_upkeep import readiness_upkeep_by_country, unit_upkeep_by_id
+from modules.base.systems.economy.unit_upkeep import (
+    readiness_upkeep_by_country,
+    unit_upkeep_by_id,
+)
 from src.shared.events import EventRealSecond
 from src.shared.state import GameState
-
 
 _SECONDS_PER_YEAR = 365.25 * 24 * 60 * 60
 

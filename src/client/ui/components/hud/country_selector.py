@@ -3,9 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from src.client.ui.core.instrumented_imgui import imgui
-
 from src.client.renderers.flag_renderer import FlagRenderer
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
 from src.client.utils.diplomacy_utils import (
     get_military_access_partners,

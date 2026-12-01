@@ -3,12 +3,12 @@ import unittest
 import polars as pl
 
 from modules.base.systems.demographics.migration_policy import (
+    _finite,
     assess_destination_capacity,
     build_route_index,
     calculate_migrant_cohorts,
     estimate_migration_count,
     evaluate_border_access,
-    _finite,
 )
 
 

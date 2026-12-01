@@ -9,7 +9,6 @@ from modules.base.systems.military.capability_catalog import get_role_profile
 from modules.base.systems.military.movement_constants import NO_TARGET_REGION
 from src.core.map.geo import GeoCoordinate
 
-
 DEFAULT_UNIT_TYPE = "army"
 
 

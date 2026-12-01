@@ -2,24 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import polars as pl
 
 from modules.base.systems.military.authority_policy import player_controls_country
-from modules.base.systems.military.movement_access import MovementAccessPolicy
 from modules.base.systems.military.military_system import MovementDurationPolicy
+from modules.base.systems.military.movement_access import MovementAccessPolicy
 from modules.base.systems.military.route_policy import MilitaryRoutePlanner
 from modules.base.systems.military.war_policy import hostile_country_pairs
-from src.core.map.geo import GeoCoordinate
 from src.core.map.engagement_geometry import interpolate_geo
+from src.core.map.geo import GeoCoordinate
 from src.shared.actions import ActionOccupyRegion, ActionSetBattleStrategy
 from src.shared.events import DomainGameEvent, EventOccupationChanged
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-
 
 POSTURE_PROJECTIONS = {
     "attack": {

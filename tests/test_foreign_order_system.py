@@ -1,19 +1,25 @@
 from __future__ import annotations
 
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from unittest.mock import MagicMock
 
 import polars as pl
 
 from modules.base.schema import build_base_schema_registry, ensure_base_tables
 from modules.base.systems.military.foreign_order_system import ForeignOrderSystem
-from modules.base.systems.military.military_system import UNIT_SCHEMA, MilitarySystem, UnitFactory
+from modules.base.systems.military.military_system import (
+    UNIT_SCHEMA,
+    MilitarySystem,
+    UnitFactory,
+)
 from modules.base.systems.military.research_program_system import ResearchProgramSystem
 from src.core.map.geo import GeoCoordinate
+from src.server.io.data_load_manager import DataLoader
+from src.server.io.save_writer import SaveWriter
 from src.shared.actions import (
     ActionBuyMarketUnit,
     ActionCancelForeignUnitOrder,
@@ -26,8 +32,6 @@ from src.shared.actions import (
     ActionWithdrawUsedUnitListing,
 )
 from src.shared.config import GameConfig
-from src.server.io.data_load_manager import DataLoader
-from src.server.io.save_writer import SaveWriter
 from src.shared.state import GameState
 
 

@@ -8,8 +8,10 @@ import polars as pl
 from modules.base.systems.economy.market_cycle_calculations import (
     ConstrainedMarketReconciler,
 )
+from modules.base.systems.economy.regional_production_cycle import (
+    operating_regional_production,
+)
 from modules.base.systems.economy.treaty_trade_policy import TreatyTradePolicy
-from modules.base.systems.economy.regional_production_cycle import operating_regional_production
 from src.shared.numeric import stable_group_sums
 from src.shared.state import GameState
 

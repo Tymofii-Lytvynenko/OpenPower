@@ -108,8 +108,9 @@ class PanelManager:
                 keep_open = entry.instance.render(state, context)
             except Exception:
                 logger.exception("Panel '%s' failed during render", entry.id)
-                from src.client.ui.core.testability import active_telemetry
                 import traceback
+
+                from src.client.ui.core.testability import active_telemetry
                 recorder = active_telemetry()
                 if recorder is not None:
                     recorder.record_error(entry.id, traceback.format_exc())

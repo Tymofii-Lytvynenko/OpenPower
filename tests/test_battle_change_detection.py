@@ -1,6 +1,8 @@
 import pytest
 
-from modules.base.systems.military.battle_change_detection import battle_snapshot_changed
+from modules.base.systems.military.battle_change_detection import (
+    battle_snapshot_changed,
+)
 
 
 @pytest.mark.parametrize(

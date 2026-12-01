@@ -5,7 +5,6 @@ from typing import Optional
 
 import arcade
 
-
 logger = logging.getLogger(__name__)
 
 

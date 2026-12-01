@@ -15,7 +15,11 @@ from modules.base.systems.military.capability_system import (
 )
 from modules.base.systems.military.military_system import UNIT_SCHEMA, UnitFactory
 from src.core.map.geo import GeoCoordinate
-from src.shared.actions import ActionCancelUnitTraining, ActionSetUnitTrainingPaused, ActionTrainUnit
+from src.shared.actions import (
+    ActionCancelUnitTraining,
+    ActionSetUnitTrainingPaused,
+    ActionTrainUnit,
+)
 from src.shared.events import EventRealSecond
 from src.shared.state import GameState
 

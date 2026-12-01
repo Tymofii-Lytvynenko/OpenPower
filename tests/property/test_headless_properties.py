@@ -2,7 +2,8 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from src.simulation.comparison import DeterminismComparisonRunner
 from src.simulation.runner import SimulationRunConfig

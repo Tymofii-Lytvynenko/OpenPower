@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import polars as pl
+
 from src.shared.region_control import region_controlled_by_country
 
 

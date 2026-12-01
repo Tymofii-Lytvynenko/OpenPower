@@ -3,11 +3,11 @@ from src.client.renderers.unit_projection_data import (
     UnitProjectionRegionIds,
 )
 from src.client.renderers.unit_projection_preparer import (
+    PreparedUnitProjectionBatchBuilder,
     UnitGeographyResolver,
     UnitProjectionDataPreparer,
     UnitProjectionRowNormalizer,
     UnitReadinessResolver,
-    PreparedUnitProjectionBatchBuilder,
 )
 from src.core.map.geo import EquirectangularProjection, GeoCoordinate
 

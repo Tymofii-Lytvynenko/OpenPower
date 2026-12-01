@@ -1,4 +1,4 @@
-from typing import Dict, Optional, Set, Tuple
+from typing import Dict, Optional, Tuple
 
 import polars as pl
 

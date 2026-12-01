@@ -12,10 +12,13 @@ import cv2
 import numpy as np
 import pytest
 
-from src.client.shader_registry import ShaderRegistry
 from src.client.controllers.viewport_controller import ViewportController
-from src.client.renderers.planar_map_renderer import PlanarMapRenderer, PlanarMapTransform
+from src.client.renderers.planar_map_renderer import (
+    PlanarMapRenderer,
+    PlanarMapTransform,
+)
 from src.client.renderers.texture_manager import TextureManager
+from src.client.shader_registry import ShaderRegistry
 from src.core.cache_service import CacheService
 from src.core.map_data import RegionMapData
 from src.core.map_indexer import MapIndexer

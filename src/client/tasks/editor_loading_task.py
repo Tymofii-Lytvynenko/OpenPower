@@ -1,13 +1,15 @@
-from threading import Event
 from dataclasses import dataclass
 from pathlib import Path
-from src.shared.protocols import SessionPort
-from src.shared.config import GameConfig
-from src.core.paths import ProjectPaths
-# UPDATED: Import Core Data class instead of Shared Atlas
-from src.core.map_data import RegionMapData
+from threading import Event
+
 from src.client.services.network_client_service import NetworkClient
 from src.client.tasks.session_startup import check_cancelled
+
+# UPDATED: Import Core Data class instead of Shared Atlas
+from src.core.map_data import RegionMapData
+from src.shared.config import GameConfig
+from src.shared.protocols import SessionPort
+
 
 @dataclass
 class EditorContext:

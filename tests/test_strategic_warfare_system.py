@@ -7,7 +7,9 @@ import unittest
 import polars as pl
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.military.strategic_warfare_system import StrategicWarfareSystem
+from modules.base.systems.military.strategic_warfare_system import (
+    StrategicWarfareSystem,
+)
 from modules.base.systems.world.bootstrap_system import BootstrapSystem
 from src.shared.actions import ActionLaunchStrategicStrike, ActionProduceStrategicWeapon
 from src.shared.events import EventNewDay

@@ -9,7 +9,9 @@ from src.client.ui.components.project_credits_content import (
     ProjectCreditsContent,
     load_project_credits,
 )
-from src.client.ui.components.reference_credit_roster import REFERENCE_STEAM_CREDIT_GROUPS
+from src.client.ui.components.reference_credit_roster import (
+    REFERENCE_STEAM_CREDIT_GROUPS,
+)
 
 
 def _component(component_id, *, x=0.0, y=0.0, width=100.0, height=20.0, path=None):

@@ -2,7 +2,9 @@ from unittest.mock import Mock
 
 import polars as pl
 
-from modules.base.systems.military.attack_order_service import MilitaryAttackOrderService
+from modules.base.systems.military.attack_order_service import (
+    MilitaryAttackOrderService,
+)
 from src.shared.actions import ActionAttackUnit
 from src.shared.state import GameState
 

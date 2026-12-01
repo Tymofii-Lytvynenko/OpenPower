@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import polars as pl
+import pytest
 
 import src.client.ui.panels.resources_panel as resources_panel_module
-import pytest
 from src.client.ui.panels.resources_panel import ResourcesPanel
 
 

@@ -6,14 +6,29 @@ from typing import Any
 
 import polars as pl
 
+from modules.base.systems.politics.country_capital_policy import (
+    process_country_capital_change,
+)
+from modules.base.systems.politics.election_policy import (
+    resolve_election,
+    validate_election_override,
+)
+from modules.base.systems.politics.government_form_policy import (
+    process_government_form_change,
+)
+from modules.base.systems.politics.government_transition import (
+    apply_government_transition,
+)
 from modules.base.systems.politics.law_transition_policy import (
     LawChangeDecision,
     normalize_law_rows,
     validate_law_change,
 )
-from modules.base.systems.politics.election_policy import (
-    resolve_election,
-    validate_election_override,
+from modules.base.systems.politics.party_eligibility_policy import process_party_changes
+from modules.base.systems.politics.political_crisis_policy import (
+    RegimeChangeAssessment,
+    assess_regime_change,
+    normalize_regime_change_paths,
 )
 from modules.base.systems.politics.political_policy import (
     DEFAULT_ELECTION_INTERVAL_MINUTES,
@@ -21,23 +36,17 @@ from modules.base.systems.politics.political_policy import (
     initialize_country_politics,
     normalize_political_indicators,
 )
-from modules.base.systems.world.authority_policy import LOCAL_CLIENT_ACTORS, player_controls_country
-from modules.base.systems.politics.political_crisis_policy import (
-    RegimeChangeAssessment,
-    assess_regime_change,
-    normalize_regime_change_paths,
+from modules.base.systems.world.authority_policy import (
+    LOCAL_CLIENT_ACTORS,
+    player_controls_country,
 )
-from modules.base.systems.politics.government_transition import apply_government_transition
-from modules.base.systems.politics.party_eligibility_policy import process_party_changes
-from modules.base.systems.politics.country_capital_policy import process_country_capital_change
-from modules.base.systems.politics.government_form_policy import process_government_form_change
 from src.shared.actions import (
-    ActionSetPartyEligibility,
     ActionChangePoliticalLaw,
     ActionResolvePoliticalCrisis,
-    ActionSetElectionOverride,
     ActionSetCountryCapital,
+    ActionSetElectionOverride,
     ActionSetGovernmentForm,
+    ActionSetPartyEligibility,
 )
 from src.shared.determinism import DeterministicRuntime
 from src.shared.events import (

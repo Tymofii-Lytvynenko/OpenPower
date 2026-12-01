@@ -5,8 +5,8 @@ import polars as pl
 from modules.base.systems.military.combat_system import CombatOutcome, CombatSystem
 from modules.base.systems.military.military_system import UNIT_SCHEMA, UnitFactory
 from src.core.map.geo import GeoCoordinate
-from src.shared.state import GameState
 from src.shared.events import EventBattleEnded, EventBattleUpdated, EventNewHour
+from src.shared.state import GameState
 
 
 class BattleAlliesTest(unittest.TestCase):

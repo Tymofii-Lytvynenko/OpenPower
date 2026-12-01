@@ -1,4 +1,6 @@
-from src.client.ui.components.shared.increase_production_dialog import IncreaseProductionDialog
+from src.client.ui.components.shared.increase_production_dialog import (
+    IncreaseProductionDialog,
+)
 
 
 def test_production_percent_toggles_match_source_independent_group_state():

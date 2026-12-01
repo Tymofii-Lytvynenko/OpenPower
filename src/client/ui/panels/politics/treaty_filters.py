@@ -1,7 +1,11 @@
 """Build and apply treaty browser filters against a world snapshot."""
 
 from src.client.ui.panels.shared.panel_data import resolve_country_name
-from src.shared.treaties import TREATY_DEFINITIONS, normalize_country_tags, normalize_treaty_type
+from src.shared.treaties import (
+    TREATY_DEFINITIONS,
+    normalize_country_tags,
+    normalize_treaty_type,
+)
 
 
 def treaty_member_tags(row: dict) -> tuple[str, ...]:

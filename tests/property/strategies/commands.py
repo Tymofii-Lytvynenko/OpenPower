@@ -30,6 +30,7 @@ def valid_envelopes(draw):
 def invalid_envelopes(draw):
     """Return an envelope and its expected rejection category."""
     from dataclasses import replace
+
     from src.shared.commands import COMMAND_SCHEMA_VERSION
 
     envelope = draw(valid_envelopes())

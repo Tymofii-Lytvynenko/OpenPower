@@ -3,7 +3,6 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-
 _SUPPORTED_NUMERIC_DTYPES = frozenset(
     {
         pl.Float32,

@@ -3,8 +3,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from src.client.ui.layouts.gml_rows import _component_kind, gml_row, row_layout
 from src.client.ui.layouts.gml_layout import GMLLayoutSession
+from src.client.ui.layouts.gml_rows import _component_kind, gml_row, row_layout
 from utils.export_gml_ui_rows import export_rows
 from utils.reference_paths import resolve_reference_file
 

@@ -1,8 +1,7 @@
-from src.client.ui.core.instrumented_imgui import imgui
-
-from src.client.ui.components.hud.panel_manager import PanelManager
-from src.client.ui.core.primitives import UIPrimitives as Prims
 from src.client.ui.components.hud.main_bar_geometry import main_bar_bounds
+from src.client.ui.components.hud.panel_manager import PanelManager
+from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.core.primitives import UIPrimitives as Prims
 from src.client.ui.layouts.gml_layout import get_gml_layout
 
 

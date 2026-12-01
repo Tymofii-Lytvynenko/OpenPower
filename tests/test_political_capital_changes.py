@@ -8,7 +8,9 @@ from modules.base.systems.politics.country_capital_policy import (
     _integer,
     process_country_capital_change,
 )
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
+)
 from src.shared.actions import ActionSetCountryCapital
 from src.shared.events import EventGovernmentCapitalChanged
 from src.shared.state import GameState

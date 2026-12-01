@@ -4,8 +4,8 @@ from __future__ import annotations
 from src.client.services.journal_cursor import JournalCursor
 from src.client.ui.panels.military.presenter import MilitaryPresenter
 from src.client.ui.panels.shared.panel_data import normalize_side
-from src.shared.actions import ActionSetBattleStrategy
 from src.client.ui.panels.shared.unit_categories import unit_category
+from src.shared.actions import ActionSetBattleStrategy
 
 
 class BattleInspection:

@@ -1,6 +1,7 @@
 import polars as pl
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from src.shared.schema import ColumnSpec, TableSchema, WorldSchemaRegistry
 from src.shared.state import GameState
@@ -38,7 +39,13 @@ def test_incompatible_cast_and_conflicting_schema_rejected(text):
     with pytest.raises(RuntimeError, match='conflict'):
         registry.register(TableSchema('sample', {'id': ColumnSpec(pl.String)}))
 
-from tests.property.strategies.tables import duplicate_key_tables, missing_columns, null_key_tables, tables_with_extras, wrong_type_tables
+from tests.property.strategies.tables import (
+    duplicate_key_tables,
+    missing_columns,
+    null_key_tables,
+    tables_with_extras,
+    wrong_type_tables,
+)
 
 
 @given(duplicate_key_tables(), null_key_tables(), tables_with_extras(), wrong_type_tables())

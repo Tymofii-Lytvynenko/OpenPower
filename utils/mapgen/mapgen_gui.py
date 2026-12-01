@@ -1,8 +1,7 @@
-import tkinter as tk
-from tkinter import ttk, filedialog, scrolledtext, messagebox
-import threading
-import os
 import sys
+import threading
+import tkinter as tk
+from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 # Import your script
 # Note: Ensure mapgen.py is in utils/mapgen/ or your PYTHONPATH

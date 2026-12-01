@@ -6,10 +6,11 @@ It is safe to import from any layer (client, server, engine, modules) because
 it only performs filesystem I/O and has no dependencies on simulation state.
 """
 
-import orjson
 import logging
 from pathlib import Path
 from typing import Any, Dict, List
+
+import orjson
 
 from src.shared.config import GameConfig
 

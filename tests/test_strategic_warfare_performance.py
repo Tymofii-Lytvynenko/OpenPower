@@ -8,7 +8,9 @@ import unittest
 import polars as pl
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.military.strategic_warfare_system import StrategicWarfareSystem
+from modules.base.systems.military.strategic_warfare_system import (
+    StrategicWarfareSystem,
+)
 from src.shared.state import GameState
 
 

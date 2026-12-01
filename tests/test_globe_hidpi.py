@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 import arcade
 import numpy as np
-from PIL import Image
 from OpenGL.GL import GL_VIEWPORT, glGetIntegerv
+from PIL import Image
 
 from src.client.controllers.camera_controller import CameraController
 from src.client.renderers.map_renderer import MapRenderer

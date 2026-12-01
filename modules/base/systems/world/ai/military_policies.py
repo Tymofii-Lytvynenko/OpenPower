@@ -7,7 +7,9 @@ from typing import Any
 import polars as pl
 
 from modules.base.systems.military.capability_catalog import TRAINING_LEVELS
-from modules.base.systems.military.research_eligibility_policy import research_requirements_met
+from modules.base.systems.military.research_eligibility_policy import (
+    research_requirements_met,
+)
 from modules.base.systems.military.training_eligibility_policy import (
     select_training_facility,
     training_cost,

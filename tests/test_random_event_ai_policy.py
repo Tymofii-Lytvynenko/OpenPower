@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 
+import tests.test_random_events_system as random_event_fixture
 from modules.base.systems.world.ai.random_event_policy import choose_event_response
 from modules.base.systems.world.random_event_policy import EventResponseDefinition
 from modules.base.systems.world.random_events_system import RandomEventsSystem
 from src.shared.events import EventNewDay
-import tests.test_random_events_system as random_event_fixture
 
 
 def test_ai_policy_selects_available_most_effective_response_that_fits_treasury():

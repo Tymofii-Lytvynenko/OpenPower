@@ -5,6 +5,7 @@ from typing import Any
 
 import polars as pl
 
+from modules.base.systems.military.authority_policy import player_controls_country
 from modules.base.systems.world.infrastructure_policy import (
     InfrastructureCategoryPolicy,
     apply_infrastructure_damage,
@@ -15,7 +16,6 @@ from modules.base.systems.world.infrastructure_policy import (
     quote_infrastructure_cost,
     quote_infrastructure_duration,
 )
-from modules.base.systems.military.authority_policy import player_controls_country
 from src.shared.actions import (
     ActionCancelInfrastructureProject,
     ActionInvestRegionalInfrastructure,
@@ -23,7 +23,6 @@ from src.shared.actions import (
 from src.shared.events import EventRandomEventTriggered
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-
 
 ACTIVE_PROJECT_STATUSES = frozenset({"in_progress", "paused"})
 REGION_OUTPUT_COLUMNS = (

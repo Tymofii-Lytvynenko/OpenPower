@@ -4,10 +4,10 @@ import json
 from typing import Any
 
 import polars as pl
+
+from src.client.services.journal_cursor import JournalCursor
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.testability import semantic_region
-from src.client.services.journal_cursor import JournalCursor
-
 from src.shared.actions import ActionRespondPeaceDeal, ActionSubmitPeaceDeal
 
 

@@ -1,7 +1,9 @@
 import unittest
-from src.shared.state import GameState
+
 from modules.base.systems.world.time_system import TimeSystem
 from src.shared.events import EventNewDay, EventNewHour, EventRealSecond
+from src.shared.state import GameState
+
 
 class TestTimeSystem(unittest.TestCase):
     def test_time_progression(self):

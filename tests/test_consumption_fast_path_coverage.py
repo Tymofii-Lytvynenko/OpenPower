@@ -7,7 +7,6 @@ from modules.base.systems.economy.consumption_fast_path import (
     calculate_formulaic_consumption,
 )
 
-
 _FORMULAS = {
     "resource_a": {
         "solvent_base_consumption": 1.0,

@@ -1,12 +1,11 @@
 from __future__ import annotations
 
+import gettext
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
-import gettext
 
 import pycountry
-
 
 DEFAULT_GEO_LANGUAGE_CODE: Final[str] = "en"
 GEO_LANGUAGE_CHOICES: Final[tuple[tuple[str, str], ...]] = (

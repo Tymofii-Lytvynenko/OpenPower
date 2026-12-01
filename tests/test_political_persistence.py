@@ -6,11 +6,13 @@ import orjson
 import polars as pl
 
 from modules.base.schema import build_base_schema_registry
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
+)
 from src.server.io.data_load_manager import DataLoader
 from src.server.io.save_writer import SaveWriter
-from src.shared.config import GameConfig
 from src.shared.actions import ActionResolvePoliticalCrisis
+from src.shared.config import GameConfig
 from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
 from src.shared.state import GameState
 from tests.test_political_regime_changes import _state

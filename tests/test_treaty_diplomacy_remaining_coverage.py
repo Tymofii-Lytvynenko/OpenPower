@@ -1,11 +1,11 @@
 import polars as pl
 
 from modules.base.systems.world.treaty_diplomacy import (
-    DiplomacySystem,
     MESSAGE_SCHEMA,
     NEWS_SCHEMA,
     RELATIONS_SCHEMA,
     WAR_SCHEMA,
+    DiplomacySystem,
 )
 from src.shared.actions import (
     ActionCreateTreaty,

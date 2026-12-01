@@ -11,7 +11,12 @@ from PIL import Image
 from src.core.paths import resolve_region_map_path
 from src.core.region_adjacency_source import load_region_adjacency
 from src.core.save_migrations import CORE_SAVE_MIGRATIONS
-from src.core.saves import missing_checkpoint_tables, save_backup_path, save_mod_compatibility_error, validate_save_name
+from src.core.saves import (
+    missing_checkpoint_tables,
+    save_backup_path,
+    save_mod_compatibility_error,
+    validate_save_name,
+)
 from src.server.io.static_loader import (
     StaticAssetLoader,
     merge_layered_records,

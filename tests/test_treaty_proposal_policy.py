@@ -1,11 +1,11 @@
 import polars as pl
 
+from modules.base.schema import ensure_base_tables
 from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
 from modules.base.systems.world.treaty_proposal_policy import (
     country_diplomacy_restriction,
     treaty_title_restriction,
 )
-from modules.base.schema import ensure_base_tables
 from src.shared.actions import ActionCreateTreaty, ActionRespondTreaty
 from src.shared.events import EventTreatyLifecycleChanged, EventTreatyRefused
 from src.shared.state import GameState
@@ -72,7 +72,7 @@ def test_activation_preserves_exact_proposal_context_for_client_callbacks():
     assert event.proposal_id == proposal_id
     assert event.treaty_id != proposal_id
     state.journal.append_domain_event(event, event_id="activation", tick=1, source=system.id)
-    from src.shared.snapshots import StateSnapshotEncoder, StateSnapshotDecoder
+    from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
 
     restored = StateSnapshotDecoder().decode(StateSnapshotEncoder().encode(state))
     assert restored.journal.domain_events[-1]["payload"]["proposal_id"] == proposal_id
@@ -90,7 +90,7 @@ def test_refusal_retains_context_after_the_proposal_has_been_deleted():
     assert state.tables["pending_treaties"].is_empty()
     assert (event.source_country_tag, event.title, event.accepted_country_tags) == ("UKR", "Compact", ("UKR",))
     state.journal.append_domain_event(event, event_id="refusal", tick=1, source=system.id)
-    from src.shared.snapshots import StateSnapshotEncoder, StateSnapshotDecoder
+    from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
 
     restored = StateSnapshotDecoder().decode(StateSnapshotEncoder().encode(state))
     assert restored.journal.domain_events[-1]["payload"]["source_country_tag"] == "UKR"

@@ -4,7 +4,11 @@ from modules.base.schema import build_base_schema_registry
 from modules.base.systems.world.random_event_policy import EVENT_DEFINITIONS
 from modules.base.systems.world.random_events_system import RandomEventsSystem
 from src.shared.determinism import DeterminismState
-from src.shared.events import EventNewDay, EventRandomEventLifecycleChanged, EventRandomEventTriggered
+from src.shared.events import (
+    EventNewDay,
+    EventRandomEventLifecycleChanged,
+    EventRandomEventTriggered,
+)
 from src.shared.state import GameState
 
 

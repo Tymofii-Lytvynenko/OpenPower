@@ -1,7 +1,8 @@
 import math
 
 import polars as pl
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from modules.base.systems.economy.budget_system import BudgetSystem
 from modules.base.systems.military.unit_factory import UnitFactory
@@ -51,7 +52,9 @@ def test_unit_factory_allocates_unique_ids_and_preserves_ownership(count, streng
 
 @given(st.one_of(st.floats(-10000, 10000, allow_nan=False, width=32), st.sampled_from((float('nan'), float('inf'), float('-inf')))))
 def test_political_indicators_are_finite_and_bounded(value):
-    from modules.base.systems.politics.political_policy import normalize_political_indicators
+    from modules.base.systems.politics.political_policy import (
+        normalize_political_indicators,
+    )
     frame = pl.DataFrame({'gvt_approval': [value], 'gvt_stability': [value], 'gvt_corruption': [value]})
     result = normalize_political_indicators(frame)
     assert all(math.isfinite(number) and 0 <= number <= 100 for number in result.row(0))

@@ -4,7 +4,11 @@ import polars as pl
 
 from src.client.renderers.battle_effect_renderer import BattleEffectRenderer
 from src.shared.state import GameState
-from tests.test_battle_visual_fixtures import build_battle_frame, build_camera, build_region_frame
+from tests.test_battle_visual_fixtures import (
+    build_battle_frame,
+    build_camera,
+    build_region_frame,
+)
 
 
 class BattleEffectRendererTest(unittest.TestCase):

@@ -1,10 +1,8 @@
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import Mock
 
 import arcade
-import numpy as np
 import pytest
 from imgui_bundle import imgui, implot
 

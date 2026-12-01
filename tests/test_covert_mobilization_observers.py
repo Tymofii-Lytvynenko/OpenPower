@@ -1,4 +1,7 @@
-from modules.base.systems.military.covert_operations_system import CovertOperationsSystem, SKILL_LEVELS
+from modules.base.systems.military.covert_operations_system import (
+    SKILL_LEVELS,
+    CovertOperationsSystem,
+)
 
 
 def test_mobilization_observers_require_active_communications_and_rank_deterministically():

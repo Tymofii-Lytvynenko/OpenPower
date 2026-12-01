@@ -1,21 +1,31 @@
 from __future__ import annotations
 
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 import polars as pl
 
 from modules.base.schema import build_base_schema_registry, ensure_base_tables
-from modules.base.systems.military.covert_operations_system import MISSION_PROFILES, CovertOperationsSystem
+from modules.base.systems.military.covert_operations_system import (
+    MISSION_PROFILES,
+    CovertOperationsSystem,
+)
 from modules.base.systems.military.covert_policy import domestic_security_coverage
 from src.client.ui.panels.military.presenter import MilitaryPresenter
 from src.server.io.data_load_manager import DataLoader
 from src.server.io.save_writer import SaveWriter
-from src.shared.actions import ActionCreateCovertCell, ActionStartCovertMission, ActionTrainCovertCell, ActionExecuteCovertMission, ActionCancelCovertMission, ActionRetireCovertCell
+from src.shared.actions import (
+    ActionCancelCovertMission,
+    ActionCreateCovertCell,
+    ActionExecuteCovertMission,
+    ActionRetireCovertCell,
+    ActionStartCovertMission,
+    ActionTrainCovertCell,
+)
 from src.shared.config import GameConfig
 from src.shared.events import EventUnitReadinessStarted
 from src.shared.state import GameState

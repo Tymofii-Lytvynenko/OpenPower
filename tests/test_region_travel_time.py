@@ -3,7 +3,10 @@ from unittest.mock import Mock
 import polars as pl
 import pytest
 
-from modules.base.systems.military.military_system import DEFAULT_MOVE_MINUTES, MovementDurationPolicy
+from modules.base.systems.military.military_system import (
+    DEFAULT_MOVE_MINUTES,
+    MovementDurationPolicy,
+)
 from modules.base.systems.military.region_travel_time import RegionTravelTime
 
 

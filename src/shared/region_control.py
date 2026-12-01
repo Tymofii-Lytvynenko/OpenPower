@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-
 # _tag normalizes occupation statuses to uppercase before this filter runs.
 _INACTIVE_OCCUPATION_STATUSES = frozenset({"ENDED", "CANCELLED", "INACTIVE"})
 

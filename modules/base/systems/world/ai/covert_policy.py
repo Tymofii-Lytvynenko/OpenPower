@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
 import json
 import math
+from collections.abc import Mapping
 from typing import Any
 
 import polars as pl
 
-from modules.base.systems.world.ai.common import country_frame
 from modules.base.systems.military.covert_mission_profiles import MISSION_PROFILES
 from modules.base.systems.military.covert_policy import skill_profile
+from modules.base.systems.world.ai.common import country_frame
 from src.core.ai_framework import AITableContext, empty_candidates
 from src.shared.actions import (
     ActionCreateCovertCell,
@@ -17,7 +17,6 @@ from src.shared.actions import (
     ActionTrainCovertCell,
     GameAction,
 )
-
 
 _ACTIVE_MISSION_STATES = frozenset({"preparation", "executing", "cleanup"})
 _MISSION_TYPE = "civilian_espionage"

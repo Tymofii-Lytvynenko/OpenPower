@@ -1,4 +1,5 @@
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from src.engine.simulator import Engine
 from src.shared.actions import ActionSetPaused
@@ -78,6 +79,7 @@ def test_real_time_system_replay_and_runtime_restore(frame, seed, commands):
 
 import pytest
 from hypothesis import settings
+
 from tests.property.strategies.world_state import world_states
 
 

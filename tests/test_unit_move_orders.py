@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import polars as pl
 
 from src.client.controllers.unit_move_orders import UnitMoveOrders
-from src.shared.actions import ActionMoveUnit, ActionInvadeTerritory
+from src.shared.actions import ActionInvadeTerritory, ActionMoveUnit
 from src.shared.state import GameState
 
 
@@ -77,7 +77,9 @@ def test_changed_controller_or_unit_removal_cannot_dispatch_stale_intent():
 
 
 def test_map_controller_routes_a_move_through_confirmation_before_dispatch():
-    from src.client.controllers.unit_interaction_controller import UnitInteractionController
+    from src.client.controllers.unit_interaction_controller import (
+        UnitInteractionController,
+    )
     _, client, _, orders = setup_orders()
     controller = UnitInteractionController(None, None, client, on_move_requested=orders.request)
     controller.move_units_to_target({"one"}, 2, 52, 21)

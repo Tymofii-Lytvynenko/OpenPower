@@ -4,7 +4,10 @@ from unittest.mock import Mock
 
 import src.client.ui.panels.politics.relations_panel as relations_module
 from src.client.ui.panels.politics.relations_panel import RelationsPanel
-from src.client.ui.panels.politics.relations_presenter import RelationCountryOption, RelationPairView
+from src.client.ui.panels.politics.relations_presenter import (
+    RelationCountryOption,
+    RelationPairView,
+)
 
 
 def countries():

@@ -2,7 +2,10 @@ from types import SimpleNamespace
 
 import polars as pl
 
-from src.client.ui.panels.military.production_snapshot import capacity_ratio, working_age_population
+from src.client.ui.panels.military.production_snapshot import (
+    capacity_ratio,
+    working_age_population,
+)
 
 
 def test_capacity_uses_country_orders_and_clamps_allocation():

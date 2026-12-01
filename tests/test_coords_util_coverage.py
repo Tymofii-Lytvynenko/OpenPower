@@ -7,7 +7,6 @@ from src.client.utils.coords_util import (
     calculate_centroid,
     image_to_world,
 )
-from src.core.map.geo import GeoCoordinate
 
 
 def test_image_to_world_flips_vertical_axis_and_returns_floats() -> None:

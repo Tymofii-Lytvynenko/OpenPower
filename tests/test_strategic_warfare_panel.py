@@ -8,11 +8,11 @@ import pytest
 
 from modules.base.schema import ensure_base_tables
 from src.client.ui.panels.military.presenter import MilitaryPresenter
+from src.client.ui.panels.military.strategic_plan import StrategicPlan
 from src.client.ui.panels.military.strategic_planner import StrategicPlanner
 from src.client.ui.panels.military.strategic_warfare_panel import StrategicWarfarePanel
 from src.shared.actions import ActionProduceStrategicWeapon
 from src.shared.state import GameState
-from src.client.ui.panels.military.strategic_plan import StrategicPlan
 
 
 def _strategic_ui_state() -> GameState:

@@ -14,13 +14,13 @@ from modules.base.systems.economy.consumption_fast_path import (
 from modules.base.systems.economy.internal_economy_system import InternalEconomySystem
 from modules.base.systems.economy.trade_system import TradeSystem
 from src.shared.economy_meta import RESOURCE_MAPPING, get_resource_meta
+from src.shared.events import EventRealSecond
+from src.shared.frames import ensure_sorted
 from src.shared.numeric import (
     stable_group_sum,
     stable_group_sums,
     stable_nonnegative_row_totals,
 )
-from src.shared.frames import ensure_sorted
-from src.shared.events import EventRealSecond
 from src.shared.state import GameState
 
 

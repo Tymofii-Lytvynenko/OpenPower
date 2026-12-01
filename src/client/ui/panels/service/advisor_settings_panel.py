@@ -1,22 +1,23 @@
 from __future__ import annotations
-import polars as pl
-from src.client.ui.core.panel_close_intent import PanelCloseIntent
 
-from src.client.ui.core.containers import WindowManager
-from src.client.ui.core.gml_widgets import GMLWidgets
-from src.client.ui.core.instrumented_imgui import imgui
-from src.client.ui.core.panel_context import PanelRenderContext
+import polars as pl
+
 from src.client.ui.components.shared.dirty_close_confirmation import (
     CloseDecision,
     DirtyCloseConfirmation,
     SaveConfirmationPreferences,
 )
+from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.gml_widgets import GMLWidgets
+from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.core.panel_close_intent import PanelCloseIntent
+from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.core.theme import GAMETHEME
 from src.shared.actions import ActionUpdateAdvisorSettings
 from src.shared.advisor_settings import (
     ADVISOR_DOMAINS,
-    ADVISOR_STATUS_COLUMNS,
     ADVISOR_MODES,
+    ADVISOR_STATUS_COLUMNS,
     mode_from_preferences,
     preferences_from_modes,
 )
@@ -88,7 +89,10 @@ class AdvisorSettingsPanel:
         return True
 
     def _render_apply_button(self, state, context: PanelRenderContext, player_country: str) -> None:
-        from src.client.ui.layouts.gml_layout import suspend_gml_layout, resume_gml_layout
+        from src.client.ui.layouts.gml_layout import (
+            resume_gml_layout,
+            suspend_gml_layout,
+        )
 
         # The source title frame is wider than its 268px window, placing Apply
         # outside the clipped ImGui window. Keep it in the title-side corner of

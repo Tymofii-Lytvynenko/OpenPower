@@ -6,6 +6,7 @@ from typing import Any, Mapping
 
 import arcade
 import numpy as np
+
 from src.client.ui.core.instrumented_imgui import imgui
 
 

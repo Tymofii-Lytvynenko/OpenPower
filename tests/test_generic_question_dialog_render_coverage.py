@@ -2,7 +2,9 @@ from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
 
 from src.client.ui.components.shared import generic_question_dialog as question_module
-from src.client.ui.components.shared.generic_question_dialog import GenericQuestionDialog
+from src.client.ui.components.shared.generic_question_dialog import (
+    GenericQuestionDialog,
+)
 
 
 def _install_render_surface(

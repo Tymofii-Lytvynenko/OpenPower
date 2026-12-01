@@ -6,8 +6,12 @@ from unittest.mock import patch
 import polars as pl
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.military.strategic_warfare_system import StrategicWarfareSystem
-from modules.base.systems.world.ai.strategic_warfare_policy import StrategicWarfarePolicy
+from modules.base.systems.military.strategic_warfare_system import (
+    StrategicWarfareSystem,
+)
+from modules.base.systems.world.ai.strategic_warfare_policy import (
+    StrategicWarfarePolicy,
+)
 from src.core.ai_framework import AITableContext, DeclarativeAIFramework
 from src.shared.actions import ActionLaunchStrategicStrike
 from src.shared.state import GameState

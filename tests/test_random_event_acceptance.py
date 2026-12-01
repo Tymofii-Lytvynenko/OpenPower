@@ -9,7 +9,10 @@ from modules.base.systems.economy.economic_health_system import EconomicHealthSy
 from modules.base.systems.economy.internal_economy_system import InternalEconomySystem
 from modules.base.systems.politics.politics_system import PoliticsSystem
 from modules.base.systems.world.infrastructure_system import InfrastructureSystem
-from modules.base.systems.world.random_event_policy import EVENT_DEFINITIONS, effect_records
+from modules.base.systems.world.random_event_policy import (
+    EVENT_DEFINITIONS,
+    effect_records,
+)
 
 
 def test_every_declared_effect_category_has_an_authoritative_domain_consumer():

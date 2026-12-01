@@ -4,7 +4,9 @@ from unittest.mock import Mock
 import pytest
 
 import src.client.ui.panels.service.history_event_marker_layer as marker_module
-from src.client.ui.panels.service.history_event_marker_layer import HistoryEventMarkerLayer
+from src.client.ui.panels.service.history_event_marker_layer import (
+    HistoryEventMarkerLayer,
+)
 
 
 def test_markers_filter_events_merge_nearby_minutes_and_place_separate_groups():

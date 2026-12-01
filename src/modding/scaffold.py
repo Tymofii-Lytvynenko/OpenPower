@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-
 MOD_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
 

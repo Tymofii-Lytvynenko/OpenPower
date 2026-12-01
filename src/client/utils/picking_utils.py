@@ -1,6 +1,6 @@
-import numpy as np
 from typing import Optional
-import arcade
+
+import numpy as np
 
 from src.core.map.geo import EquirectangularProjection
 

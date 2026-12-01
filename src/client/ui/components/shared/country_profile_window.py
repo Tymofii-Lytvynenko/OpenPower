@@ -15,7 +15,6 @@ from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.panels.shared.panel_data import resolve_country_name
 
-
 _GML_METRIC_SLOTS = {
     "economic": "Economic",
     "political": "Politic",

@@ -6,8 +6,6 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-import polars as pl
-
 from src.shared.treaties import normalize_country_tags
 
 

@@ -6,7 +6,6 @@ import pytest
 
 from src.shared.actions import ActionSetGameSpeed
 
-
 _MODULE_NAME = "src.simulation.actions"
 if _MODULE_NAME in sys.modules:
     simulation_actions = sys.modules[_MODULE_NAME]

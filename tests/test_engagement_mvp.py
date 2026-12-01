@@ -4,9 +4,9 @@ import polars as pl
 
 from modules.base.systems.military.combat_system import CombatSystem
 from modules.base.systems.military.military_system import MilitarySystem, UnitFactory
+from src.core.map.engagement_geometry import ENGAGEMENT_RADIUS_KM, distance_to_zone_km
 from src.core.map.geo import GeoCoordinate
 from src.shared.actions import ActionAttackUnit, ActionMoveUnit
-from src.core.map.engagement_geometry import ENGAGEMENT_RADIUS_KM, distance_to_zone_km
 from src.shared.state import GameState
 
 

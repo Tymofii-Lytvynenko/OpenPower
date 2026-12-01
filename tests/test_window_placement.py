@@ -1,5 +1,6 @@
 from unittest.mock import Mock
 
+from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.window_placement import (
     WindowPlacement,
     WindowPlacementPolicy,
@@ -13,7 +14,6 @@ from src.client.ui.core.window_placement_registry import (
     WindowPlacementRegistry,
     WindowPlacementUpdate,
 )
-from src.client.ui.core.containers import WindowManager
 
 
 def test_centered_window_is_viewport_relative_even_when_oversized():

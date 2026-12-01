@@ -3,8 +3,8 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Callable, Optional
 
-from src.core.paths import resolve_region_map_path
 from src.core.map_data import RegionMapData
+from src.core.paths import resolve_region_map_path
 from src.engine.command_pipeline import CommandPipeline
 from src.engine.journal import DomainEventJournal
 from src.engine.mod_manager import ModManager

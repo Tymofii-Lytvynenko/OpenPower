@@ -28,7 +28,6 @@ from src.shared.determinism import DeterministicRuntime
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 
-
 _ALLOWED_RECOMMENDATION_ACTIONS = frozenset({
     ActionBuildUnit,
     ActionBuyMarketUnit,

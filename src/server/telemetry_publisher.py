@@ -1,6 +1,7 @@
 """Non-blocking server telemetry publication."""
 from queue import Full
 from time import monotonic
+
 from src.core.telemetry.memory import sample_memory
 
 

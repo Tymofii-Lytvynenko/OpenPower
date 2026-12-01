@@ -19,7 +19,6 @@ from modules.base.systems.military.capability_system import (
 )
 from src.shared.state import GameState
 
-
 _UNIT_COUNT = 50_000
 _DESIGN_COUNT = 10_000
 _CHANGED_COUNT = _UNIT_COUNT // 20

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import polars as pl
-import pytest
 
 from modules.base.systems.politics import government_form_policy as policy
 from src.shared.actions import ActionSetGovernmentForm

@@ -1,7 +1,6 @@
 import csv
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 COUNTRY_DATA = ROOT / "modules/base/data/countries"
 SUPPLEMENT_PATH = COUNTRY_DATA / "countries_poverty_national_supplement_2001.tsv"

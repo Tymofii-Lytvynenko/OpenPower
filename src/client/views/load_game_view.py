@@ -1,10 +1,10 @@
 import arcade
 
-from src.client.views.base_view import BaseImGuiView
-from src.client.ui.core.composer import UIComposer
-from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.components.shared.generic_message_dialog import GenericMessageDialog
 from src.client.ui.components.shared.save_game_dialog import SaveGameDialog
+from src.client.ui.core.composer import UIComposer
+from src.client.ui.core.theme import GAMETHEME
+from src.client.views.base_view import BaseImGuiView
 from src.core.saves import list_available_saves
 from src.shared.config import GameConfig
 

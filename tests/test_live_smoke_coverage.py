@@ -1,16 +1,14 @@
-from contextlib import contextmanager
-from pathlib import Path
-from types import ModuleType, SimpleNamespace
-from unittest.mock import Mock
-from uuid import UUID
 import json
 import os
 import sys
+from contextlib import contextmanager
+from types import ModuleType, SimpleNamespace
+from unittest.mock import Mock
+from uuid import UUID
 
 import pytest
 
 from src.client.ui.testing import live_smoke
-
 
 SMOKE_PREFIX = "00000000-0000-0000-0000-000000000123"
 

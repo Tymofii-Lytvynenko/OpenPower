@@ -6,7 +6,6 @@ from typing import Any
 
 import polars as pl
 
-from modules.base.systems.politics.political_effect_policy import aggregate_political_effects
 from modules.base.systems.military.authority_policy import player_controls_country
 from modules.base.systems.military.readiness_policy import (
     READINESS_FORTIFIED,
@@ -15,8 +14,10 @@ from modules.base.systems.military.readiness_policy import (
     READINESS_STATUSES,
     ReadinessPolicy,
 )
-from src.shared.actions import ActionSetUnitReadiness
-from src.shared.actions import ActionMoveUnit
+from modules.base.systems.politics.political_effect_policy import (
+    aggregate_political_effects,
+)
+from src.shared.actions import ActionMoveUnit, ActionSetUnitReadiness
 from src.shared.events import (
     EventUnitReadinessCanceled,
     EventUnitReadinessCompleted,
@@ -25,7 +26,6 @@ from src.shared.events import (
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 from src.shared.system_state import SYSTEM_STATE_HELPER
-
 
 TRANSITIONS_TABLE = "unit_readiness_transitions"
 PENDING_TABLE = "unit_pending_orders"

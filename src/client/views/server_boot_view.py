@@ -1,9 +1,7 @@
-import arcade
-from src.client.ui.core.instrumented_imgui import imgui
-
-from src.client.views.base_view import BaseImGuiView
 from src.client.ui.core.composer import UIComposer
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
+from src.client.views.base_view import BaseImGuiView
 
 
 class ServerBootView(BaseImGuiView):

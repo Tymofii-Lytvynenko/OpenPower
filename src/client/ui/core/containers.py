@@ -1,19 +1,20 @@
 from contextlib import contextmanager
 from typing import Literal
+
 from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.core.popup_containers import PopupManager
 from src.client.ui.core.testability import active_telemetry
 from src.client.ui.core.ui_anchor_registry import UIAnchorRegistry
+from src.client.ui.core.window_lifecycle import WindowLifecycle
 from src.client.ui.core.window_placement import (
     WindowPlacement,
     WindowPlacementPolicy,
 )
-from src.client.ui.core.window_lifecycle import WindowLifecycle
-from src.client.ui.core.window_setup import WindowRequest, WindowSetupPolicy
-from src.client.ui.core.popup_containers import PopupManager
 from src.client.ui.core.window_placement_registry import (
     WindowPlacementRegistry,
     WindowPlacementUpdate,
 )
+from src.client.ui.core.window_setup import WindowRequest, WindowSetupPolicy
 from src.client.ui.layouts.gml_layout import gml_style, resolve_gml_layout
 
 

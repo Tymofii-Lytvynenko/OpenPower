@@ -6,7 +6,6 @@ from dataclasses import replace
 import polars as pl
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
 from modules.base.systems.politics.political_crisis_policy import (
     _decode_path_records,
     _decode_records,
@@ -18,6 +17,9 @@ from modules.base.systems.politics.political_crisis_policy import (
     evaluate_crisis_transitions,
     normalize_crisis_rules,
     normalize_regime_change_paths,
+)
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
 )
 from src.shared.actions import ActionResolvePoliticalCrisis
 from src.shared.events import EventGovernmentFormChanged
@@ -117,7 +119,9 @@ def test_unauthorized_expired_and_invalid_effect_actions_are_rejected_without_ga
 
 
 def test_regime_paths_are_normalized_deterministically_and_bound_effects() -> None:
-    from modules.base.systems.politics.political_crisis_policy import normalize_regime_change_paths
+    from modules.base.systems.politics.political_crisis_policy import (
+        normalize_regime_change_paths,
+    )
 
     rules = _paths()
     rules[0]["outcome"]["approval_delta"] = 1_000.0

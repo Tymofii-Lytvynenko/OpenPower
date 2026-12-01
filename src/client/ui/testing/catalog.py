@@ -4,7 +4,6 @@ from __future__ import annotations
 from src.client.ui.components.hud.panel_manager import PanelManager
 from src.client.ui.layouts.game_panel_registry import build_game_panel_specs
 
-
 EXTRA_SURFACES = (
     "game-hud", "battle-map", "map-information", "map-legend", "map-mode-navigation", "mini-map", "mini-map-tutorial", "unit-movement", "editor-hud", "map-context", "unit-context", "unit-details", "main-menu", "new-game-selection", "freeplay-core-loop",
     "loading-error-load", "loading-error-new",
@@ -29,14 +28,19 @@ def list_surfaces() -> list[dict]:
 def build_surface(
     name, state, client, context, settings, window, navigation, viewport, fixture=None
 ):
-    from src.client.ui.layouts.game_layout import GameLayout
-    from src.client.ui.layouts.editor_layout import EditorLayout
+    from src.client.ui.components.hud.unit_context_menu import UnitContextMenu
+    from src.client.ui.components.hud.unit_order_targeting_prompt import (
+        UnitOrderTargetingPrompt,
+    )
+    from src.client.ui.components.main_menu_content import (
+        MainMenuContent,
+        build_main_menu_actions,
+    )
+    from src.client.ui.components.settings_content import GameSettingsContent
     from src.client.ui.core.composer import UIComposer
     from src.client.ui.core.theme import GAMETHEME
-    from src.client.ui.components.hud.unit_context_menu import UnitContextMenu
-    from src.client.ui.components.hud.unit_order_targeting_prompt import UnitOrderTargetingPrompt
-    from src.client.ui.components.main_menu_content import MainMenuContent, build_main_menu_actions
-    from src.client.ui.components.settings_content import GameSettingsContent
+    from src.client.ui.layouts.editor_layout import EditorLayout
+    from src.client.ui.layouts.game_layout import GameLayout
     from src.client.ui.panels.unit_details_window import UnitDetailsWindow
 
     normalized = name.lower().replace("_", "-")
@@ -50,7 +54,9 @@ def build_surface(
         )
     if normalized in {"mini-map", "mini-map-tutorial"}:
         from types import SimpleNamespace
+
         import numpy as np
+
         from src.client.ui.components.hud.mini_map import MiniMapPanel
 
         height, width = 180, 360
@@ -103,7 +109,9 @@ def build_surface(
         viewport.set_zoom_fraction = set_zoom
         tutorial = None
         if normalized == "mini-map-tutorial":
-            from src.client.ui.components.guided_tutorial_window import GuidedTutorialWindow
+            from src.client.ui.components.guided_tutorial_window import (
+                GuidedTutorialWindow,
+            )
             tutorial = GuidedTutorialWindow()
             tutorial.open("interface")
         panel = MiniMapPanel(
@@ -119,7 +127,10 @@ def build_surface(
         return draw_mini_map
     if normalized in {"loading-error-load", "loading-error-new"}:
         from types import SimpleNamespace
-        from src.client.ui.components.shared.loading_status_panel import LoadingStatusPanel
+
+        from src.client.ui.components.shared.loading_status_panel import (
+            LoadingStatusPanel,
+        )
         from src.client.views.loading_view import LoadingView
 
         failure_message = (
@@ -163,10 +174,14 @@ def build_surface(
 
         return draw_loading_failure
     if normalized == "unit-movement":
-        from src.client.ui.testing.unit_movement_surface import build_unit_movement_surface
+        from src.client.ui.testing.unit_movement_surface import (
+            build_unit_movement_surface,
+        )
         return build_unit_movement_surface(state, client, context, settings, window, navigation, viewport)
     if normalized == "map-information":
-        from src.client.ui.testing.map_information_surface import build_map_information_surface
+        from src.client.ui.testing.map_information_surface import (
+            build_map_information_surface,
+        )
         return build_map_information_surface(state, client, context.target_tag)
     if normalized == "map-legend":
         from src.client.visualization.map_modes.empire_mode import EmpireMapMode
@@ -249,8 +264,8 @@ def build_surface(
             if normalized == "map-context" and frames == 4:
                 layout.show_context_menu(int(state.globals.get("ui_context_region_id", 1)))
             if normalized == "battle-map":
-                from src.client.ui.core.instrumented_imgui import imgui
                 from src.client.ui.core.containers import WindowManager
+                from src.client.ui.core.instrumented_imgui import imgui
                 size = imgui.get_io().display_size
                 camera.update_matrices(int(size.x), int(size.y))
                 battle_renderer.render(state, reduce_motion=True)
@@ -362,14 +377,23 @@ def build_surface(
         return lambda: dialog.render(*window.get_size())
     if normalized == "new-game-selection":
         from types import SimpleNamespace
+
         from src.client.services.campaign_selection import (
             filter_playable_countries,
             filter_selectable_countries,
         )
-        from src.client.ui.components.shared.campaign_scenario_selection_window import CampaignScenarioSelectionWindow
-        from src.client.ui.components.shared.country_profile_window import CountryProfileWindow
-        from src.client.ui.components.shared.party_selection_window import PartySelectionWindow
-        from src.client.ui.components.shared.single_player_setup_window import SinglePlayerSetupWindow
+        from src.client.ui.components.shared.campaign_scenario_selection_window import (
+            CampaignScenarioSelectionWindow,
+        )
+        from src.client.ui.components.shared.country_profile_window import (
+            CountryProfileWindow,
+        )
+        from src.client.ui.components.shared.party_selection_window import (
+            PartySelectionWindow,
+        )
+        from src.client.ui.components.shared.single_player_setup_window import (
+            SinglePlayerSetupWindow,
+        )
         from src.client.views.new_game_view import NewGameView
 
         scenarios = state.tables["campaign_scenarios"].to_dicts()

@@ -8,8 +8,8 @@ from src.client.renderers.unit_projection_data import (
     PreparedUnitProjectionData,
     PreparedUnitProjectionRow,
     RegionAnchor,
-    UnitReadinessProjection,
     UnitProjectionRegionIds,
+    UnitReadinessProjection,
 )
 from src.core.map.geo import EquirectangularProjection, GeoCoordinate
 

@@ -1,9 +1,9 @@
 """Client-side telemetry aggregation and asynchronous report export."""
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 import json
 import os
 import platform
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from queue import Empty, Full
 from time import monotonic

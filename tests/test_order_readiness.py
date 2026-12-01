@@ -2,7 +2,11 @@ import unittest
 
 import polars as pl
 
-from modules.base.systems.military.military_system import UNIT_SCHEMA, MilitarySystem, UnitFactory
+from modules.base.systems.military.military_system import (
+    UNIT_SCHEMA,
+    MilitarySystem,
+    UnitFactory,
+)
 from modules.base.systems.military.readiness_policy import ReadinessPolicy
 from modules.base.systems.military.readiness_system import ReadinessSystem
 from src.core.map.geo import GeoCoordinate

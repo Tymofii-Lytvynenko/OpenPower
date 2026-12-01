@@ -1,16 +1,18 @@
-import os
-import sys
-import csv
-import random
 import argparse
+import csv
+import os
+import random
+import sys
+
+import cv2
 import geopandas as gpd
+import numpy as np
 import pandas as pd
+import rtoml
 from rasterio import features
 from rasterio.transform import from_bounds, rowcol
-import numpy as np
-import cv2
 from unidecode import unidecode
-import rtoml
+
 
 # === CONFIG LOADING ===
 def load_config(config_path="utils/mapgen/mapgen.toml"):
@@ -155,7 +157,7 @@ def main():
     parser.add_argument("--reuse-tsv", type=str, help="Path to existing TSV.", default=None)
     args = parser.parse_args()
 
-    print(f"--- Starting Map Generation ---")
+    print("--- Starting Map Generation ---")
 
     # 1. Input Validation
     input_shp = CFG['io']['input_shp']

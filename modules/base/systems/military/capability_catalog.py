@@ -7,8 +7,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from src.shared.military_constants import UNIT_TRAINING_LEVELS, ROLE_ALIASES
-
+from src.shared.military_constants import ROLE_ALIASES, UNIT_TRAINING_LEVELS
 
 CAPABILITY_BOUNDS: dict[str, tuple[float, float]] = {
     "hit_points": (0.0, 10000.0),

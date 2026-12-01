@@ -14,13 +14,12 @@ from src.shared.events import (
     EventNewDay,
     EventOccupationChanged,
     EventTerritoryOwnershipChanged,
-    EventWarExhaustionUpdated,
     EventWarEnded,
+    EventWarExhaustionUpdated,
     EventWarStarted,
 )
 from src.shared.state import GAME_EPOCH, GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-
 
 _EXPANSION_WINDOW = 365 * 1440
 _COALITION_THRESHOLD = 0.6

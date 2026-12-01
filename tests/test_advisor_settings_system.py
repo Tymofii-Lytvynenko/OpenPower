@@ -3,10 +3,13 @@ import pytest
 
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.economy.budget_system import BudgetSystem
+from modules.base.systems.world.advisor_recommendation_system import (
+    AdvisorRecommendationSystem,
+)
 from modules.base.systems.world.advisor_settings_system import AdvisorSettingsSystem
 from modules.base.systems.world.ai_system import AISystem
-from modules.base.systems.world.advisor_recommendation_system import AdvisorRecommendationSystem
 from modules.base.systems.world.bootstrap_system import BootstrapSystem
+from src.engine.simulator import Engine
 from src.shared.actions import (
     ActionBuyMarketUnit,
     ActionRequestDebtContract,
@@ -19,7 +22,6 @@ from src.shared.events import EventNewDay
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 from src.shared.system_state import SYSTEM_STATE_HELPER
-from src.engine.simulator import Engine
 
 
 class _AdvisorDaySignal(ISystem):

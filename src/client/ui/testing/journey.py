@@ -1,8 +1,8 @@
 """A data-only interaction language for AI agents and reusable UI scenarios."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, is_dataclass
 import json
+from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Any, Callable
 

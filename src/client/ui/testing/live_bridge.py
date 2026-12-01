@@ -153,6 +153,7 @@ class LiveUIBridge:
         report["layout_findings"] = analyze_layout(snapshot)
         if report["screenshot"] is not None:
             import cv2
+
             from src.client.ui.testing.overlay import save_overlay
             path = Path(report["screenshot"])
             if frame is not None:

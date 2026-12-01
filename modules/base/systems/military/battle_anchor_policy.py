@@ -8,10 +8,9 @@ decision is made here.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
-
 
 ANCHOR_SOURCES = frozenset({"contact", "region_center"})
 

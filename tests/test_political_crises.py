@@ -6,7 +6,9 @@ import polars as pl
 
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.politics.politics_system import PoliticsSystem
-from src.client.ui.panels.politics.political_overview_presenter import PoliticalOverviewPresenter
+from src.client.ui.panels.politics.political_overview_presenter import (
+    PoliticalOverviewPresenter,
+)
 from src.shared.events import EventNewDay, EventPoliticalCrisisChanged
 from src.shared.state import GameState
 

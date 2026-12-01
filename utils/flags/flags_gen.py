@@ -2,8 +2,8 @@ import argparse
 import io
 from pathlib import Path
 
-import requests
 import pycountry
+import requests
 from PIL import Image
 
 # --- CONFIGURATION ---

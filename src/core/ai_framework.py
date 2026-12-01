@@ -7,7 +7,6 @@ import polars as pl
 
 from src.shared.actions import GameAction
 
-
 DECISION_SCHEMA: dict[str, pl.DataType] = {
     "country_id": pl.Utf8,
     "policy_id": pl.Utf8,

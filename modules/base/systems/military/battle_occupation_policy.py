@@ -13,7 +13,6 @@ from modules.base.systems.military.combat_round_resolver import (
 )
 from modules.base.systems.military.war_index import WarIndex
 
-
 UNCLAIMED_TAGS = {"", "None"}
 
 

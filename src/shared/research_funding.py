@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 import math
-
+from collections.abc import Iterable, Mapping
 
 RESEARCH_CATEGORY_FUNDING_GROUP = ("ground", "air", "naval", "strategic")
 STRATEGIC_PROGRAM_FUNDING_GROUP = (

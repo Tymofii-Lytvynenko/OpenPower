@@ -1,7 +1,7 @@
 import polars as pl
-from src.client.ui.core.instrumented_imgui import imgui
 
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.panels.politics.recognition_presenter import RecognitionPresenter

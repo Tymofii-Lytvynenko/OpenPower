@@ -4,8 +4,8 @@ import unittest
 
 import polars as pl
 
-from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
 from modules.base.schema import ensure_base_tables
+from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
 from src.shared.actions import ActionCreateTreaty, ActionJoinTreaty, ActionRespondTreaty
 from src.shared.state import GameState
 

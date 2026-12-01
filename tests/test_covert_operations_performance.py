@@ -9,7 +9,9 @@ import polars as pl
 import pytest
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.military.covert_operations_system import CovertOperationsSystem
+from modules.base.systems.military.covert_operations_system import (
+    CovertOperationsSystem,
+)
 from modules.base.systems.military.military_system import MovementDurationPolicy
 from modules.base.systems.military.route_policy import MilitaryRoutePlanner
 from src.shared.actions import ActionCreateCovertCell

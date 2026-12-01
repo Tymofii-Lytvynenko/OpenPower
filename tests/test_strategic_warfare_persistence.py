@@ -3,14 +3,15 @@ from __future__ import annotations
 import polars as pl
 
 from modules.base.schema import build_base_schema_registry, ensure_base_tables
-from modules.base.systems.military.strategic_warfare_system import StrategicWarfareSystem
+from modules.base.systems.military.strategic_warfare_system import (
+    StrategicWarfareSystem,
+)
 from src.server.io.data_load_manager import DataLoader
 from src.server.io.save_writer import SaveWriter
 from src.shared.actions import ActionLaunchStrategicStrike, ActionProduceStrategicWeapon
 from src.shared.config import GameConfig
 from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
 from src.shared.state import GameState
-
 
 _PERSISTED_WARFARE_TABLES = (
     "strategic_weapons",

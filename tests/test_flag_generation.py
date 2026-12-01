@@ -5,7 +5,12 @@ from unittest.mock import Mock
 from PIL import Image
 
 from src.core.paths import ProjectPaths
-from utils.flags.flags_gen import CDN_URL_TEMPLATE, OUTPUT_DIR, TARGET_SIZE, FlagProcessor
+from utils.flags.flags_gen import (
+    CDN_URL_TEMPLATE,
+    OUTPUT_DIR,
+    TARGET_SIZE,
+    FlagProcessor,
+)
 
 
 def test_generator_defaults_to_runtime_path_and_maps_kosovo(tmp_path):

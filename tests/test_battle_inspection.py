@@ -11,8 +11,14 @@ from src.client.ui.components.shared.battle_summary_dialog import (
     _combat_side,
     _outcome_for_side,
 )
-from src.client.ui.panels.military.battle_force_cards import _merge_force_losses, _posture_counts
-from src.client.ui.panels.military.battle_inspection import BattleInspection, category_counts
+from src.client.ui.panels.military.battle_force_cards import (
+    _merge_force_losses,
+    _posture_counts,
+)
+from src.client.ui.panels.military.battle_inspection import (
+    BattleInspection,
+    category_counts,
+)
 from src.shared.state import GameState
 
 
@@ -146,8 +152,10 @@ def test_battle_summary_uses_source_side_order_and_only_complete_category_losses
 def test_game_view_routes_an_empty_map_click_to_the_drawn_battle():
     from types import SimpleNamespace
     from unittest.mock import Mock
-    from src.client.views.game_view import GameView
+
     import arcade
+
+    from src.client.views.game_view import GameView
 
     interactions = SimpleNamespace(on_mouse_release=Mock(return_value=False), clear_selection=Mock())
     layout = SimpleNamespace(select_battle_at=Mock(return_value=True))

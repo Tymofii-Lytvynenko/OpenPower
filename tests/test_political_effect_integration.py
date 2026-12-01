@@ -7,12 +7,13 @@ from modules.base.systems.demographics.migration_system import MigrationSystem
 from modules.base.systems.economy.budget_system import BudgetSystem
 from modules.base.systems.economy.internal_economy_system import InternalEconomySystem
 from modules.base.systems.military.readiness_system import ReadinessSystem
-from modules.base.systems.politics.political_effect_policy import aggregate_political_effects
+from modules.base.systems.politics.political_effect_policy import (
+    aggregate_political_effects,
+)
 from modules.base.systems.politics.politics_system import PoliticsSystem
 from src.shared.actions import ActionSetUnitReadiness
 from src.shared.events import EventNewDay, EventRealSecond
 from src.shared.state import GameState
-
 
 SECONDS_PER_GAME_YEAR = 365.25 * 24 * 60 * 60
 

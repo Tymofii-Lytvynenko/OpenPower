@@ -5,7 +5,10 @@ from types import SimpleNamespace
 
 import polars as pl
 
-from src.client.ui.panels.shared.panel_data import resolve_country_name, resolve_region_name
+from src.client.ui.panels.shared.panel_data import (
+    resolve_country_name,
+    resolve_region_name,
+)
 from src.shared.geo_names import get_geo_name_resolver, normalize_geo_language_code
 
 

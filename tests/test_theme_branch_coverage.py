@@ -1,7 +1,5 @@
 from types import SimpleNamespace
 
-import pytest
-
 from src.client.ui.core import theme as theme_module
 from src.client.ui.core.theme import UIColors, UITheme, with_alpha
 

@@ -1,7 +1,10 @@
 from dataclasses import dataclass
 
 from src.client.ui.core.instrumented_imgui import imgui
-from src.client.ui.core.window_placement import WindowPlacement, resolve_window_placement
+from src.client.ui.core.window_placement import (
+    WindowPlacement,
+    resolve_window_placement,
+)
 
 
 @dataclass(frozen=True, slots=True)

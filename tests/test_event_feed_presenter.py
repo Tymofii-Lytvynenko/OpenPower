@@ -1,6 +1,6 @@
-from types import SimpleNamespace
 import json
 import unittest
+from types import SimpleNamespace
 
 import polars as pl
 

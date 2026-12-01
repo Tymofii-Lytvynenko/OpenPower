@@ -30,8 +30,8 @@ from src.core.ai_framework import (
     DeclarativeAIFramework,
     empty_decision_frame,
 )
-from src.shared.events import EventNewDay
 from src.shared.advisor_settings import ADVISOR_STATUS_COLUMNS
+from src.shared.events import EventNewDay
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER

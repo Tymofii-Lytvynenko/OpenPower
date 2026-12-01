@@ -1,11 +1,11 @@
-import unittest
 import tempfile
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.shared.config import GameConfig
 from src.engine.mod_manager import ModManager
+from src.shared.config import GameConfig
 from src.shared.mod_api import mod
 from src.shared.mods import ModManifest, validate_engine_compatibility
 from src.shared.system_interfaces import SystemAccess

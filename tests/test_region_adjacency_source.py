@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import polars as pl
 from PIL import Image
 
 from src.core.region_adjacency import REGION_ADJACENCY_SCHEMA, RegionAdjacencyBuilder

@@ -5,7 +5,11 @@ from unittest.mock import patch
 
 import polars as pl
 
-from modules.base.systems.military.military_system import UNIT_SCHEMA, MilitarySystem, UnitFactory
+from modules.base.systems.military.military_system import (
+    UNIT_SCHEMA,
+    MilitarySystem,
+    UnitFactory,
+)
 from modules.base.systems.military.route_policy import MilitaryRoutePlanner
 from src.core.map.geo import GeoCoordinate
 from src.shared.actions import ActionDispatchUnitDeployment, ActionMoveUnit

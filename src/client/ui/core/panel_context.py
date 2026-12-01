@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Optional, Protocol, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable, Optional, Protocol
 
-from src.client.ui.components.shared.dirty_close_confirmation import SaveConfirmationPreferences
+from src.client.ui.components.shared.dirty_close_confirmation import (
+    SaveConfirmationPreferences,
+)
 
 if TYPE_CHECKING:
     from src.client.services.network_client_service import NetworkClient

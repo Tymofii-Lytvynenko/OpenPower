@@ -10,7 +10,6 @@ from src.client.ui.layouts.gml_layout import gml_child_frame
 from src.client.ui.layouts.gml_rows import gml_row
 from src.client.ui.panels.service.campaign_presenter import CampaignPresenter
 
-
 _TERMINAL_OUTCOMES = frozenset({"victory", "defeat", "draw"})
 _RESULT_OBJECTIVE_STATES = frozenset({"completed", "failed", "expired"})
 

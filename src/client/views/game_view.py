@@ -1,26 +1,29 @@
 from contextlib import nullcontext
 from time import perf_counter_ns
-import arcade
-from src.core.paths import resolve_region_map_path
-from src.shared.config import GameConfig
-from src.client.services.network_client_service import NetworkClient
-from src.client.views.base_view import BaseImGuiView
 from typing import Optional
 
-from src.client.renderers.map_renderer import MapRenderer, renderer_matches_map
-from src.client.renderers.unit_renderer import UnitRenderer
-from src.client.renderers.event_renderer import EventRenderer
-from src.client.renderers.battle_effect_renderer import BattleEffectRenderer
-from src.client.ui.components.hud.unit_context_menu import UnitContextMenu
-from src.client.ui.components.hud.unit_order_targeting_prompt import UnitOrderTargetingPrompt
-from src.client.ui.core.instrumented_imgui import imgui
-from src.client.ui.layouts.game_layout import GameLayout
-from src.client.ui.panels.unit_details_window import UnitDetailsWindow
-from src.client.ui.panels.military.map_information_windows import MapInformationWindows
+import arcade
+
 from src.client.controllers.camera_controller import CameraController
 from src.client.controllers.unit_interaction_controller import UnitInteractionController
 from src.client.controllers.viewport_controller import ViewportController
+from src.client.renderers.battle_effect_renderer import BattleEffectRenderer
+from src.client.renderers.event_renderer import EventRenderer
+from src.client.renderers.map_renderer import MapRenderer, renderer_matches_map
+from src.client.renderers.unit_renderer import UnitRenderer
+from src.client.services.network_client_service import NetworkClient
+from src.client.ui.components.hud.unit_context_menu import UnitContextMenu
+from src.client.ui.components.hud.unit_order_targeting_prompt import (
+    UnitOrderTargetingPrompt,
+)
+from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.layouts.game_layout import GameLayout
+from src.client.ui.panels.military.map_information_windows import MapInformationWindows
+from src.client.ui.panels.unit_details_window import UnitDetailsWindow
+from src.client.views.base_view import BaseImGuiView
+from src.core.paths import resolve_region_map_path
 from src.shared.actions import ActionDispatchUnitDeployment
+from src.shared.config import GameConfig
 
 
 class GameView(BaseImGuiView):
@@ -318,7 +321,10 @@ class GameView(BaseImGuiView):
         if cache_key == self._visible_owners_cache_key and self._visible_owners_cache is not None:
             return self._visible_owners_cache
 
-        from src.client.utils.diplomacy_utils import get_military_allies, get_military_enemies
+        from src.client.utils.diplomacy_utils import (
+            get_military_allies,
+            get_military_enemies,
+        )
 
         visible = (
             {active_country}

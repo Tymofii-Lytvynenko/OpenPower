@@ -6,7 +6,9 @@ from typing import List
 # We import the package itself to find its installation path
 import imgui_bundle
 from imgui_bundle import icons_fontawesome_6
+
 from src.client.ui.core.instrumented_imgui import imgui
+
 
 class FontLoader:
     """

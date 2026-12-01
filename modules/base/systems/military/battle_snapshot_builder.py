@@ -8,7 +8,9 @@ from typing import Any
 import polars as pl
 
 from modules.base.systems.military.battle_anchor_policy import BattleAnchor
-from modules.base.systems.military.battle_change_detection import battle_snapshot_changed
+from modules.base.systems.military.battle_change_detection import (
+    battle_snapshot_changed,
+)
 from modules.base.systems.military.combat_round_resolver import normalize_country_tag
 from modules.base.systems.military.readiness_policy import ReadinessPolicy
 from modules.base.systems.military.war_index import ConflictContext

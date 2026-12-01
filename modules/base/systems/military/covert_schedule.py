@@ -21,7 +21,6 @@ from src.shared.actions import (
 )
 from src.shared.events import EventNewDay, EventRealSecond, EventUnitReadinessStarted
 
-
 _REQUIRED_TABLES = frozenset(
     {
         "covert_cells",

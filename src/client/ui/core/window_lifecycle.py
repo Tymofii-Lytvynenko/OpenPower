@@ -1,11 +1,12 @@
-from contextlib import ExitStack, contextmanager
-from collections.abc import Callable
-from dataclasses import dataclass
 import sys
+from collections.abc import Callable
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.testability import semantic_region
+from src.client.ui.core.window_setup import WindowRequest, WindowSetup
 from src.client.ui.layouts.gml_layout import (
     GMLLayoutSession,
     GMLWindowLayout,
@@ -14,8 +15,6 @@ from src.client.ui.layouts.gml_layout import (
     render_gml_title,
     use_gml_layout,
 )
-from src.client.ui.core.window_setup import WindowRequest, WindowSetup
-
 
 _GML_WINDOW_SETTINGS_REVISION = "v2"
 

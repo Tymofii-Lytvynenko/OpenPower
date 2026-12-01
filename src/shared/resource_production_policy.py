@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import polars as pl
 
 from src.shared.economy_meta import RESOURCE_MAPPING
-
 
 PRODUCTION_INCREASE_PERCENTAGES = (1, 2, 5, 10, 25)
 

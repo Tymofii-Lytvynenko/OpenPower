@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from src.shared.economy_meta import RESOURCE_MAPPING
 
-
 MISSION_CATEGORY_OPTIONS = (
     ("espionage", "Espionage"),
     ("sabotage", "Sabotage"),

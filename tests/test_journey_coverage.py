@@ -1,6 +1,4 @@
-import json
 from dataclasses import dataclass
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
@@ -21,7 +19,6 @@ from src.client.ui.testing.journey import (
     run_steps,
 )
 from src.shared.actions import ActionOfferPeace
-
 
 RECT = {"x": 10.0, "y": 20.0, "width": 30.0, "height": 15.0}
 

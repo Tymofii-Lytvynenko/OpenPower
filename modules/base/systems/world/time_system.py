@@ -1,11 +1,19 @@
 from datetime import timedelta
 from typing import Any, Dict, List, Mapping
 
-from src.shared.system_interfaces import ICheckpointedSystem, ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_CHECKPOINT, export_declared_checkpoint_state
-from src.shared.state import GameState, GAME_EPOCH
 from src.shared.actions import ActionSetGameSpeed, ActionSetPaused
 from src.shared.events import EventNewDay, EventNewHour, EventRealSecond
+from src.shared.state import GAME_EPOCH, GameState
+from src.shared.system_interfaces import (
+    ICheckpointedSystem,
+    ISystem,
+    SystemAccess,
+    SystemPhase,
+)
+from src.shared.system_state import (
+    SYSTEM_STATE_CHECKPOINT,
+    export_declared_checkpoint_state,
+)
 
 
 class TimeSystem(ISystem, ICheckpointedSystem):

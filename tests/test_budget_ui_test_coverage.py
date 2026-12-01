@@ -2,8 +2,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import pytest
-
 from src.client.ui.testing import budget as budget_module
 from src.shared.actions import ActionUpdateBudget
 

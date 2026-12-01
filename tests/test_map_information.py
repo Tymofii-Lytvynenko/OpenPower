@@ -3,10 +3,13 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 
-from src.client.ui.panels.military.map_information import selected_unit_composition, region_control
+from src.client.ui.layouts.gml_layout import GMLLayoutSession, get_gml_layout
+from src.client.ui.panels.military.map_information import (
+    region_control,
+    selected_unit_composition,
+)
 from src.client.ui.panels.military.map_information_windows import MapInformationWindows
 from src.client.ui.panels.shared.unit_categories import unit_category
-from src.client.ui.layouts.gml_layout import get_gml_layout, GMLLayoutSession
 
 
 def world(unit_type="infantry", equipment_quantity=9, owner="UKR"):
@@ -55,8 +58,11 @@ def test_region_political_owner_and_military_controller_are_separate():
 
 
 def test_passive_role_metadata_matches_authoritative_catalog_categories():
-    from modules.base.systems.military.capability_catalog import DEFAULT_ROLE_PROFILES, ROLE_ALIASES
     from modules.base.systems.military.battle_public_counts import battle_unit_category
+    from modules.base.systems.military.capability_catalog import (
+        DEFAULT_ROLE_PROFILES,
+        ROLE_ALIASES,
+    )
     for role in (*DEFAULT_ROLE_PROFILES, *ROLE_ALIASES):
         authoritative = battle_unit_category(role)
         # The map composition has four visible slots; nuclear X is source-hidden.

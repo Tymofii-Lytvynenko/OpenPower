@@ -7,7 +7,6 @@ from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.layouts.gml_layout import active_gml_layout, get_gml_layout
 
-
 _GML_TEMPLATE = "History_Tooltip_Window"
 _MARKER_SIZE = 7.0
 _MARKER_INFO_OFFSET_Y = 16.0

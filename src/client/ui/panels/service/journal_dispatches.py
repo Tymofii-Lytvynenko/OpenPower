@@ -1,7 +1,9 @@
 """Build actionable inbox entries from persisted domain facts."""
 from __future__ import annotations
 
-from src.client.ui.panels.service.region_control_dispatches import region_control_dispatches
+from src.client.ui.panels.service.region_control_dispatches import (
+    region_control_dispatches,
+)
 
 
 def journal_dispatches(

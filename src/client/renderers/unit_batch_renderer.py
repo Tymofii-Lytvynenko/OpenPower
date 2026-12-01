@@ -8,7 +8,6 @@ import numpy as np
 from src.client.renderers.unit_flag_atlas import UnitFlagAtlas
 from src.client.renderers.unit_projection import ProjectedUnit
 
-
 UNIT_BATCH_VERTEX_SHADER = """
 #version 330
 

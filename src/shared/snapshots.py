@@ -12,7 +12,6 @@ from src.shared.determinism import DeterminismState
 from src.shared.events import JournalState
 from src.shared.state import GameState, TimeData
 
-
 SNAPSHOT_PROTOCOL_VERSION = 3
 
 

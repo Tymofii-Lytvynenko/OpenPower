@@ -1,10 +1,14 @@
-import arcade
 from pathlib import Path
 from typing import Optional
+
+import arcade
 from imgui_bundle import imgui, implot
-from imgui_bundle.python_backends.opengl_backend_programmable import ProgrammablePipelineRenderer as OpenGL3Backend
+from imgui_bundle.python_backends.opengl_backend_programmable import (
+    ProgrammablePipelineRenderer as OpenGL3Backend,
+)
 
 from src.client.ui.core.font_loader import FontLoader
+
 
 class ImGuiService:
     """
@@ -156,7 +160,7 @@ class ImGuiService:
             self.window.ctx.scissor = None
         except Exception:
             # Fallback for older OpenGL contexts or Pyglet direct access if needed
-            from pyglet.gl import glDisable, GL_SCISSOR_TEST
+            from pyglet.gl import GL_SCISSOR_TEST, glDisable
             glDisable(GL_SCISSOR_TEST)
 
         self._frame_started = False

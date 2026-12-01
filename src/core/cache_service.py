@@ -1,13 +1,14 @@
 import hashlib
 import logging
-import threading
 import os
-import numpy as np
+import threading
 import zipfile
 from pathlib import Path
-from typing import Optional, Any, Dict
-from src.core.paths import ProjectPaths
+from typing import Any, Dict, Optional
 
+import numpy as np
+
+from src.core.paths import ProjectPaths
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +90,7 @@ class CacheService:
             return None
         try:
             return np.load(path, mmap_mode=mmap_mode)
-        except Exception as e:
+        except Exception:
             # If load fails (corrupt file), delete it so it can be regenerated
             print(f"[CacheService] Load failed (corrupt?): {path.name}. Deleting.")
             try:

@@ -2,29 +2,36 @@ from functools import lru_cache
 
 import numpy as np
 import polars as pl
-from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
-from src.shared.state import GameState
-from src.shared.actions import ActionOccupyRegion
-from src.shared.events import EventOccupationChanged, EventRealSecond, EventTerritoryOwnershipChanged
-from modules.base.systems.economy.treaty_trade_policy import TreatyTradePolicy
-from modules.base.systems.economy.market_input_validator import MarketInputValidator
-from modules.base.systems.economy.market_frame_builder import MarketFrameBuilder
+
 from modules.base.systems.economy.dataframe_market_simulator import (
     DataFrameMarketSimulator,
 )
+from modules.base.systems.economy.market_data import _MarketIndexCache
+from modules.base.systems.economy.market_frame_builder import MarketFrameBuilder
+from modules.base.systems.economy.market_input_validator import MarketInputValidator
 from modules.base.systems.economy.missing_column_warning_registry import (
     MissingColumnWarningRegistry,
 )
-from modules.base.systems.economy.market_data import _MarketIndexCache
 from modules.base.systems.economy.regional_production_cycle import (
     apply_national_production_changes,
     refresh_regional_production,
 )
+from modules.base.systems.economy.treaty_trade_policy import TreatyTradePolicy
 from modules.base.systems.economy.unconstrained_market_simulator import (
     UnconstrainedMarketSimulator,
 )
-from modules.base.systems.world.recognition_policy import regional_trade_access_for_cycle
+from modules.base.systems.world.recognition_policy import (
+    regional_trade_access_for_cycle,
+)
+from src.shared.actions import ActionOccupyRegion
+from src.shared.events import (
+    EventOccupationChanged,
+    EventRealSecond,
+    EventTerritoryOwnershipChanged,
+)
+from src.shared.state import GameState
+from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
+from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
 
 
 class TradeSystem(ISystem):

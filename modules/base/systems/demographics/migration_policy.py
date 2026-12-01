@@ -9,7 +9,6 @@ from typing import Any, Mapping
 
 import polars as pl
 
-
 MOBILITY_ACCESS_EFFECTS = frozenset(
     {"migration_mobility_access", "mobility_access", "free_movement", "movement_access"}
 )

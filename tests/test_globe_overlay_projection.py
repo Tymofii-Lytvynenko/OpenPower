@@ -1,8 +1,8 @@
 import math
 import unittest
 
-from src.client.renderers.globe_overlay_projection import GlobeOverlayProjection
 from src.client.renderers.battle_effect_renderer import BattleEffectRenderer
+from src.client.renderers.globe_overlay_projection import GlobeOverlayProjection
 from tests.test_battle_visual_fixtures import build_camera
 
 

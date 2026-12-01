@@ -1,6 +1,6 @@
 """Authoritative commands for prepared covert missions awaiting execution."""
-from src.shared.actions import ActionExecuteCovertMission
 from modules.base.systems.military.authority_policy import player_controls_country
+from src.shared.actions import ActionExecuteCovertMission
 
 
 def control_prepared_mission(state, cells, missions, action):

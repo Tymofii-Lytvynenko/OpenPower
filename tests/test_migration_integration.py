@@ -1,18 +1,21 @@
-from dataclasses import asdict
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import asdict
+from pathlib import Path
 
 import polars as pl
 
 from modules.base.schema import build_base_schema_registry
-from modules.base.systems.world.bootstrap_system import BootstrapSystem
 from modules.base.systems.demographics.migration_system import MigrationSystem
 from modules.base.systems.economy.economic_health_system import EconomicHealthSystem
 from modules.base.systems.economy.internal_economy_system import InternalEconomySystem
 from modules.base.systems.politics.politics_system import PoliticsSystem
+from modules.base.systems.world.bootstrap_system import BootstrapSystem
 from modules.base.systems.world.infrastructure_system import InfrastructureSystem
+from src.server.io.data_load_manager import DataLoader
+from src.server.io.save_writer import SaveWriter
 from src.shared.actions import ActionUpdateMigrationPolicy
+from src.shared.config import GameConfig
 from src.shared.events import (
     DomainGameEvent,
     EventMigrationFlowCreated,
@@ -22,9 +25,6 @@ from src.shared.events import (
     EventNewDay,
     EventRealSecond,
 )
-from src.server.io.data_load_manager import DataLoader
-from src.server.io.save_writer import SaveWriter
-from src.shared.config import GameConfig
 from src.shared.state import GameState
 
 

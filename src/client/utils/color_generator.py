@@ -1,6 +1,7 @@
-import hashlib
 import colorsys
+import hashlib
 from typing import Dict, Tuple
+
 
 def generate_political_colors(owner_tags: list[str], salt: str = "seed1") -> Dict[str, Tuple[int, int, int]]:
     """

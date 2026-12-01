@@ -8,6 +8,7 @@ class TestTextureUploader:
 
     def __call__(self, image, label):
         from OpenGL import GL
+
         from src.client.renderers.flag_renderer import FlagTexture
         previous = int(GL.glGetIntegerv(GL.GL_TEXTURE_BINDING_2D))
         texture = int(GL.glGenTextures(1))

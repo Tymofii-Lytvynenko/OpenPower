@@ -6,59 +6,69 @@ from typing import Any, Callable, Iterable
 
 import polars as pl
 
-from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
-from src.shared.state import GameState
-from src.shared.actions import (
-    ActionAttackUnit,
-    ActionBuildUnit,
-    ActionBuyMarketUnit,
-    ActionDispatchUnitDeployment,
-    ActionMoveUnit,
-    ActionInvadeTerritory,
-    ActionSplitUnit,
-    ActionMergeUnits,
-    ActionDisbandUnits,
+from modules.base.systems.military.attack_order_service import (
+    MilitaryAttackOrderService,
 )
-from src.shared.actions import ActionSetUnitReadiness
-from src.core.map.geo import EquirectangularProjection, GeoCoordinate, MapPixelCoordinate
-from modules.base.systems.military.movement_access import MovementAccessPolicy
-from modules.base.systems.military.movement_batch_updater import MovementBatchUpdater
-from modules.base.systems.military.movement_constants import NO_TARGET_REGION
-from modules.base.systems.military.movement_duration import MovementDurationPolicy, DEFAULT_MOVE_MINUTES
-from modules.base.systems.military.movement_progression import MovementProgression
-from modules.base.systems.military.movement_order_policy import MilitaryMovementOrderPolicy
-from modules.base.systems.military.movement_order_service import MilitaryMoveOrderService
-from modules.base.systems.military.attack_order_service import MilitaryAttackOrderService
-from modules.base.systems.military.unit_order_workflow import (
-    UNIT_ORDER_FEEDBACK_SCHEMA,
-    UNIT_PENDING_ORDER_SCHEMA,
-    UnitOrderWorkflowService,
-)
-from modules.base.systems.military.weapons_trade_policy import WeaponsTradePolicy
 from modules.base.systems.military.authority_policy import player_controls_country
-from modules.base.systems.military.route_policy import MilitaryRoutePlanner
 from modules.base.systems.military.capability_catalog import get_role_profile
-from modules.base.systems.military.unit_catalog import MILITARY_UNIT_TYPES
-from modules.base.systems.military.naval_invasion_policy import NavalInvasionPolicy
-from modules.base.systems.military.readiness_system import ReadinessSystem
-from modules.base.systems.military.unit_reorganization import UnitReorganization
-from modules.base.systems.military.market_purchase_service import MilitaryMarketPurchaseService
-from modules.base.systems.military.territory_entry import authorized_entry_moves
-from modules.base.systems.world.demilitarization_policy import DemilitarizationPolicy
-from modules.base.systems.military.war_policy import hostile_country_pairs
-from modules.base.systems.military.home_region_policy import MilitaryHomeRegionPolicy
-from modules.base.systems.military.production_completion_service import (
-    MilitaryProductionCompletionService,
-)
-from modules.base.systems.military.unit_factory import DEFAULT_UNIT_TYPE, UnitFactory
 from modules.base.systems.military.contact_transition_preflight import (
     MilitaryContactTransitionPreflight,
 )
 from modules.base.systems.military.deployment_service import (
     MilitaryDeploymentService,
 )
-
+from modules.base.systems.military.home_region_policy import MilitaryHomeRegionPolicy
+from modules.base.systems.military.market_purchase_service import (
+    MilitaryMarketPurchaseService,
+)
+from modules.base.systems.military.movement_access import MovementAccessPolicy
+from modules.base.systems.military.movement_batch_updater import MovementBatchUpdater
+from modules.base.systems.military.movement_constants import NO_TARGET_REGION
+from modules.base.systems.military.movement_duration import (
+    MovementDurationPolicy,
+)
+from modules.base.systems.military.movement_order_policy import (
+    MilitaryMovementOrderPolicy,
+)
+from modules.base.systems.military.movement_order_service import (
+    MilitaryMoveOrderService,
+)
+from modules.base.systems.military.movement_progression import MovementProgression
+from modules.base.systems.military.naval_invasion_policy import NavalInvasionPolicy
+from modules.base.systems.military.production_completion_service import (
+    MilitaryProductionCompletionService,
+)
+from modules.base.systems.military.readiness_system import ReadinessSystem
+from modules.base.systems.military.route_policy import MilitaryRoutePlanner
+from modules.base.systems.military.territory_entry import authorized_entry_moves
+from modules.base.systems.military.unit_catalog import MILITARY_UNIT_TYPES
+from modules.base.systems.military.unit_factory import DEFAULT_UNIT_TYPE, UnitFactory
+from modules.base.systems.military.unit_order_workflow import (
+    UNIT_PENDING_ORDER_SCHEMA,
+    UnitOrderWorkflowService,
+)
+from modules.base.systems.military.unit_reorganization import UnitReorganization
+from modules.base.systems.military.war_policy import hostile_country_pairs
+from modules.base.systems.military.weapons_trade_policy import WeaponsTradePolicy
+from modules.base.systems.world.demilitarization_policy import DemilitarizationPolicy
+from src.core.map.geo import (
+    GeoCoordinate,
+)
+from src.shared.actions import (
+    ActionAttackUnit,
+    ActionBuildUnit,
+    ActionBuyMarketUnit,
+    ActionDisbandUnits,
+    ActionDispatchUnitDeployment,
+    ActionInvadeTerritory,
+    ActionMergeUnits,
+    ActionMoveUnit,
+    ActionSetUnitReadiness,
+    ActionSplitUnit,
+)
+from src.shared.state import GameState
+from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
+from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
 
 UNIT_TABLE = "units"
 UNIT_SCHEMA: dict[str, pl.DataType] = {

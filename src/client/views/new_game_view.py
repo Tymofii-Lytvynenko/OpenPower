@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, Optional
 import arcade
 import polars as pl
 
-from src.core.paths import resolve_region_map_path
 from src.client.services.campaign_selection import (
     filter_playable_countries,
     filter_selectable_countries,
@@ -25,6 +24,7 @@ from src.client.ui.panels.shared.panel_data import resolve_country_name
 from src.client.utils.color_generator import generate_political_colors
 from src.client.utils.coords_util import calculate_centroid
 from src.client.views.base_view import BaseImGuiView
+from src.core.paths import resolve_region_map_path
 from src.shared.config import GameConfig
 
 if TYPE_CHECKING:

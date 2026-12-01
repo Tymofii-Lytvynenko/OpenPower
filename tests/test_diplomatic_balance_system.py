@@ -5,8 +5,8 @@ import pytest
 
 from modules.base.schema import ensure_base_tables
 from modules.base.systems.world.diplomatic_balance_system import DiplomaticBalanceSystem
-from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
 from modules.base.systems.world.territory_system import TerritorySystem
+from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
 from src.shared.actions import ActionAnnexRegion, ActionDeclareWar
 from src.shared.events import (
     EventAggressiveExpansionUpdated,
@@ -15,8 +15,8 @@ from src.shared.events import (
     EventNewDay,
     EventOccupationChanged,
     EventTerritoryOwnershipChanged,
-    EventWarExhaustionUpdated,
     EventWarEnded,
+    EventWarExhaustionUpdated,
     EventWarStarted,
 )
 from src.shared.state import GameState

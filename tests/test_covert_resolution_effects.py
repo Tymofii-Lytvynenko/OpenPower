@@ -2,7 +2,9 @@ import unittest
 
 import polars as pl
 
-from modules.base.systems.military.covert_operations_system import CovertOperationsSystem
+from modules.base.systems.military.covert_operations_system import (
+    CovertOperationsSystem,
+)
 from modules.base.systems.military.covert_resource_effects import (
     _adjust_national_only,
     _adjust_national_total,

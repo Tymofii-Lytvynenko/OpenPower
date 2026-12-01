@@ -24,7 +24,6 @@ from src.shared.actions import (
 )
 from src.shared.treaties import treaty_definition
 
-
 TREATY_PROFILES = (
     ("request_war_declaration", -1, 65.0, 60.0, 0.0),
     ("alliance", 1, 70.0, 62.0, 48.0),

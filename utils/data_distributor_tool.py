@@ -1,8 +1,8 @@
-import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
 import csv
 import os
+import tkinter as tk
 import traceback
+from tkinter import filedialog, messagebox, ttk
 
 """
 OpenPower Data Distribution Utility

@@ -8,9 +8,9 @@ from typing import Any, Protocol
 
 import polars as pl
 
+from modules.base.systems.military.unit_order_workflow import UnitOrderFeedbackEntry
 from src.shared.actions import ActionDispatchUnitDeployment, ActionMoveUnit
 from src.shared.state import GameState
-from modules.base.systems.military.unit_order_workflow import UnitOrderFeedbackEntry
 
 
 class _UnitFactory(Protocol):

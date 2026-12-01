@@ -15,7 +15,6 @@ from src.shared.actions import (
 from src.shared.config import GameConfig
 from src.shared.events import EventNewDay, EventRandomEventTriggered, EventRealSecond
 
-
 PLAYER_TAG = "UKR"
 PLAYER_ID = "local_admin"
 

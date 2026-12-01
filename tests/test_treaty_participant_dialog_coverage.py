@@ -5,7 +5,9 @@ from unittest.mock import Mock
 import pytest
 
 from src.client.ui.panels.politics import treaty_participant_dialog as dialog_module
-from src.client.ui.panels.politics.treaty_participant_dialog import TreatyParticipantDialog
+from src.client.ui.panels.politics.treaty_participant_dialog import (
+    TreatyParticipantDialog,
+)
 
 
 def install_dialog(monkeypatch, *, window_open=True, layout=None):

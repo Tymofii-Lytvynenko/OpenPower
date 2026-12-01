@@ -2,11 +2,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.client.ui.panels.military.unit_research_panel import (
-    UnitResearchPanel,
-    _DETAIL_TABS,
-)
 from src.client.ui.components.shared.dirty_close_confirmation import CloseDecision
+from src.client.ui.panels.military.unit_research_panel import (
+    _DETAIL_TABS,
+    UnitResearchPanel,
+)
 from src.shared.actions import ActionUpdateResearchFunding
 
 

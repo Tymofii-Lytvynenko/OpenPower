@@ -6,7 +6,10 @@ import pytest
 
 from src.client.ui.panels import region_infrastructure_panel as panel_module
 from src.client.ui.panels.region_infrastructure_panel import RegionInfrastructurePanel
-from src.shared.actions import ActionCancelInfrastructureProject, ActionInvestRegionalInfrastructure
+from src.shared.actions import (
+    ActionCancelInfrastructureProject,
+    ActionInvestRegionalInfrastructure,
+)
 
 
 class RecordingImGui:

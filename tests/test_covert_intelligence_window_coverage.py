@@ -2,7 +2,9 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 
 from src.client.ui.panels.military import covert_intelligence_window
-from src.client.ui.panels.military.covert_intelligence_window import CovertIntelligenceWindow
+from src.client.ui.panels.military.covert_intelligence_window import (
+    CovertIntelligenceWindow,
+)
 
 
 class Imgui:

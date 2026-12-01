@@ -1,16 +1,19 @@
-import arcade
 import sys
 from typing import TYPE_CHECKING
 
-from src.core.paths import resolve_region_map_path
-from src.client.views.base_view import BaseImGuiView
-from src.client.services.imgui_service import ImGuiService
+import arcade
+
+from src.client.controllers.camera_controller import CameraController
+from src.client.renderers.map_renderer import MapRenderer, renderer_matches_map
+from src.client.ui.components.main_menu_content import (
+    MainMenuContent,
+    build_main_menu_actions,
+)
+from src.client.ui.components.settings_content import GameSettingsContent
 from src.client.ui.core.composer import UIComposer
 from src.client.ui.core.theme import GAMETHEME
-from src.client.ui.components.settings_content import GameSettingsContent
-from src.client.ui.components.main_menu_content import MainMenuContent, build_main_menu_actions
-from src.client.renderers.map_renderer import MapRenderer, renderer_matches_map
-from src.client.controllers.camera_controller import CameraController
+from src.client.views.base_view import BaseImGuiView
+from src.core.paths import resolve_region_map_path
 
 if TYPE_CHECKING:
     from src.shared.config import GameConfig

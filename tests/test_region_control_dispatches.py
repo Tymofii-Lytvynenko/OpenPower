@@ -3,7 +3,9 @@ from types import SimpleNamespace
 import polars as pl
 
 from src.client.ui.panels.service.mail_inbox_state import MailInboxState
-from src.client.ui.panels.service.region_control_dispatches import region_control_dispatches
+from src.client.ui.panels.service.region_control_dispatches import (
+    region_control_dispatches,
+)
 
 
 def _event(event_id, region_id, previous_owner, owner):

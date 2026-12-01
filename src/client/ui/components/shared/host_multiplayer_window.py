@@ -8,7 +8,6 @@ from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
 
-
 _OBJECTIVE_ROWS = (
     ("World peace", "frmTog1", "txtGoal1", "cboGoal1"),
     ("Balance resources", "frmTog2", "txtGoal2", "cboGoal2"),

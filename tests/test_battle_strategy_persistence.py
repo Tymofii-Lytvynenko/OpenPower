@@ -4,7 +4,11 @@ import polars as pl
 
 from modules.base.schema import build_base_schema_registry, ensure_base_tables
 from modules.base.systems.military.battle_strategy_system import BattleStrategySystem
-from modules.base.systems.military.military_system import UNIT_SCHEMA, MilitarySystem, UnitFactory
+from modules.base.systems.military.military_system import (
+    UNIT_SCHEMA,
+    MilitarySystem,
+    UnitFactory,
+)
 from src.core.map.geo import GeoCoordinate
 from src.server.io.data_load_manager import DataLoader
 from src.server.io.save_writer import SaveWriter

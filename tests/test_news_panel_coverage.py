@@ -5,7 +5,10 @@ from unittest.mock import MagicMock, Mock, call
 import polars as pl
 
 from src.client.ui.panels.service import news_panel
-from src.client.ui.panels.service.event_feed_presenter import EventCategory, EventFeedItem
+from src.client.ui.panels.service.event_feed_presenter import (
+    EventCategory,
+    EventFeedItem,
+)
 from src.client.ui.panels.service.news_panel import NewsPanel
 from src.shared.actions import ActionRespondToRandomEvent, ActionSetRandomEventControls
 

@@ -3,11 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, metadata
 
-from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.components.reference_credit_roster import (
     REFERENCE_CREDIT_SUPPLEMENTAL_TEXT,
     REFERENCE_STEAM_CREDIT_GROUPS,
 )
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.layouts.gml_layout import GMLComponent, GMLRect, get_gml_layout
 
 

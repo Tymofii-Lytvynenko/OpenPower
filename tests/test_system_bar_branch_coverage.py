@@ -3,8 +3,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from imgui_bundle import imgui
-
 from src.client.ui.components.hud import system_bar as system_bar_module
 from src.client.ui.components.hud.system_bar import SystemBar
 

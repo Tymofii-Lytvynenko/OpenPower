@@ -1,6 +1,6 @@
 """Passive metadata for declared party-count constitutional transitions."""
-from dataclasses import dataclass
 import json
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)

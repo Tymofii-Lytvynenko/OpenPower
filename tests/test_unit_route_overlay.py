@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import polars as pl
 
 from modules.base.systems.military.military_system import UNIT_SCHEMA, UnitFactory
+from src.client.renderers.unit_renderer import UnitRenderer
 from src.client.renderers.unit_route_overlay import (
     AFFILIATION_ALLIED,
     AFFILIATION_HOSTILE,
@@ -17,7 +18,6 @@ from src.client.renderers.unit_route_overlay import (
     sample_route_waypoints,
     selected_unit_route_overlays,
 )
-from src.client.renderers.unit_renderer import UnitRenderer
 from src.core.map.geo import GeoCoordinate
 from src.shared.state import GameState
 

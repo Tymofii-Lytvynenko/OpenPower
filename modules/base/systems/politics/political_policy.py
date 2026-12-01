@@ -7,7 +7,6 @@ from typing import Any
 
 import polars as pl
 
-
 GAME_MINUTES_PER_YEAR = 365 * 24 * 60
 DEFAULT_ELECTION_INTERVAL_MINUTES = 4 * GAME_MINUTES_PER_YEAR
 

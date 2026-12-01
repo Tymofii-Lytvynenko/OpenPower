@@ -1,13 +1,17 @@
 from __future__ import annotations
 
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
-from src.client.ui.core.instrumented_imgui import imgui
 
 from src.client.controllers.camera_controller import CameraController
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
-from src.core.map.geo import EquirectangularProjection, GeoCoordinate, MapPixelCoordinate
+from src.core.map.geo import (
+    EquirectangularProjection,
+    GeoCoordinate,
+    MapPixelCoordinate,
+)
 
 if TYPE_CHECKING:
     from src.shared.state import GameState

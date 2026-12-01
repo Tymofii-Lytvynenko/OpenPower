@@ -8,7 +8,10 @@ from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.primitives import UIPrimitives as Prims
 from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.layouts.gml_layout import active_gml_layout
-from src.client.ui.panels.service.campaign_presenter import CampaignOverview, CampaignPresenter
+from src.client.ui.panels.service.campaign_presenter import (
+    CampaignOverview,
+    CampaignPresenter,
+)
 
 
 class ObjectivesWindowContent:

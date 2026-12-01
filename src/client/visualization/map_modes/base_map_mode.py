@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import Dict, Tuple
+
 from src.shared.state import GameState
+
 
 class BaseMapMode(ABC):
     """

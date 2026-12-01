@@ -1,8 +1,9 @@
 import math
+from enum import Enum, auto
+from typing import Callable, Dict, Optional
+
 import arcade
 import polars as pl
-from typing import Optional, Callable, Dict
-from enum import Enum, auto
 
 from src.client.controllers.camera_controller import CameraController
 from src.client.renderers.map_renderer import MapRenderer
@@ -11,9 +12,9 @@ from src.client.utils.coords_util import calculate_centroid
 
 # Strategy Imports
 from src.client.visualization.map_modes.base_map_mode import BaseMapMode
-from src.client.visualization.map_modes.political_mode import PoliticalMapMode
-from src.client.visualization.map_modes.gradient_mode import GradientMapMode
 from src.client.visualization.map_modes.empire_mode import EmpireMapMode
+from src.client.visualization.map_modes.gradient_mode import GradientMapMode
+from src.client.visualization.map_modes.political_mode import PoliticalMapMode
 
 
 class SelectionMode(Enum):

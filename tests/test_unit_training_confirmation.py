@@ -4,8 +4,11 @@ from unittest.mock import Mock
 import polars as pl
 import pytest
 
+from src.client.ui.panels.military.unit_training_confirmation import (
+    UnitTrainingConfirmation,
+    training_offer,
+)
 from src.shared.state import GameState
-from src.client.ui.panels.military.unit_training_confirmation import UnitTrainingConfirmation, training_offer
 
 
 def training_state():

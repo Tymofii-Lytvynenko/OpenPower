@@ -2,7 +2,9 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from src.client.ui.panels.military import map_information_windows as map_information_module
+from src.client.ui.panels.military import (
+    map_information_windows as map_information_module,
+)
 
 
 class _RecordingWidgets:

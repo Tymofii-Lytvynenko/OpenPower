@@ -13,7 +13,6 @@ from src.shared.commands import (
 )
 from src.shared.state import GameState
 
-
 CommandValidator = Callable[[CommandEnvelope, GameState], str | None]
 
 

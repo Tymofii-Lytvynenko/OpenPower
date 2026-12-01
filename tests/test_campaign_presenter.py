@@ -5,8 +5,8 @@ import json
 import polars as pl
 import pytest
 
-from src.client.ui.panels.service.campaign_presenter import CampaignPresenter
 from src.client.ui.components.shared.game_over_dialog import GameOverDialog
+from src.client.ui.panels.service.campaign_presenter import CampaignPresenter
 
 
 class _State:

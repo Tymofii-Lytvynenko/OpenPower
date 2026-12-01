@@ -85,6 +85,7 @@ class CommandMachine(RuleBasedStateMachine):
 TestCommandMachine = CommandMachine.TestCase
 
 from hypothesis import given
+
 from tests.property.strategies.commands import invalid_envelopes, valid_envelopes
 
 

@@ -10,8 +10,8 @@ from typing import Any, Callable, Iterable
 
 import polars as pl
 
-from src.core.map.geo import EquirectangularProjection, GeoCoordinate
 from modules.base.systems.military.route_geometry import edge_distance_index
+from src.core.map.geo import EquirectangularProjection, GeoCoordinate
 
 
 @dataclass(frozen=True)

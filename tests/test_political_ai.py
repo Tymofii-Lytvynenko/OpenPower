@@ -5,7 +5,9 @@ import json
 import polars as pl
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.politics.political_lifecycle_system import PoliticalLifecycleSystem
+from modules.base.systems.politics.political_lifecycle_system import (
+    PoliticalLifecycleSystem,
+)
 from modules.base.systems.world.ai.political_policy import (
     PoliticalCrisisPolicy,
     PoliticalElectionPolicy,
@@ -20,6 +22,7 @@ from modules.base.systems.world.ai.political_policy import (
     _string_list,
 )
 from modules.base.systems.world.ai_system import AISystem
+from src.core.ai_framework import AITableContext
 from src.shared.actions import (
     ActionChangePoliticalLaw,
     ActionResolvePoliticalCrisis,
@@ -27,7 +30,6 @@ from src.shared.actions import (
 )
 from src.shared.events import EventNewDay
 from src.shared.state import GameState
-from src.core.ai_framework import AITableContext
 
 
 def test_law_ai_uses_shared_authoritative_validator_and_records_choice_reason() -> None:

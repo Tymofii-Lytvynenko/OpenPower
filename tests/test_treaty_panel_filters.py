@@ -6,8 +6,8 @@ from src.client.ui.panels.politics.treaties_live import (
     _matches_treaty_filter,
     _treaty_filter_options,
 )
-from src.shared.treaties import TREATY_DEFINITIONS
 from src.client.ui.panels.politics.treaty_filters import treaty_member_tags
+from src.shared.treaties import TREATY_DEFINITIONS
 
 
 def test_treaty_filters_offer_country_catalog_and_full_supported_type_catalog():

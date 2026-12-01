@@ -10,8 +10,8 @@ from src.shared.actions import (
     ActionSetTax,
     GameAction,
 )
-from src.shared.state import GameState
 from src.shared.events import EventEconomicTransition
+from src.shared.state import GameState
 
 
 class EconomicHealthActionHandler(Protocol):

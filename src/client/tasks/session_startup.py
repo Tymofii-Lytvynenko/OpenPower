@@ -10,7 +10,6 @@ from src.client.interfaces.session_factory import ClientSessionPort, SessionFact
 from src.shared.config import GameConfig
 from src.shared.state import GameState
 
-
 logger = logging.getLogger(__name__)
 ProgressCallback = Callable[[float, str], None]
 INITIAL_STATE_TIMEOUT_SECONDS = 30.0

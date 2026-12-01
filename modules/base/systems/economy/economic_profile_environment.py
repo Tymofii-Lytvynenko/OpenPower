@@ -6,7 +6,9 @@ from typing import Any, Protocol
 
 import polars as pl
 
-from modules.base.systems.economy.economic_health_policy import EconomicProfileEnvironment
+from modules.base.systems.economy.economic_health_policy import (
+    EconomicProfileEnvironment,
+)
 from modules.base.systems.world.random_event_effects import aggregate_active_effects
 
 

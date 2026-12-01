@@ -4,14 +4,13 @@ from dataclasses import replace
 import pytest
 
 import modules.base.systems.world.random_event_policy as random_event_policy
-
 from modules.base.systems.world.random_event_policy import (
     DEFAULT_CATEGORIES,
+    EVENT_BY_TYPE,
+    EVENT_DEFINITIONS,
     EventDefinition,
     EventEffectDefinition,
     EventResponseDefinition,
-    EVENT_BY_TYPE,
-    EVENT_DEFINITIONS,
     clamp,
     effect_records,
     validate_catalog,

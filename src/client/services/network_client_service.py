@@ -1,5 +1,6 @@
 from dataclasses import replace
 from typing import TYPE_CHECKING
+
 from src.shared.actions import GameAction
 from src.shared.commands import LOCAL_SESSION_ACTOR_ID
 

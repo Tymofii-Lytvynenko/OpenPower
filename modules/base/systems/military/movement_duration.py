@@ -3,7 +3,11 @@ import math
 
 import polars as pl
 
-from src.core.map.geo import EquirectangularProjection, GeoCoordinate, MapPixelCoordinate
+from src.core.map.geo import (
+    EquirectangularProjection,
+    GeoCoordinate,
+    MapPixelCoordinate,
+)
 
 DEFAULT_MOVE_MINUTES = 1440
 

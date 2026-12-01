@@ -10,9 +10,15 @@ import polars as pl
 from modules.base.systems.military.authority_policy import player_controls_country
 from modules.base.systems.military.movement_access import MovementAccessPolicy
 from modules.base.systems.military.movement_constants import NO_TARGET_REGION
-from modules.base.systems.military.movement_order_policy import MilitaryMovementOrderPolicy
+from modules.base.systems.military.movement_order_policy import (
+    MilitaryMovementOrderPolicy,
+)
 from modules.base.systems.military.naval_invasion_policy import NavalInvasionPolicy
-from modules.base.systems.military.route_policy import MilitaryRoutePlanner, RegionRouteGraph, RoutePlan
+from modules.base.systems.military.route_policy import (
+    MilitaryRoutePlanner,
+    RegionRouteGraph,
+    RoutePlan,
+)
 from modules.base.systems.military.unit_order_workflow import sync_unit_readiness
 from src.core.map.geo import GeoCoordinate
 from src.shared.actions import ActionMoveUnit

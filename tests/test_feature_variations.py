@@ -26,7 +26,6 @@ from src.shared.events import EventNewDay
 from src.shared.mods import load_requested_mods, resolve_project_mods
 from src.shared.state import GameState
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 

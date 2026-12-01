@@ -1,7 +1,6 @@
 import math
 from collections.abc import Iterable, Mapping
 
-
 DEFAULT_SECTOR_ALLOCATION = 0.50
 DEFAULT_PERSONAL_INCOME_TAX_RATE = 0.20
 

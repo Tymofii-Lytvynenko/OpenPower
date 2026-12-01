@@ -8,7 +8,6 @@ from pathlib import Path
 
 from utils.reference_paths import resolve_reference_file
 
-
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REGISTRY = ROOT / "docs" / "ui" / "reference" / "window_registry.csv"
 DEFAULT_COMPONENTS = ROOT / "docs" / "ui" / "reference" / "component_tree.csv"

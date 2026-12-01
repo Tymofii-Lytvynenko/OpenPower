@@ -10,7 +10,6 @@ from src.shared.events import EventNewDay
 from src.shared.state import GameState
 from src.shared.system_interfaces import SystemAccess, SystemPhase
 
-
 POLICY_EFFECTS = {
     "market": {"recovery": 0.2, "depletion": 1.0, "drag": 1.0},
     "conservation": {"recovery": 0.8, "depletion": 0.75, "drag": 0.8},

@@ -7,7 +7,11 @@ import time
 import polars as pl
 import pytest
 
-from modules.base.systems.military.military_system import UNIT_SCHEMA, MilitarySystem, UnitFactory
+from modules.base.systems.military.military_system import (
+    UNIT_SCHEMA,
+    MilitarySystem,
+    UnitFactory,
+)
 from src.core.map.geo import GeoCoordinate
 from src.shared.state import GameState
 

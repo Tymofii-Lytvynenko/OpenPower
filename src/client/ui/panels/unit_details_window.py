@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional
 
 import polars as pl
-from src.client.ui.core.instrumented_imgui import imgui
 
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.theme import GAMETHEME
 
 if TYPE_CHECKING:

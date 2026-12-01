@@ -17,7 +17,11 @@ from modules.base.systems.military.movement_domains import (
 from modules.base.systems.military.movement_duration import MovementDurationPolicy
 from modules.base.systems.military.naval_invasion_policy import NavalInvasionPolicy
 from modules.base.systems.military.war_policy import hostile_country_pairs
-from src.core.map.engagement_geometry import engagement_radius_km, first_zone_contact_fraction, interpolate_geo
+from src.core.map.engagement_geometry import (
+    engagement_radius_km,
+    first_zone_contact_fraction,
+    interpolate_geo,
+)
 from src.core.map.geo import GeoCoordinate
 from src.shared.state import GameState
 

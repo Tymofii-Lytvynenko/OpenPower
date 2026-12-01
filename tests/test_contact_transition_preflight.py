@@ -1,5 +1,4 @@
 import polars as pl
-import pytest
 
 from modules.base.systems.military.contact_transition_preflight import (
     MilitaryContactTransitionPreflight,

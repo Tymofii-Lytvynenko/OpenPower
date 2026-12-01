@@ -1,11 +1,12 @@
-import arcade
-from typing import Optional, Any, Dict
-from src.client.ui.panels.data_insp_panel import DataInspectorPanel
+from typing import Any, Dict, Optional
+
 from src.client.services.network_client_service import NetworkClient
-from src.client.ui.panels.region_inspector import RegionInspectorPanel
 from src.client.ui.core.composer import UIComposer
-from src.client.ui.core.theme import GAMETHEME
 from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.core.theme import GAMETHEME
+from src.client.ui.panels.data_insp_panel import DataInspectorPanel
+from src.client.ui.panels.region_inspector import RegionInspectorPanel
+
 
 class BaseLayout:
     """
@@ -103,7 +104,7 @@ class BaseLayout:
                 if self.composer.draw_menu_item("Physical (Terrain)"):
                     # This is handled by renderer.draw(mode=...) logic in GameView
                     # You might need to expose a callback or state variable here.
-                    if hasattr(self, 'map_mode'): setattr(self, 'map_mode', "terrain")
+                    if hasattr(self, 'map_mode'): self.map_mode = "terrain"
 
                 imgui.separator()
                 
@@ -115,7 +116,7 @@ class BaseLayout:
                         if imgui.menu_item(mode_obj.name, "", is_active)[0]:
                             self.viewport_ctrl.set_map_mode(key)
                             # Ensure we are in political/overlay mode, not pure terrain
-                            if hasattr(self, 'map_mode'): setattr(self, 'map_mode', "political")
+                            if hasattr(self, 'map_mode'): self.map_mode = "political"
                 
                 self.composer.end_menu()
 

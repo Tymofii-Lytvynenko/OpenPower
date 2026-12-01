@@ -9,7 +9,6 @@ import polars as pl
 from modules.base.systems.world.ai.common import country_frame
 from src.core.ai_framework import AITableContext
 
-
 BattleGroupKey: TypeAlias = tuple[str, str, str, str]
 BattleSideKey: TypeAlias = tuple[str, str]
 RegionSafetyKey: TypeAlias = tuple[int, str, str]

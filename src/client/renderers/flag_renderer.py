@@ -1,11 +1,14 @@
-import arcade
-import arcade.gl
 import ctypes
 from pathlib import Path
-from typing import Dict, Optional, Any
+from typing import Any, Dict, Optional
+
+import arcade
+import arcade.gl
 from PIL import Image
+
 from src.client.ui.core.instrumented_imgui import imgui
 from src.core.paths import ProjectPaths
+
 
 class FlagTexture:
     """

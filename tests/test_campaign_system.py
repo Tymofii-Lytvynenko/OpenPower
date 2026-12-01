@@ -5,9 +5,12 @@ import json
 import polars as pl
 
 from modules.base.schema import build_base_schema_registry
-from modules.base.systems.world.campaign_system import CampaignSetupSystem, CampaignSystem
-from modules.base.systems.world.campaign_objective_policy import measure_objective
 from modules.base.systems.world.ai_system import AISystem
+from modules.base.systems.world.campaign_objective_policy import measure_objective
+from modules.base.systems.world.campaign_system import (
+    CampaignSetupSystem,
+    CampaignSystem,
+)
 from src.shared.actions import ActionSetSphereDelegation, ActionStartCampaign
 from src.shared.state import GameState
 

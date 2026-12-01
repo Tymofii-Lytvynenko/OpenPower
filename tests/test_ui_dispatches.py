@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import polars as pl
 
-from src.client.ui.components.shared.save_game_dialog import SaveGameDialog
 from src.client.ui.components.shared import save_game_dialog as save_game_dialog_module
+from src.client.ui.components.shared.save_game_dialog import SaveGameDialog
 from src.client.ui.panels.politics.treaties_live import LiveTreatiesPanel
 from src.client.ui.panels.service.journal_dispatches import journal_dispatches
 

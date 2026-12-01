@@ -1,6 +1,9 @@
 import unittest
 
-from src.client.ui.components.shared.gml_value_repeat import GMLValueRepeat, GMLValueRepeatPair
+from src.client.ui.components.shared.gml_value_repeat import (
+    GMLValueRepeat,
+    GMLValueRepeatPair,
+)
 
 
 class GMLValueRepeatTests(unittest.TestCase):

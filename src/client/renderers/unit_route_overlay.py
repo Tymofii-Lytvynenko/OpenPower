@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Iterable
 
 import polars as pl
@@ -13,7 +13,6 @@ from src.client.visualization.map_modes.empire_mode import EmpireMapMode
 from src.core.map.engagement_geometry import interpolate_geo
 from src.core.map.geo import GeoCoordinate
 from src.shared.state import GameState
-
 
 AFFILIATION_OWN = "own"
 AFFILIATION_ALLIED = "allied"

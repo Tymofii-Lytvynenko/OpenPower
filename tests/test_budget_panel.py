@@ -1,14 +1,14 @@
+import math
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import math
 import polars as pl
 import pytest
 
-import src.client.ui.panels.budget_panel as budget_panel_module
 import src.client.ui.core.primitives as primitives_module
-from src.client.ui.panels.budget_panel import BudgetPanel
+import src.client.ui.panels.budget_panel as budget_panel_module
 from modules.base.systems.economy.budget_system import BudgetSystem
+from src.client.ui.panels.budget_panel import BudgetPanel
 from src.shared.actions import ActionUpdateBudget
 
 

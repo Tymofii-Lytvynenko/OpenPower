@@ -6,9 +6,9 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
+import src.core.paths as paths_module
 from src.core.cache_service import CacheService
 from src.core.paths import ProjectPaths
-import src.core.paths as paths_module
 
 
 @pytest.fixture

@@ -1,13 +1,14 @@
-import arcade
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+import arcade
 
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
+    from src.client.tasks.editor_loading_task import EditorContext
     from src.shared.config import GameConfig
     from src.shared.protocols import SessionPort
-    from src.client.tasks.editor_loading_task import EditorContext
 
 class NavigationService:
     def __init__(self, window: arcade.Window):

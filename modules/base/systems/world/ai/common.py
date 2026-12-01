@@ -7,7 +7,6 @@ import polars as pl
 
 from src.core.ai_framework import AITableContext, scheduled_countries
 
-
 COUNTRY_DEFAULTS: dict[str, tuple[pl.DataType, Any]] = {
     "gdp": (pl.Float64, 0.0),
     "money_reserves": (pl.Float64, 0.0),

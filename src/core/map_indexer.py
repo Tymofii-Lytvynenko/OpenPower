@@ -9,7 +9,6 @@ import numpy as np
 
 from src.core.cache_service import CacheService
 
-
 logger = logging.getLogger(__name__)
 
 

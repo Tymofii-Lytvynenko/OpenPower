@@ -3,7 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.client.ui.components import reference_options_window_content as options_module
-from src.client.ui.components.reference_options_window_content import REFERENCEOptionsWindowContent
+from src.client.ui.components.reference_options_window_content import (
+    REFERENCEOptionsWindowContent,
+)
 
 
 class FakeWidgets:

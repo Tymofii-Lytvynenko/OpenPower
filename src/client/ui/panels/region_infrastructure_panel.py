@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from src.client.ui.core.instrumented_imgui import imgui
-
 from src.client.ui.core.containers import WindowManager
+from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.panels.infrastructure_presenter import InfrastructurePresenter
-from src.shared.actions import ActionCancelInfrastructureProject, ActionInvestRegionalInfrastructure
+from src.shared.actions import (
+    ActionCancelInfrastructureProject,
+    ActionInvestRegionalInfrastructure,
+)
 
 
 class RegionInfrastructurePanel:

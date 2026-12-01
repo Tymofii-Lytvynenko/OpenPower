@@ -1,7 +1,8 @@
+from pathlib import Path
+from typing import Any, Dict, List
+
 import polars as pl
 import rtoml
-from pathlib import Path
-from typing import List, Dict, Any
 
 # Paths are resolved relative to the script's parent to ensure 
 # portability regardless of where the python process is invoked.
@@ -73,7 +74,7 @@ def get_toml_signature(file_path: Path) -> str:
                     lines.append(f"{key} = List[{type(first_item).__name__}]")
             elif isinstance(value, dict):
                  lines.append(f"[{key}]")
-                 lines.append(f"  <dynamic_keys>")
+                 lines.append("  <dynamic_keys>")
             else:
                 lines.append(f"{key} = {type(value).__name__}")
         
@@ -149,7 +150,7 @@ def analyze_tsv_group(file_paths: List[Path]) -> str:
             
             parent_dir = baseline_path.parent.relative_to(PROJECT_ROOT)
             output = [f"### 📂 TSV Group: `{parent_dir}/*.tsv` ({len(file_paths)} files)"]
-            output.append(f"**Status:** ✅ Uniform Schema across all files.")
+            output.append("**Status:** ✅ Uniform Schema across all files.")
             output.append(f"**Columns:** {len(baseline_schema)}")
             output.append("\n| Column Name | Type | Example Value |")
             output.append("|---|---|---|")
@@ -212,7 +213,7 @@ def analyze_toml_group(file_paths: List[Path]) -> str:
         if is_uniform:
             parent_dir = baseline_path.parent.relative_to(PROJECT_ROOT)
             output = [f"### 📂 TOML Group: `{parent_dir}/*.toml` ({len(file_paths)} files)"]
-            output.append(f"**Status:** ✅ Uniform Schema across all files.")
+            output.append("**Status:** ✅ Uniform Schema across all files.")
             
             if baseline_sig in ["_Empty file_", "_Error parsing file_"]:
                 output.append(baseline_sig)

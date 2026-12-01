@@ -4,7 +4,10 @@ import math
 
 import polars as pl
 
-from modules.base.systems.world.ai.budget_policy import BudgetPolicy, BudgetSurvivalPolicy
+from modules.base.systems.world.ai.budget_policy import (
+    BudgetPolicy,
+    BudgetSurvivalPolicy,
+)
 from modules.base.systems.world.ai.military_policies import MilitaryROIPolicy
 from modules.base.systems.world.ai_system import AISystem
 from src.core.ai_framework import AITableContext

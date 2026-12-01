@@ -4,8 +4,12 @@ from dataclasses import replace
 
 from modules.base.systems.military.authority_policy import player_controls_country
 from modules.base.systems.military.movement_access import MovementAccessPolicy
+from modules.base.systems.military.movement_domains import (
+    domain_route_compatible,
+    has_domain_metadata,
+    unit_domain,
+)
 from modules.base.systems.military.movement_duration import MovementDurationPolicy
-from modules.base.systems.military.movement_domains import unit_domain, has_domain_metadata, domain_route_compatible
 from modules.base.systems.military.route_policy import MilitaryRoutePlanner
 from modules.base.systems.military.war_policy import hostile_country_pairs
 from src.shared.actions import ActionInvadeTerritory, ActionMoveUnit

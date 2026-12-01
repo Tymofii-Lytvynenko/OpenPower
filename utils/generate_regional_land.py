@@ -10,7 +10,6 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
-
 DATA = Path(__file__).resolve().parents[1] / "modules/base/data"
 FIELDS = (
     "land_area_km2", "inland_water_area_km2", "arable_area_km2",

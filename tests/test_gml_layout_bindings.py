@@ -1,9 +1,11 @@
 """Regression coverage for data-dependent relocation of live panel text."""
 from dataclasses import replace
-from unittest.mock import MagicMock, patch
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
 import pytest
 
+from src.client.ui.core.primitives import UIPrimitives
 from src.client.ui.layouts.gml_layout import (
     GMLComponent,
     GMLLayoutSession,
@@ -19,7 +21,6 @@ from src.client.ui.layouts.gml_layout import (
     suspend_gml_layout,
     use_gml_layout,
 )
-from src.client.ui.core.primitives import UIPrimitives
 
 
 def _component(
@@ -73,6 +74,7 @@ def test_nonclosable_window_uses_no_native_open_pointer():
 
 def test_begin_only_padding_does_not_pop_the_scoped_gml_spacing():
     from contextlib import contextmanager
+
     from src.client.ui.core.containers import WindowManager
 
     native, stack = MagicMock(), []
@@ -103,6 +105,7 @@ def test_begin_only_padding_does_not_pop_the_scoped_gml_spacing():
 @pytest.mark.parametrize("failure", ["begin", "placement"])
 def test_window_unwinds_styles_when_initialization_fails(failure):
     from contextlib import contextmanager
+
     from src.client.ui.core.containers import WindowManager
 
     native = MagicMock()
@@ -375,6 +378,7 @@ def test_picture_slot_follows_source_canvas_scroll_and_restores_cursor():
 
 def test_legacy_imgui_positions_do_not_override_gml_window_defaults(tmp_path):
     from imgui_bundle import imgui as native
+
     from src.client.ui.core.containers import WindowManager
     from src.client.ui.core.instrumented_imgui import imgui
     from src.client.ui.layouts.gml_layout import get_gml_layout

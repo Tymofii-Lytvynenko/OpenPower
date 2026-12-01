@@ -3,9 +3,9 @@ import unittest
 
 import polars as pl
 
+from src.client.ui.panels.military.presenter import MilitaryPresenter
 from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
 from src.shared.state import GameState
-from src.client.ui.panels.military.presenter import MilitaryPresenter
 
 
 class ClientSnapshotPerformanceTest(unittest.TestCase):

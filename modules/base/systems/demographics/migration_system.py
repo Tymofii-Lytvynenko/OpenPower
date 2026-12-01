@@ -5,7 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field as dataclass_field
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any, Mapping
 
 import polars as pl
@@ -23,9 +24,11 @@ from modules.base.systems.demographics.migration_signal_policy import (
     DeterministicMigrationSignalCalculator,
     MigrationSignalCalculator,
 )
-from modules.base.systems.world.random_event_effects import aggregate_active_effects
-from modules.base.systems.politics.political_effect_policy import aggregate_political_effects_by_type
+from modules.base.systems.politics.political_effect_policy import (
+    aggregate_political_effects_by_type,
+)
 from modules.base.systems.world.authority_policy import player_controls_country
+from modules.base.systems.world.random_event_effects import aggregate_active_effects
 from src.shared.actions import ActionUpdateMigrationPolicy
 from src.shared.events import (
     EventMigrationFlowCreated,
@@ -36,7 +39,6 @@ from src.shared.events import (
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
-
 
 MINUTES_PER_DAY = 1_440
 FLOW_EVALUATION_DAY = 1

@@ -2,10 +2,16 @@ from unittest.mock import Mock
 
 import polars as pl
 
-from modules.base.systems.economy.dataframe_market_simulator import DataFrameMarketSimulator
+from modules.base.systems.economy.dataframe_market_simulator import (
+    DataFrameMarketSimulator,
+)
 from modules.base.systems.economy.market_frame_builder import MarketFrameBuilder
-from modules.base.systems.economy.missing_column_warning_registry import MissingColumnWarningRegistry
-from modules.base.systems.economy.unconstrained_market_simulator import UnconstrainedMarketSimulator
+from modules.base.systems.economy.missing_column_warning_registry import (
+    MissingColumnWarningRegistry,
+)
+from modules.base.systems.economy.unconstrained_market_simulator import (
+    UnconstrainedMarketSimulator,
+)
 
 
 def test_market_frame_builder_adds_defaults_and_reports_missing_columns(capsys):

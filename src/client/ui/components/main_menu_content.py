@@ -3,17 +3,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from src.client.ui.core.composer import UIComposer
-from src.client.ui.core.instrumented_imgui import imgui
-from src.client.ui.core.testability import semantic_region
 from src.client.ui.components.project_credits_content import ProjectCreditsContent
-from src.client.ui.components.reference_options_window_content import REFERENCEOptionsWindowContent
-from src.client.ui.components.shared.host_multiplayer_window import HostMultiplayerGameWindow
+from src.client.ui.components.reference_options_window_content import (
+    REFERENCEOptionsWindowContent,
+)
+from src.client.ui.components.shared.host_multiplayer_window import (
+    HostMultiplayerGameWindow,
+)
 from src.client.ui.components.shared.multiplayer_windows import JoinMultiplayerWindow
 from src.client.ui.components.tutorial_guide_content import (
     TutorialGuideContent,
 )
+from src.client.ui.core.composer import UIComposer
 from src.client.ui.core.gml_widgets import GMLWidgets
+from src.client.ui.core.instrumented_imgui import imgui
+from src.client.ui.core.testability import semantic_region
 from src.client.ui.layouts.gml_layout import active_gml_layout
 
 

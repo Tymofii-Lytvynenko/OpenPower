@@ -1,7 +1,9 @@
 """Confirm published training terms without calculating gameplay on the client."""
 import math
 
-from src.client.ui.components.shared.generic_question_dialog import GenericQuestionDialog
+from src.client.ui.components.shared.generic_question_dialog import (
+    GenericQuestionDialog,
+)
 from src.shared.actions import ActionTrainUnit
 
 

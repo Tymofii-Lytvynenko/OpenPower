@@ -3,13 +3,14 @@ from __future__ import annotations
 from typing import Any
 
 import polars as pl
+
+from src.client.renderers.flag_renderer import FlagRenderer
 from src.client.ui.core.containers import WindowManager
 from src.client.ui.core.gml_widgets import GMLWidgets
 from src.client.ui.core.instrumented_imgui import imgui
 from src.client.ui.core.panel_context import PanelRenderContext
 from src.client.ui.core.primitives import UIPrimitives as Prims
 from src.client.ui.core.theme import GAMETHEME
-from src.client.renderers.flag_renderer import FlagRenderer
 from src.client.ui.layouts.gml_layout import (
     active_gml_layout,
     get_gml_layout,

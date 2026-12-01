@@ -10,6 +10,7 @@ from src.client.ui.panels.data_insp_panel import DataInspectorPanel
 from src.client.ui.panels.demographics_panel import DemographicsPanel
 from src.client.ui.panels.economic_health_panel import EconomicHealthPanel
 from src.client.ui.panels.economy_panel import EconomyPanel
+from src.client.ui.panels.migration_panel import MigrationPanel
 from src.client.ui.panels.military.battle_overview_panel import BattleOverviewPanel
 from src.client.ui.panels.military.covert_ops_panel import CovertOpsPanel
 from src.client.ui.panels.military.design_selection import UnitDesignSelection
@@ -18,26 +19,29 @@ from src.client.ui.panels.military.unit_design_panel import UnitDesignPanel
 from src.client.ui.panels.military.unit_list_panel import UnitListPanel
 from src.client.ui.panels.military.unit_market_panel import UnitMarketPanel
 from src.client.ui.panels.military.unit_production_panel import UnitProductionPanel
-from src.client.ui.panels.military.unit_reserves_panel import UnitReservesPanel
 from src.client.ui.panels.military.unit_research_panel import UnitResearchPanel
+from src.client.ui.panels.military.unit_reserves_panel import UnitReservesPanel
 from src.client.ui.panels.military.war_list_panel import WarListPanel
 from src.client.ui.panels.military_panel import MilitaryPanel
-from src.client.ui.panels.migration_panel import MigrationPanel
-from src.client.ui.panels.politics.constitutional_form_panel import ConstitutionalFormPanel
+from src.client.ui.panels.politics.constitutional_form_panel import (
+    ConstitutionalFormPanel,
+)
 from src.client.ui.panels.politics.internal_laws_panel import InternalLawsPanel
-from src.client.ui.panels.politics.political_overview_panel import PoliticalOverviewPanel
+from src.client.ui.panels.politics.political_overview_panel import (
+    PoliticalOverviewPanel,
+)
 from src.client.ui.panels.politics.relations_panel import RelationsPanel
 from src.client.ui.panels.politics.treaties_panel import TreatiesPanel
 from src.client.ui.panels.politics.treaty_editor_panel import TreatyEditorPanel
 from src.client.ui.panels.politics_panel import PoliticsPanel
-from src.client.ui.panels.region_inspector import RegionInspectorPanel
 from src.client.ui.panels.region_infrastructure_panel import RegionInfrastructurePanel
+from src.client.ui.panels.region_inspector import RegionInspectorPanel
 from src.client.ui.panels.resources_panel import ResourcesPanel
-from src.client.ui.panels.service.console_panel import ConsolePanel
 from src.client.ui.panels.service.advisor_settings_panel import AdvisorSettingsPanel
+from src.client.ui.panels.service.console_panel import ConsolePanel
 from src.client.ui.panels.service.history_panel import HistoryPanel
-from src.client.ui.panels.service.mail_panel import MailPanel
 from src.client.ui.panels.service.mail_inbox_state import MailInboxState
+from src.client.ui.panels.service.mail_panel import MailPanel
 from src.client.ui.panels.service.news_panel import NewsPanel
 from src.client.ui.panels.service.objectives_panel import ObjectivesPanel
 from src.client.ui.panels.service.settings_panel import SettingsPanel

@@ -5,14 +5,12 @@ import unittest
 import polars as pl
 
 from modules.base.schema import ensure_base_tables
-from modules.base.systems.world.ai_system import AISystem
 from modules.base.systems.world.ai.infrastructure_policy import InfrastructurePolicy
+from modules.base.systems.world.ai_system import AISystem
 from modules.base.systems.world.infrastructure_system import InfrastructureSystem
 from src.core.ai_framework import AITableContext
 from src.shared.actions import ActionInvestRegionalInfrastructure
 from src.shared.events import EventNewDay
-from src.shared.state import GameState
-
 from tests.test_regional_infrastructure_fixtures import build_infrastructure_state
 
 

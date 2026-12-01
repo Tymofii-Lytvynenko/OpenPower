@@ -4,7 +4,6 @@ import polars as pl
 
 from src.shared.state import GameState
 
-
 _KEYS = ["country_id", "game_resource_id"]
 _OUTPUT = "domestic_production"
 

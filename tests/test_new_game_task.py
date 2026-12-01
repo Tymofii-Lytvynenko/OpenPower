@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import pytest
 import polars as pl
+import pytest
 
 import src.client.tasks.new_game_task as task_module
 from src.client.tasks.new_game_task import NewGameTask
