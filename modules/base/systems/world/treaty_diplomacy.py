@@ -44,6 +44,7 @@ from src.shared.actions import (
 from src.shared.events import (
     EventMessageCreated,
     EventNewDay,
+    EventRealSecond,
     EventTerritoryEntryAuthorized,
     EventTreatyLifecycleChanged,
     EventTreatyProposed,
@@ -177,7 +178,8 @@ class DiplomacySystem(ISystem):
         has_new_day = any(isinstance(event, EventNewDay) for event in state.events)
         effects_table = state.tables.get("treaty_effects")
         if not has_diplomatic_action and not has_new_day and (claims_table is None or claims_table.is_empty()) and (treaties_table is None or treaties_table.is_empty() or (effects_table is not None and not effects_table.is_empty())):
-            self._refresh_pressure(state, treaties_table, state.tables.get("pending_treaties"))
+            if delta_time <= 0.0 or any(isinstance(event, EventRealSecond) for event in state.events):
+                self._refresh_pressure(state, treaties_table, state.tables.get("pending_treaties"))
             return
         treaties = self._treaties(state.tables.get("countries_treaties"))
         pending = self._pending(state.tables.get("pending_treaties"))
