@@ -5,7 +5,7 @@ import polars as pl
 from modules.base.schema import build_base_schema_registry
 from modules.base.systems.demographics.migration_system import MigrationSystem
 from src.shared.actions import ActionUpdateMigrationPolicy
-from src.shared.events import EventMigrationFlowResolved, EventNewDay
+from src.shared.events import EventMigrationFlowResolved, EventNewDay, EventRealSecond
 from src.shared.state import GameState
 
 
@@ -114,6 +114,7 @@ class TestMigrationSystem(unittest.TestCase):
         self.assertEqual(scheduled["effective_at_minute"], 150)
 
         state.current_actions = []
+        state.events = [EventRealSecond(game_seconds_passed=1, is_paused=False)]
         state.time.total_minutes = 150
         system.update(state, 0.1)
 
@@ -220,6 +221,8 @@ class TestMigrationSystem(unittest.TestCase):
             sum(row)
             for row in state.get_table("regions").select("pop_14", "pop_15_64", "pop_65").rows()
         )
+        state.events = [EventRealSecond(game_seconds_passed=1, is_paused=False)]
+        state.events = [EventRealSecond(game_seconds_passed=1, is_paused=False)]
         state.time.total_minutes = 200
 
         MigrationSystem().update(state, 0.1)
@@ -303,6 +306,8 @@ class TestMigrationSystem(unittest.TestCase):
                 "expected_completion_at_minute": 200,
             },
         ], schema=state.get_table("migration_flows").schema, strict=False))
+        state.events = [EventRealSecond(game_seconds_passed=1, is_paused=False)]
+        state.events = [EventRealSecond(game_seconds_passed=1, is_paused=False)]
         state.time.total_minutes = 200
 
         MigrationSystem().update(state, 0.1)

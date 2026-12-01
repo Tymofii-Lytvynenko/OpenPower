@@ -20,7 +20,7 @@ from src.shared.actions import (
     ActionCancelInfrastructureProject,
     ActionInvestRegionalInfrastructure,
 )
-from src.shared.events import EventRandomEventTriggered
+from src.shared.events import EventNewDay, EventRandomEventTriggered, EventRealSecond
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
 
@@ -92,6 +92,14 @@ class InfrastructureSystem(ISystem):
             "infrastructure_damage_records",
         }
         if not required.issubset(state.tables):
+            return
+
+        if (
+            delta_time > 0.0
+            and not any(isinstance(e, (EventRealSecond, EventNewDay)) for e in state.events)
+            and not any(isinstance(a, tuple(self.access.handles)) for a in state.current_actions)
+            and not state.get_table("regional_infrastructure").is_empty()
+        ):
             return
 
         now = max(0, int(state.time.total_minutes))

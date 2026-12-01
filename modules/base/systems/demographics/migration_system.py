@@ -35,6 +35,7 @@ from src.shared.events import (
     EventMigrationFlowResolved,
     EventMigrationPolicyUpdated,
     EventNewDay,
+    EventRealSecond,
 )
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
@@ -208,6 +209,14 @@ class MigrationSystem(ISystem):
             "migration_signals",
         }
         if not required.issubset(state.tables):
+            return
+
+        if (
+            delta_time > 0.0
+            and not any(isinstance(e, (EventRealSecond, EventNewDay)) for e in state.events)
+            and not any(isinstance(a, ActionUpdateMigrationPolicy) for a in state.current_actions)
+            and not state.get_table("migration_policies").is_empty()
+        ):
             return
 
         now = max(0, int(state.time.total_minutes))
