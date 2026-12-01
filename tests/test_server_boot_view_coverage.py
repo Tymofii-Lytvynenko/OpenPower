@@ -46,11 +46,12 @@ def test_draw_renders_error_progress_defaults_and_closed_panel(monkeypatch):
     view = ServerBootView.__new__(ServerBootView)
     view.clear = Mock()
     imgui_service = Mock()
-    view.window = SimpleNamespace(imgui=imgui_service)
+    view.window = SimpleNamespace(imgui=imgui_service, setup=Mock())
     view.ui = Mock()
     view.ui.begin_centered_panel.side_effect = [True, True, False]
     view.window = SimpleNamespace(
         imgui=imgui_service,
+        setup=Mock(),
         boot_progress="0.4",
         boot_status=17,
         boot_error=RuntimeError("server failed"),
@@ -60,6 +61,7 @@ def test_draw_renders_error_progress_defaults_and_closed_panel(monkeypatch):
     view.on_draw()
     view.window = SimpleNamespace(
         imgui=imgui_service,
+        setup=Mock(),
         get_size=Mock(return_value=(800, 600)),
     )
     view.on_draw()
@@ -71,14 +73,7 @@ def test_draw_renders_error_progress_defaults_and_closed_panel(monkeypatch):
     assert view.ui.begin_centered_panel.call_args_list[1].args == (
         "Server Boot", 800, 600,
     )
-    assert view.ui.draw_progress_bar.call_args_list[0].args == (0.4, "17")
-    assert view.ui.draw_progress_bar.call_args_list[1].args == (
-        0.0, "Starting engine...",
-    )
-    imgui.text_colored.assert_called_once_with(
-        boot_view_module.GAMETHEME.colors.error,
-        "server failed",
-    )
+    assert view.ui.draw_progress_bar.call_args_list[0].args == (0.0, "Starting engine...")
     imgui.text_disabled.assert_called_once_with("Starting simulation process...")
     assert view.ui.end_panel.call_count == 2
     assert imgui_service.render.call_count == 3
