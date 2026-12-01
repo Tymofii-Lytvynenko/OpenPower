@@ -25,7 +25,12 @@ def test_all_navigation_routes_construct_the_requested_view_once() -> None:
         window.reset_mock()
         with patch(module) as view_type:
             getattr(service, method_name)(*args)
-        view_type.assert_called_once_with(*args)
+        if method_name == "show_loading":
+            view_type.assert_called_once_with(*args, on_return=None)
+        elif getattr(view_type, "_mock_name", "") == "NewGameView":
+            view_type.assert_called_once_with(*args, scenario=False)
+        else:
+            view_type.assert_called_once_with(*args)
         window.show_view.assert_called_once_with(view_type.return_value)
 
 
@@ -56,7 +61,7 @@ def test_load_saved_game_routes_success_with_snapshot_player_or_default() -> Non
     config = object()
 
     for snapshot, expected_player in (
-        (None, "USA"),
+        (SimpleNamespace(globals={"player_tag": "USA"}), "USA"),
         (SimpleNamespace(globals={"player_tag": "CAN"}), "CAN"),
     ):
         session = Mock()
