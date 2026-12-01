@@ -266,7 +266,7 @@ def main():
     
     if collisions:
         print(f"  -> WARNING: Found {len(collisions)} color collisions. Resolving...")
-        for color, conflicting_ids in collisions.items():
+        for _color, conflicting_ids in collisions.items():
             # Keep first, change rest
             for i, tid in enumerate(conflicting_ids):
                 if i == 0: continue

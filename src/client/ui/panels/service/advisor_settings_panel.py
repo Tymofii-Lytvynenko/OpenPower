@@ -217,7 +217,7 @@ class AdvisorSettingsPanel:
                         "review in Objectives."
                     )
 
-        for domain, component, label in (
+        for _domain, component, label in (
             ("politics", "picPoli", "P"),
             ("military", "picMili", "M"),
             ("economy", "picEcon", "E"),

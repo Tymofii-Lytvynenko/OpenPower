@@ -34,7 +34,7 @@ def _source_index(source_dir: Path) -> dict[str, Any]:
                 if identifiers:
                     base_classes[class_name].add(identifiers[-1].split("::")[-1])
     type_rows: list[dict[str, Any]] = []
-    for path, text in texts.items():
+    for _path, text in texts.items():
         type_name_pattern = re.compile(
             r'const\s+GString\s+(\w+)::TypeName\s*(?:'
             r'\(\s*L"([^"]+)"\s*\)|=\s*L"([^"]+)"'
@@ -68,7 +68,7 @@ def _source_index(source_dir: Path) -> dict[str, Any]:
             spawn_templates[match.group(1)] = type_by_class[type_match.group(1)]["template"]
 
     non_gml_spawn_targets: dict[str, str] = {}
-    for path, text in texts.items():
+    for _path, text in texts.items():
         for function in cpp_functions(text):
             method = function["method"]
             if not method.endswith("WindowSpawn") or method in spawn_templates:
@@ -89,7 +89,7 @@ def _source_index(source_dir: Path) -> dict[str, Any]:
 
     spawn_calls: dict[str, list[dict[str, Any]]] = defaultdict(list)
     all_code = "\n".join(re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S) for text in texts.values())
-    for path, text in texts.items():
+    for _path, text in texts.items():
         # Preserve locations and exclude strings, which can contain comment markers or example calls.
         clean = mask_cpp_noncode(text)
         for match in re.finditer(r"g_ClientDDL\.(\w+Spawn)\s*\(", clean):
