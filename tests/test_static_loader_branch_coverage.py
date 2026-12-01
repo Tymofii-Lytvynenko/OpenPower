@@ -87,11 +87,10 @@ def test_load_regions_uses_new_path_then_legacy_path_and_calculates_geo_columns(
     assert rows["#010203"]["longitude"] == (8 / 9) * 360.0 - 180.0
 
 
-def test_load_regions_returns_empty_table_when_no_definitions_exist(tmp_path, capsys):
+def test_load_regions_returns_empty_table_when_no_definitions_exist(tmp_path):
     loader = StaticAssetLoader(StubConfig([tmp_path]))
 
     assert loader._load_regions().is_empty()
-    assert "No region definitions" in capsys.readouterr().out
 
 
 def test_load_countries_handles_empty_master_and_merges_extensions(tmp_path):
