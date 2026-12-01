@@ -211,7 +211,7 @@ class MilitaryRoutePlannerTest(unittest.TestCase):
                 "region_id": [1, 2], "neighbor_region_id": [2, 3],
             }),
             "countries": pl.DataFrame({"id": ["USA"], "military_count": [100], "money_reserves": [0.0]}),
-        })
+        }, globals={"player_country_map": {"player": "USA"}})
         system = MilitarySystem()
         state.current_actions = [ActionMoveUnit("player", "USA-1", 3)]
         system.update(state, 0.0)
