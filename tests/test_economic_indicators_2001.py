@@ -559,7 +559,7 @@ def test_economic_panel_keeps_live_metrics_and_attaches_historical_tooltips(
     assert rendered["economic_health.gdp_per_capita"][0] == "$ 50"
     assert rendered["economic_health.unemployment"][0] == "8.0%"
     assert rendered["economic_health.inflation"][0] == "4.0%"
-    assert all("2001 historical baseline" in tooltip for _value, tooltip in rendered.values())
+    assert all("Current simulated" in tooltip for _value, tooltip in rendered.values())
     assert all(
         "Source observation year: 2001" in tooltip
         for _value, tooltip in rendered.values()
