@@ -14,6 +14,7 @@ from src.shared.events import EventSystemError
 from src.shared.state import GameState
 from src.shared.system_interfaces import ICheckpointedSystem, ISystem, system_access
 from src.shared.system_state import (
+    SYSTEM_STATE_CACHE,
     SYSTEM_STATE_HELPER,
     runtime_state_contract,
     validate_runtime_state_contract,
@@ -253,11 +254,15 @@ class Engine:
         snapshots: dict[str, dict[str, Any]] = {}
         for system in self.execution_order:
             contract = runtime_state_contract(system)
-            snapshots[system.id] = {
-                name: self._fast_snapshot_value(getattr(system, name))
-                for name, policy in contract.items()
-                if policy != SYSTEM_STATE_HELPER and hasattr(system, name)
-            }
+            sys_snap: dict[str, Any] = {}
+            for name, policy in contract.items():
+                if policy == SYSTEM_STATE_HELPER or not hasattr(system, name):
+                    continue
+                val = getattr(system, name)
+                if policy == SYSTEM_STATE_CACHE and not isinstance(val, (bool, int, float)):
+                    continue
+                sys_snap[name] = self._fast_snapshot_value(val)
+            snapshots[system.id] = sys_snap
         return snapshots
 
     def _restore_mutable_system_state(self, snapshots: dict[str, dict[str, Any]]) -> None:
@@ -265,3 +270,11 @@ class Engine:
             system = self.systems_map[system_id]
             for name, value in values.items():
                 setattr(system, name, value)
+            contract = runtime_state_contract(system)
+            for name, policy in contract.items():
+                if policy == SYSTEM_STATE_CACHE and name not in values and hasattr(system, name):
+                    cur = getattr(system, name)
+                    if isinstance(cur, (dict, list, set)):
+                        cur.clear()
+                    else:
+                        setattr(system, name, None)
