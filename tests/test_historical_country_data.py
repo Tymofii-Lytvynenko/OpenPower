@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import polars as pl
-import tomllib
 
 from src.client.ui.panels.country_more_info import (
     CountryMoreInfoPanel,
