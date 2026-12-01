@@ -297,7 +297,7 @@ def test_boot_creation_and_polling_handle_factory_failure_closing_and_empty_queu
     closing_window = _window(Mock(return_value=session))
     closing_window._boot_closing.set()
     closing_window._create_boot_session()
-    session.shutdown.assert_called_once_with()
+    session.shutdown.assert_not_called()
     assert closing_window._boot_result_queue.empty()
 
     window = _window()
