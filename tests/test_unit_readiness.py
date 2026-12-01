@@ -139,6 +139,7 @@ class UnitReadinessTest(unittest.TestCase):
 
     def test_local_admin_can_request_readiness_for_local_session(self) -> None:
         state = self._state()
+        state.globals["player_tag"] = "USA"
         state.current_actions = [ActionSetUnitReadiness("local_admin", "USA-army-001", "ready")]
         ReadinessSystem().update(state, 0)
         self.assertEqual(state.get_table("units")["readiness_status"][0], "parked")
