@@ -25,6 +25,7 @@ from modules.base.systems.military.movement_access import MovementAccessPolicy
 from modules.base.systems.military.movement_batch_updater import MovementBatchUpdater
 from modules.base.systems.military.movement_constants import NO_TARGET_REGION
 from modules.base.systems.military.movement_duration import (
+    DEFAULT_MOVE_MINUTES as DEFAULT_MOVE_MINUTES,
     MovementDurationPolicy,
 )
 from modules.base.systems.military.movement_order_policy import (
