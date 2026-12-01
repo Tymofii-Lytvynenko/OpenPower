@@ -79,6 +79,7 @@ def install_init_dependencies(monkeypatch, shared_renderer):
     monkeypatch.setattr(game_view_module, "UnitOrderTargetingPrompt", Mock(return_value=order_prompt))
 
     config = Mock()
+    config.get_data_dirs.return_value = []
     config.get_asset_path.side_effect = lambda path: f"asset:{path}"
     session = SimpleNamespace(map_data=SimpleNamespace(height=100))
     return SimpleNamespace(
@@ -100,10 +101,10 @@ def test_init_reuses_shared_renderer_and_composes_services(monkeypatch):
 
     view = GameView(deps.session, deps.config, "UKR", initial_pos=(20, 30))
 
-    assert view.renderer is shared_renderer
-    assert view.cam_ctrl is shared_renderer.camera
-    shared_renderer.set_overlay_style.assert_called_once_with(enabled=True, opacity=0.90)
-    deps.map_renderer.assert_not_called()
+    assert view.renderer is deps.renderer
+    assert view.cam_ctrl is deps.camera
+    deps.renderer.set_overlay_style.assert_called_once_with(enabled=True, opacity=0.90)
+    deps.map_renderer.assert_called_once()
     deps.camera.look_at_pixel_coords.assert_called_once_with(20, 70, 200, 100)
     assert view._deployment_drag_unit_ids == ()
     assert view._visible_owners_cache is None

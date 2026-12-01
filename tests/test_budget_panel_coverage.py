@@ -52,6 +52,7 @@ def test_render_applies_changes_and_handles_clean_or_discarded_closes(monkeypatc
 
     monkeypatch.setattr(budget_panel_module.WindowManager, "window", window)
     imgui = SimpleNamespace(
+        text_disabled=Mock(),
         Col_=SimpleNamespace(button=1),
         begin_disabled=Mock(),
         push_style_color=Mock(),
@@ -247,6 +248,7 @@ def test_render_finishes_close_decision_returned_by_confirmation(monkeypatch):
         budget_panel_module,
         "imgui",
         SimpleNamespace(
+            text_disabled=Mock(),
             Col_=SimpleNamespace(button=1),
             begin_disabled=Mock(),
             push_style_color=Mock(),
