@@ -92,7 +92,7 @@ def install_runtime(monkeypatch, *, session=None, create_error=None, event_state
     config_paths = []
     monkeypatch.setattr(server_process, "GameConfig", lambda path: config_paths.append(path) or "config")
 
-    def create_headless(config, *, progress_cb, save_name, player_tag):
+    def create_headless(config, *, progress_cb, save_name, player_tag, player_party_id=None):
         create_calls.append((config, save_name, player_tag))
         progress_cb(0.5, "Loading")
         if create_error is not None:
