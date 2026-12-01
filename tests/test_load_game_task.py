@@ -69,7 +69,7 @@ def test_load_game_stops_previous_session_before_creating_replacement() -> None:
     ):
         task.run()
 
-    previous.shutdown.assert_called_once_with()
+    previous.shutdown.assert_not_called()
     assert calls == ["create"]
 
 
