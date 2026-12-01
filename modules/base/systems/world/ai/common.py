@@ -145,16 +145,20 @@ def active_war_pairs(context: AITableContext) -> pl.LazyFrame:
     if "created_at" not in schema:
         selected = selected.with_columns(pl.lit("").alias("created_at"))
     if "leader_a" not in schema:
-        selected = selected.with_columns(pl.col("side_a").list.first().alias("leader_a"))
+        selected = selected.with_columns(pl.lit("").alias("leader_a"))
     if "leader_b" not in schema:
-        selected = selected.with_columns(pl.col("side_b").list.first().alias("leader_b"))
+        selected = selected.with_columns(pl.lit("").alias("leader_b"))
+    fallback_a = pl.col("side_a").list.eval(pl.element().cast(pl.Utf8).str.strip_chars().str.to_uppercase()).list.min()
+    fallback_b = pl.col("side_b").list.eval(pl.element().cast(pl.Utf8).str.strip_chars().str.to_uppercase()).list.min()
+    raw_leader_a = pl.col("leader_a").cast(pl.Utf8, strict=False).fill_null("").str.strip_chars().str.to_uppercase()
+    raw_leader_b = pl.col("leader_b").cast(pl.Utf8, strict=False).fill_null("").str.strip_chars().str.to_uppercase()
     pairs = (
         selected.select(
             pl.col("id").cast(pl.Utf8).alias("war_id"),
             pl.col("side_a"),
             pl.col("side_b"),
-            pl.col("leader_a").cast(pl.Utf8).str.to_uppercase(),
-            pl.col("leader_b").cast(pl.Utf8).str.to_uppercase(),
+            pl.when(raw_leader_a != "").then(raw_leader_a).otherwise(fallback_a).alias("leader_a"),
+            pl.when(raw_leader_b != "").then(raw_leader_b).otherwise(fallback_b).alias("leader_b"),
             pl.col("created_at").cast(pl.Utf8, strict=False).fill_null(""),
         )
         .explode("side_a")

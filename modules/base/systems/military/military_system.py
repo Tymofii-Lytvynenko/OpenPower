@@ -298,11 +298,12 @@ class MilitarySystem(ISystem):
                 state.update_table(UNIT_TABLE, units)
             for action in orders:
                 state.current_actions = [action]
+                prev_units = units
                 if isinstance(action, ActionMoveUnit):
                     units = self._process_move_actions(state, units, (), capability_speed_by_unit)
                 else:
                     units = self._process_attack_actions(state, units)
-                if not state.get_table(UNIT_TABLE).equals(units):
+                if units is not prev_units and not state.get_table(UNIT_TABLE).equals(units):
                     state.update_table(UNIT_TABLE, units)
         finally:
             state.current_actions = external_actions

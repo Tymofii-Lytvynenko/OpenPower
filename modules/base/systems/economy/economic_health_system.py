@@ -499,10 +499,47 @@ class EconomicHealthSystem(ISystem):
             "personal_income_tax_rate",
             *self.SPENDING_POLICIES,
         })
+        countries_frame = state.tables.get("countries")
+        country_rows_by_id: dict[str, dict[str, Any]] = {}
+        if countries_frame is not None and not countries_frame.is_empty() and "id" in countries_frame.columns:
+            present_policies = [col for col in supported_policies if col in countries_frame.columns]
+            country_rows_by_id = {
+                str(row["id"]): row
+                for row in countries_frame.select(["id", *present_policies]).to_dicts()
+            }
+        country_updates: dict[str, dict[str, float]] = {}
+        cause_records: list[dict[str, Any]] = []
         applied = [
-            self._apply_due_policy_transition(state, transition, now, supported_policies)
+            self._apply_due_policy_transition(
+                state,
+                transition,
+                now,
+                supported_policies,
+                country_rows_by_id=country_rows_by_id,
+                country_updates=country_updates,
+                cause_records=cause_records,
+            )
             for transition in due.iter_rows(named=True)
         ]
+        if country_updates and countries_frame is not None and not countries_frame.is_empty():
+            touched_columns = sorted({col for updates in country_updates.values() for col in updates})
+            id_series = countries_frame.get_column("id").cast(pl.Utf8)
+            exprs = []
+            for col in touched_columns:
+                col_map = {
+                    cid: updates[col]
+                    for cid, updates in country_updates.items()
+                    if col in updates
+                }
+                new_vals = [
+                    col_map[cid] if cid in col_map else current
+                    for cid, current in zip(id_series.to_list(), countries_frame.get_column(col).to_list(), strict=True)
+                ]
+                exprs.append(pl.Series(col, new_vals, dtype=countries_frame.schema[col]))
+            if exprs:
+                state.update_table("countries", countries_frame.with_columns(exprs))
+        if cause_records:
+            self._append_rows(state, "economic_cause_records", cause_records)
         self._replace_rows(state, "economic_policy_transitions", applied)
 
     def _apply_due_policy_transition(
@@ -511,10 +548,18 @@ class EconomicHealthSystem(ISystem):
         transition: dict[str, Any],
         now: int,
         supported_policies: frozenset[str],
+        *,
+        country_rows_by_id: dict[str, dict[str, Any]] | None = None,
+        country_updates: dict[str, dict[str, float]] | None = None,
+        cause_records: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         country_id = str(transition["country_id"])
         policy = str(transition["policy_name"])
-        current_country = self._country(state, country_id)
+        current_country = (
+            country_rows_by_id.get(country_id)
+            if country_rows_by_id is not None
+            else self._country(state, country_id)
+        )
         application = self._policy_application_planner.plan(
             EconomicPolicyApplicationInputs(
                 country_exists=current_country is not None,
@@ -553,7 +598,12 @@ class EconomicHealthSystem(ISystem):
         assert current_country is not None
         old = self._number(current_country.get(policy))
         target = self._number(transition.get("target_value"))
-        self._country_values(state, country_id, {policy: SetCountryValue(target)})
+        if country_updates is not None:
+            country_updates.setdefault(country_id, {})[policy] = target
+            if country_rows_by_id is not None:
+                current_country[policy] = target
+        else:
+            self._country_values(state, country_id, {policy: SetCountryValue(target)})
         transition["status"] = "applied"
         transition["applied_at_minute"] = now
         transition["reason"] = application.reason
@@ -571,6 +621,7 @@ class EconomicHealthSystem(ISystem):
                 game_minute=now,
                 reason=transition["reason"],
             ),
+            records=cause_records,
         )
         self._transition_event(
             state,

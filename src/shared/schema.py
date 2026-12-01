@@ -115,18 +115,22 @@ class WorldSchemaRegistry:
             return frame
 
         normalized = frame
-        for column_name, column in schema.columns.items():
-            if column_name not in normalized.columns:
-                normalized = normalized.with_columns(
-                    pl.lit(column.default, dtype=column.dtype).alias(column_name)
-                )
+        existing_cols = set(normalized.columns)
+        missing_exprs = [
+            pl.lit(column.default, dtype=column.dtype).alias(column_name)
+            for column_name, column in schema.columns.items()
+            if column_name not in existing_cols
+        ]
+        if missing_exprs:
+            normalized = normalized.with_columns(missing_exprs)
 
         registered = list(schema.columns)
         extras = [column for column in normalized.columns if column not in schema.columns]
         selection = registered + extras if schema.preserve_extra_columns else registered
+        normalized_schema = normalized.schema
         if (
             normalized.columns == selection
-            and all(normalized.schema[name] == schema.columns[name].dtype for name in registered)
+            and all(normalized_schema[name] == schema.columns[name].dtype for name in registered)
         ):
             return normalized
 

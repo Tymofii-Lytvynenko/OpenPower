@@ -226,18 +226,21 @@ class HistorySystem(ISystem):
                 if field in regions.columns:
                     defaults.append(self._definition(
                         f"region.{field}", "region", "regions", field, "id", unit,
+                        sample_interval_minutes=10_080,
                     ))
             population_fields = [name for name in ("pop_14", "pop_15_64", "pop_65") if name in regions.columns]
             if population_fields:
                 defaults.append(self._definition(
                     "region.population", "region", "regions", population_fields[0], "id", "people",
                     derivation="region_population",
+                    sample_interval_minutes=10_080,
                 ))
         relations = state.tables.get("countries_relations")
         if relations is not None and {"source", "target", "value"}.issubset(relations.columns):
             defaults.append(self._definition(
                 "relationship.relation_value", "relationship", "countries_relations", "value",
                 "source", "relation points", related_id_field="target",
+                sample_interval_minutes=10_080,
             ))
             defaults.append(self._definition(
                 "country.overall_relations", "country", "countries_relations", "value",
@@ -277,6 +280,7 @@ class HistorySystem(ISystem):
                     f"infrastructure.{self._slug(category)}.level", "region", "regional_infrastructure",
                     "level", "region_id", "level", filter_field="category", filter_value=category,
                     aggregation="mean",
+                    sample_interval_minutes=10_080,
                 ))
         missing = [row for row in defaults if row["id"] not in existing]
         if missing:

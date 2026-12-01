@@ -115,6 +115,9 @@ class MilitaryMoveOrderService:
         self._unit_movement = unit_movement
         self._units_from_rows = units_from_rows
         self._route_schema = route_schema
+        self._topology_cache: (
+            tuple[int, int, pl.DataFrame, pl.DataFrame | None, dict[int, Any], Any, bool] | None
+        ) = None
 
     def process(
         self,
@@ -167,7 +170,7 @@ class MilitaryMoveOrderService:
             action_by_unit[action.unit_id] = action
 
         context = self._build_context(state, units, action_by_unit, capability_speed_by_unit, {id(action) for action in valid_actions})
-        for row in units.to_dicts():
+        for row in context.input_unit_rows:
             self._process_unit(context, row)
         self._publish_results(context)
         return self._units_from_rows(context.result_rows)
@@ -181,9 +184,33 @@ class MilitaryMoveOrderService:
         player_action_ids: set[int],
     ) -> _MovementOrderContext:
         regions = state.get_table("regions")
-        region_locations = self._movement_order_policy.region_locations(regions)
         adjacency = state.tables.get("region_adjacency")
-        prepared_graph = self._route_planner.prepare(regions, adjacency)
+        regions_rev = int(state.table_revisions.get("regions", 0))
+        adjacency_rev = int(state.table_revisions.get("region_adjacency", 0))
+        cached = self._topology_cache
+        if (
+            cached is not None
+            and cached[0] == regions_rev
+            and cached[1] == adjacency_rev
+            and cached[2] is regions
+            and cached[3] is adjacency
+        ):
+            region_locations, prepared_graph, has_domain_metadata = cached[4], cached[5], cached[6]
+        else:
+            region_locations = self._movement_order_policy.region_locations(regions)
+            prepared_graph = self._route_planner.prepare(regions, adjacency)
+            has_domain_metadata = self._movement_order_policy.has_domain_metadata(
+                prepared_graph.region_by_id.values()
+            )
+            self._topology_cache = (
+                regions_rev,
+                adjacency_rev,
+                regions,
+                adjacency,
+                region_locations,
+                prepared_graph,
+                has_domain_metadata,
+            )
         route_table = state.tables.get("unit_movement_routes")
         route_rows = [] if route_table is None else route_table.to_dicts()
         feedback_table = state.tables.get("unit_order_feedback")
@@ -204,9 +231,7 @@ class MilitaryMoveOrderService:
             route_rows=route_rows,
             route_by_unit={str(row.get("unit_id") or ""): row for row in route_rows},
             feedback_rows=feedback_rows,
-            has_domain_metadata=self._movement_order_policy.has_domain_metadata(
-                region_by_id.values()
-            ),
+            has_domain_metadata=has_domain_metadata,
             capability_speed_by_unit=capability_speed_by_unit or {},
         )
 
