@@ -34,7 +34,7 @@ def test_load_game_view_wires_dialog_callbacks_and_draw_lifecycle(monkeypatch):
 
     view = load_game_view_module.LoadGameView(config)
 
-    save_dialog.toggle.assert_called_once_with("load")
+    save_dialog.toggle.assert_not_called()
     save_dialog_factory.call_args.args[2]("autosave")
     nav.load_saved_game.assert_called_once_with(config, "autosave")
     save_dialog_factory.call_args.kwargs["on_close"]()
@@ -43,11 +43,13 @@ def test_load_game_view_wires_dialog_callbacks_and_draw_lifecycle(monkeypatch):
     view.window.imgui = None
     view.setup_imgui = Mock()
     view.on_show_view()
+    save_dialog.toggle.assert_called_with("load")
     assert view.window.background_color == arcade.color.BLACK
     view.setup_imgui.assert_called_once_with()
 
     view.window.imgui = Mock()
     view.on_show_view()
+    save_dialog.toggle.assert_called_with("load")
     view.setup_imgui.assert_called_once_with()
 
     view.clear = Mock()
