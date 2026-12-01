@@ -5,6 +5,8 @@ import polars as pl
 
 from modules.base.systems.economy.unit_upkeep import (
     BASE_UNIT_COST,
+    MIN_PERSONNEL_UPKEEP,
+    PERSONNEL_GDP_PER_CAPITA_MULT,
     readiness_upkeep_by_country,
     readiness_upkeep_factors,
 )
@@ -85,7 +87,7 @@ class BudgetSystem(ISystem):
     }
 
     # Constants for revenue and interest
-    PERSONAL_INCOME_TAX_CONSTANT = 3.0 
+    PERSONAL_INCOME_TAX_CONSTANT = 1.0
     DEBT_INTEREST_RATE = 0.05
     # The percentage of foreign tourism spending that goes directly to the state budget
     TOURISM_FOREIGN_LEVY_RATE = 0.20 
@@ -297,9 +299,21 @@ class BudgetSystem(ISystem):
                 pl.lit(1.0).alias("_readiness_upkeep_factor"),
                 pl.lit(0.0).alias("_design_maintenance"),
             )
+        military_unit_cost_expr = (
+            pl.when(pl.col("gdp_per_capita").cast(pl.Float64, strict=False).fill_null(0.0) > 0.0)
+            .then(
+                (
+                    pl.col("gdp_per_capita").cast(pl.Float64, strict=False).fill_null(0.0)
+                    * PERSONNEL_GDP_PER_CAPITA_MULT
+                ).clip(lower_bound=MIN_PERSONNEL_UPKEEP)
+            )
+            .otherwise(BASE_UNIT_COST * pl.col("human_dev"))
+            if "gdp_per_capita" in lf.collect_schema().names()
+            else BASE_UNIT_COST * pl.col("human_dev")
+        )
         lf = lf.with_columns(
             (
-                pl.col("military_count") * BASE_UNIT_COST * pl.col("human_dev")
+                pl.col("military_count") * military_unit_cost_expr
                 * pl.col("_readiness_upkeep_factor") + pl.col("_design_maintenance")
             ).alias("expense_military_upkeep")
         )
@@ -477,11 +491,23 @@ class BudgetSystem(ISystem):
             * numeric_values["budget_gov_ratio"]
             * numeric_values["corruption_index"]
         )
+        if "gdp_per_capita" in countries.columns:
+            gdp_per_capita = np.nan_to_num(
+                countries.get_column("gdp_per_capita").cast(pl.Float64, strict=False).to_numpy(),
+                nan=0.0,
+                posinf=0.0,
+                neginf=0.0,
+            )
+            unit_cost = np.where(
+                gdp_per_capita > 0.0,
+                np.maximum(MIN_PERSONNEL_UPKEEP, gdp_per_capita * PERSONNEL_GDP_PER_CAPITA_MULT),
+                BASE_UNIT_COST * numeric_values["human_dev"],
+            )
+        else:
+            unit_cost = BASE_UNIT_COST * numeric_values["human_dev"]
         military_upkeep = (
             numeric_values["military_count"]
-            # Keep the vector path aligned with the authoritative fallback policy.
-            * BASE_UNIT_COST
-            * numeric_values["human_dev"]
+            * unit_cost
         )
         debt_interest = np.where(
             numeric_values["money_reserves"] < 0.0,

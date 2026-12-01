@@ -5,9 +5,25 @@ import math
 
 import polars as pl
 
-BASE_UNIT_COST = 500_000.0
+BASE_UNIT_COST = 10_000.0
+PERSONNEL_GDP_PER_CAPITA_MULT = 1.5
+MIN_PERSONNEL_UPKEEP = 1_000.0
+# Scale unit_designs.maintenance_cost because designs are priced per tactical formation
+# while unit strength stores individual personnel counts.
+DESIGN_MAINTENANCE_SCALE = 0.01
 _READINESS_STATUSES = ("parked", "ready", "fortified")
 _MAX_DESIGN_MAINTENANCE = 1_000_000_000_000.0
+
+
+def personnel_unit_cost(
+    gdp_per_capita: float | None,
+    human_dev: float,
+    base_unit_cost: float = BASE_UNIT_COST,
+) -> float:
+    """Return annual per-soldier upkeep scaled by local GDP per capita when available."""
+    if gdp_per_capita is not None and math.isfinite(gdp_per_capita) and gdp_per_capita > 0.0:
+        return max(MIN_PERSONNEL_UPKEEP, gdp_per_capita * PERSONNEL_GDP_PER_CAPITA_MULT)
+    return base_unit_cost * human_dev
 
 
 def readiness_upkeep_by_country(state, factors: dict[str, float]) -> pl.DataFrame | None:
@@ -45,7 +61,15 @@ def readiness_upkeep_by_country(state, factors: dict[str, float]) -> pl.DataFram
         maintenance_lf = (
             unit_lf.join(design_lf, left_on="design_id", right_on="_maintenance_design_id", how="left")
             .group_by("id")
-            .agg((pl.col("_maintenance_strength") * pl.col("_maintenance_per_unit").fill_null(0.0)).sum().alias("_design_maintenance"))
+            .agg(
+                (
+                    pl.col("_maintenance_strength")
+                    * pl.col("_maintenance_per_unit").fill_null(0.0)
+                    * DESIGN_MAINTENANCE_SCALE
+                )
+                .sum()
+                .alias("_design_maintenance")
+            )
         )
     readiness_lf = unit_lf.group_by("id").agg(
         pl.col("_maintenance_strength").sum().alias("_total_unit_strength"),
@@ -136,9 +160,14 @@ def unit_upkeep_by_id(state) -> dict[str, float]:
         country = countries_by_id[owner]
         military_count = max(0.0, _finite_number(country.get("military_count"), 0.0))
         human_development = _finite_number(country.get("human_dev"), 0.5)
-        base_expense = military_count * BASE_UNIT_COST * human_development * weighted_readiness
+        gdp_per_capita = _finite_number(country.get("gdp_per_capita"), 0.0)
+        unit_cost = personnel_unit_cost(gdp_per_capita if gdp_per_capita > 0.0 else None, human_development)
+        base_expense = military_count * unit_cost * weighted_readiness
         for unit_id, strength, _, maintenance in records:
-            expense = base_expense * strength / total_strength + strength * maintenance
+            expense = (
+                base_expense * strength / total_strength
+                + strength * maintenance * DESIGN_MAINTENANCE_SCALE
+            )
             if math.isfinite(expense):
                 result[unit_id] = max(0.0, expense)
     return result

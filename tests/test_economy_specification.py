@@ -710,10 +710,10 @@ def test_budget_credits_exact_income_tax_and_foreign_tourism_levy():
     BudgetSystem()._process_budget(state, fraction=0.25)
 
     country = state.tables["countries"].row(0, named=True)
-    assert math.isclose(country["revenue_tax"], 27_000.0)
+    assert math.isclose(country["revenue_tax"], 81_000.0)
     assert math.isclose(country["tourism_income"], 200.0)
-    assert math.isclose(country["total_annual_revenue"], 27_200.0)
-    assert math.isclose(country["money_reserves"], 6_900.0)
+    assert math.isclose(country["total_annual_revenue"], 81_200.0)
+    assert math.isclose(country["money_reserves"], 20_400.0)
 
 
 def test_negative_reserves_accrue_the_configured_five_percent_debt_interest():
@@ -1019,8 +1019,8 @@ def test_budget_applies_specified_military_upkeep_per_country():
     BudgetSystem()._process_budget(state, fraction=1.0)
 
     country = state.get_table("countries").row(0, named=True)
-    assert country["expense_military_upkeep"] == 800_000.0
-    assert country["money_reserves"] == -800_000.0
+    assert country["expense_military_upkeep"] == 16_000.0
+    assert country["money_reserves"] == -16_000.0
 
 
 def test_repeated_budget_ticks_have_no_reserve_drift_and_zero_balance_has_no_interest():
@@ -1042,7 +1042,7 @@ def test_repeated_budget_ticks_have_no_reserve_drift_and_zero_balance_has_no_int
         budget._process_budget(state, fraction=0.25)
 
     country = state.get_table("countries").row(0, named=True)
-    assert country["money_reserves"] == 675_100.0
+    assert country["money_reserves"] == 2_025_100.0
     assert country["expense_debt_interest"] == 0.0
 
     zero_balance = _budget_state(gdp=0.0, human_dev=0.5, tax_rate=0.0, reserves=0.0)

@@ -30,7 +30,7 @@ def test_country_upkeep_aggregates_readiness_and_design_costs():
     })
     rows = {row["id"]: row for row in readiness_upkeep_by_country(state, {"ready": 2.0, "parked": 0.5}).to_dicts()}
     assert rows["AAA"]["_readiness_upkeep_factor"] == 0.875
-    assert rows["AAA"]["_design_maintenance"] == 1150.0
+    assert rows["AAA"]["_design_maintenance"] == 11.5
     assert rows["BBB"]["_readiness_upkeep_factor"] == 1.0
     assert rows["BBB"]["_design_maintenance"] == 0.0
 
@@ -42,7 +42,7 @@ class MilitaryMaintenanceBudgetTest(unittest.TestCase):
 
         BudgetSystem().update(state, 0.0)
 
-        self.assertEqual(state.get_table("countries")["money_reserves"][0], 14_999_000.0)
+        self.assertEqual(state.get_table("countries")["money_reserves"][0], 19_899_990.0)
 
     def test_readiness_upkeep_factors_are_bounded_and_scale_existing_upkeep(self) -> None:
         state = self._state()
@@ -51,15 +51,15 @@ class MilitaryMaintenanceBudgetTest(unittest.TestCase):
 
         BudgetSystem().update(state, 0.0)
 
-        self.assertEqual(state.get_table("countries")["money_reserves"][0], 9_999_000.0)
+        self.assertEqual(state.get_table("countries")["money_reserves"][0], 19_799_990.0)
 
     def test_per_unit_breakdown_matches_budget_formula_and_readiness_factor(self) -> None:
         state = self._state()
 
-        self.assertEqual(unit_upkeep_by_id(state), {"USA-fighter-001": 5_001_000.0})
+        self.assertEqual(unit_upkeep_by_id(state), {"USA-fighter-001": 100_010.0})
 
         state.globals["military_readiness_upkeep_factors"] = {"ready": 9.0}
-        self.assertEqual(unit_upkeep_by_id(state), {"USA-fighter-001": 10_001_000.0})
+        self.assertEqual(unit_upkeep_by_id(state), {"USA-fighter-001": 200_010.0})
 
     def test_budget_and_unit_estimate_normalize_readiness_identically(self) -> None:
         state = self._state()
@@ -126,6 +126,37 @@ class MilitaryMaintenanceBudgetTest(unittest.TestCase):
         })
         ensure_base_tables(state)
         return state
+
+
+    def test_peacetime_budget_and_military_upkeep_are_realistic_for_2001_profiles(self) -> None:
+        state = GameState(
+            tables={
+                "countries": pl.DataFrame(
+                    {
+                        "id": ["UKR", "USA"],
+                        "gdp": [31.4e9, 8_456.0e9],
+                        "gdp_per_capita": [650.0, 30_000.0],
+                        "human_dev": [0.728, 0.897],
+                        "personal_income_tax_rate": [0.30, 0.35],
+                        "military_count": [419_800, 1_420_700],
+                        "money_reserves": [28.0e9, 242.0e9],
+                    }
+                ),
+                "units": pl.DataFrame(
+                    schema={"id": pl.Utf8, "owner": pl.Utf8, "strength": pl.Float64}
+                ),
+            }
+        )
+        BudgetSystem()._process_budget(state, fraction=1.0 / 12.0)
+        rows = {row["id"]: row for row in state.get_table("countries").to_dicts()}
+        for tag in ("UKR", "USA"):
+            row = rows[tag]
+            gdp = row["gdp"]
+            self.assertGreaterEqual(row["total_annual_revenue"] / gdp, 0.15)
+            self.assertLessEqual(row["total_annual_revenue"] / gdp, 0.45)
+            self.assertGreaterEqual(row["expense_military_upkeep"] / gdp, 0.005)
+            self.assertLessEqual(row["expense_military_upkeep"] / gdp, 0.06)
+            self.assertGreater(row["money_reserves"], 0.0)
 
 
 if __name__ == "__main__":
