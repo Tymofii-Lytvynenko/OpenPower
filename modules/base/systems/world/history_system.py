@@ -361,10 +361,14 @@ class HistorySystem(ISystem):
                     continue
             active_definitions.append(definition)
         active_ids = [str(definition.get("id") or "") for definition in active_definitions]
+        if not active_ids:
+            state.globals["history_source_revisions"] = current_revisions
+            state.globals["history_source_fingerprints"] = current_fingerprints
+            return
         # Read only affected series; most regional history remains unchanged
         # during an ordinary tick, even when country indicators are refreshed.
         affected_series = series_table.filter(pl.col("indicator_id").is_in(active_ids))
-        series_rows = affected_series.to_dicts()
+        series_rows = [] if affected_series.is_empty() else affected_series.to_dicts()
         series_by_key = {str(row.get("id") or ""): row for row in series_rows}
         subjects_by_indicator: dict[tuple[str, str], set[str]] = {}
         for row in series_rows:

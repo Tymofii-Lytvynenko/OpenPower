@@ -296,15 +296,36 @@ class MilitarySystem(ISystem):
             )
             if not state.get_table(UNIT_TABLE).equals(units):
                 state.update_table(UNIT_TABLE, units)
-            for action in orders:
-                state.current_actions = [action]
+            move_batch: list[ActionMoveUnit] = []
+            seen_move_units: set[str] = set()
+
+            def _flush_move_batch() -> None:
+                nonlocal units, move_batch, seen_move_units
+                if not move_batch:
+                    return
+                state.current_actions = move_batch
                 prev_units = units
-                if isinstance(action, ActionMoveUnit):
-                    units = self._process_move_actions(state, units, (), capability_speed_by_unit)
-                else:
-                    units = self._process_attack_actions(state, units)
+                units = self._process_move_actions(state, units, (), capability_speed_by_unit)
                 if units is not prev_units and not state.get_table(UNIT_TABLE).equals(units):
                     state.update_table(UNIT_TABLE, units)
+                move_batch = []
+                seen_move_units = set()
+
+            for action in orders:
+                if isinstance(action, ActionMoveUnit):
+                    uid = str(action.unit_id)
+                    if uid in seen_move_units:
+                        _flush_move_batch()
+                    move_batch.append(action)
+                    seen_move_units.add(uid)
+                else:
+                    _flush_move_batch()
+                    state.current_actions = [action]
+                    prev_units = units
+                    units = self._process_attack_actions(state, units)
+                    if units is not prev_units and not state.get_table(UNIT_TABLE).equals(units):
+                        state.update_table(UNIT_TABLE, units)
+            _flush_move_batch()
         finally:
             state.current_actions = external_actions
         units = self._update_unit_movements(state, units, state.time.total_minutes, capability_speed_by_unit)
