@@ -9,6 +9,7 @@ from typing import Any
 
 import polars as pl
 
+from src.shared.events import EventNewDay, EventRealSecond
 from src.shared.frame_fingerprint import frame_fingerprint
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
@@ -135,7 +136,13 @@ class HistorySystem(ISystem):
                 len(state.journal.domain_events),
                 len(state.journal.command_results),
             )
-            if self._idle_skip_key == rev_sig and now < self._next_due_minute:
+            if self._idle_skip_key == rev_sig and (
+                now < self._next_due_minute
+                or (
+                    delta_time > 0.0
+                    and not any(isinstance(e, (EventRealSecond, EventNewDay)) for e in state.events)
+                )
+            ):
                 return
         self._record_observations(state)
         self._record_journal_events(state)
