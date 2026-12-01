@@ -21,7 +21,7 @@ DEFAULT_DEATH_RATE_PER_1000 = 10.0
 
 class PopulationSystem(ISystem):
     access = SystemAccess(
-        reads=frozenset({'countries', 'regions'}),
+        reads=frozenset({'countries', 'regions', 'random_event_effects'}),
         writes=frozenset({'countries', 'regions'}),
         phase=SystemPhase.POPULATION,
     )
