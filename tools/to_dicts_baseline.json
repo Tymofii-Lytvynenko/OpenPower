@@ -60,7 +60,7 @@
   "modules/base/systems/world/campaign_system.py": 6,
   "modules/base/systems/world/demilitarization_policy.py": 4,
   "modules/base/systems/world/diplomatic_balance_system.py": 7,
-  "modules/base/systems/world/history_system.py": 16,
+  "modules/base/systems/world/history_system.py": 13,
   "modules/base/systems/world/infrastructure_system.py": 9,
   "modules/base/systems/world/peace_deal_policy.py": 4,
   "modules/base/systems/world/random_events_system.py": 2,

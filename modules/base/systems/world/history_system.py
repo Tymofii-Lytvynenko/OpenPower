@@ -171,7 +171,7 @@ class HistorySystem(ISystem):
         )
         if table.height > 0 and self._defaults_key == defaults_key:
             return
-        existing = {str(row.get("id") or "") for row in table.to_dicts()}
+        existing = {str(v or "") for v in table.get_column("id").to_list()} if "id" in table.columns else set()
         defaults: list[dict[str, Any]] = []
         countries = state.tables.get("countries")
         if countries is not None:
@@ -933,7 +933,7 @@ class HistorySystem(ISystem):
         cursor = int(state.globals.get("history_journal_cursor", 0))
         if cursor > len(records):
             cursor = len(records)
-        existing = {str(row.get("id") or "") for row in table.to_dicts()}
+        existing = {str(v or "") for v in table.get_column("id").to_list()} if "id" in table.columns else set()
         additions: list[dict[str, Any]] = []
         for record in records[cursor:]:
             event_id = str(record.get("event_id") or "")
@@ -974,7 +974,7 @@ class HistorySystem(ISystem):
         revision = int(state.table_revisions.get("economic_cause_records", 0))
         if revision == previous_revision:
             return
-        known = {str(row.get("id") or "") for row in events.to_dicts()}
+        known = {str(v or "") for v in events.get_column("id").to_list()} if "id" in events.columns else set()
         additions: list[dict[str, Any]] = []
         for cause in causes.to_dicts():
             cause_id = str(cause.get("id") or "")
