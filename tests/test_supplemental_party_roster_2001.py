@@ -258,8 +258,8 @@ def test_factbook_source_rows_and_coverage_remain_unchanged() -> None:
     ).open(encoding="utf-8-sig", newline="") as stream:
         factbook_rows = list(csv.DictReader(stream, delimiter="\t"))
 
-    assert factbook_manifest["counts"]["party_record_count"] == 1385
-    assert len(factbook_rows) == 1385
+    assert factbook_manifest["counts"]["party_record_count"] == 1405
+    assert len(factbook_rows) == 1405
     assert {row["source_name"] for row in factbook_rows} == {
         "United States Central Intelligence Agency, The World Factbook 2001"
     }

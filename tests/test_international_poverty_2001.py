@@ -26,7 +26,7 @@ def test_pip_snapshot_keeps_only_exact_national_survey_records_and_alternates():
     country_ids = read_country_ids()
     records, unavailable_notes = read_survey_records(country_ids)
 
-    assert len(country_ids) == 199
+    assert len(country_ids) == 209
     assert len(records) == 46
     assert sum(1 + (alternate is not None) for _, alternate in records.values()) == 47
     assert records["ARM"][0]["headcount"] == 0.2414
@@ -57,7 +57,7 @@ def test_country_extension_keeps_explicit_gaps_and_loads_as_static_country_data(
     with extension_path.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream, delimiter="\t"))
     by_id = {row["id"]: row for row in rows}
-    assert len(rows) == 199
+    assert len(rows) == 209
     assert tuple(rows[0]) == EXTENSION_COLUMNS
     assert by_id["ARM"][AVAILABILITY_FIELD] == "true"
     assert by_id["ARM"][VALUE_FIELD] == "24.14"

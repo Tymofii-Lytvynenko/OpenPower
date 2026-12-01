@@ -27,8 +27,8 @@ def test_scenario_estimates_cover_only_missing_pip_rows_and_keep_nonapplicable_g
     country_rows = _read_tsv(OUTPUT_PATH.parents[0] / "countries.tsv")
     row_ids = {row["id"] for row in rows}
 
-    assert len(country_rows) == 199
-    assert len(rows) == 153
+    assert len(country_rows) == 209
+    assert len(rows) == 163
     assert row_ids.isdisjoint(
         country_id
         for country_id, row in pip_rows.items()
@@ -45,7 +45,7 @@ def test_scenario_estimates_cover_only_missing_pip_rows_and_keep_nonapplicable_g
     confidence = "gameplay_poverty_estimate_3usd_2021_ppp_confidence"
     source_note = "gameplay_poverty_estimate_3usd_2021_ppp_source_note"
     assert sum(row[available] == "true" for row in rows) == 151
-    assert sum(row[available] == "false" for row in rows) == 2
+    assert sum(row[available] == "false" for row in rows) == 12
     assert estimates["ATA"][available] == "false"
     assert estimates["ATA"][confidence] == "not_applicable"
     assert estimates["VAT"][available] == "false"
@@ -86,7 +86,7 @@ def test_static_country_loader_keeps_scenario_estimate_fields_namespaced():
     countries = StaticAssetLoader(GameConfig(REPO_ROOT))._load_countries()
     afghanistan = countries.filter(pl.col("id") == "AFG").row(0, named=True)
 
-    assert countries.height == 199
+    assert countries.height == 209
     assert not {"available", "scenario_year", "method", "confidence"}.intersection(
         countries.columns
     )

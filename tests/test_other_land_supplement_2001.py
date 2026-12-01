@@ -49,7 +49,7 @@ def test_extension_is_namespaced_and_merged_into_country_data():
     taiwan = countries.filter(pl.col("id") == "TWN").row(0, named=True)
     kosovo = countries.filter(pl.col("id") == "KOS").row(0, named=True)
 
-    assert countries.height == 199
+    assert countries.height == 209
     assert montenegro["scenario_other_land_2001_pct"] == 21.1279
     assert montenegro["scenario_other_land_2001_available"] is True
     assert serbia["scenario_other_land_2001_pct"] == 13.0418
