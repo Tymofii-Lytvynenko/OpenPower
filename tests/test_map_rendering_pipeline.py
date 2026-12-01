@@ -32,7 +32,7 @@ def test_region_map_data_packs_bgr_as_24_bit_id_and_handles_bounds(tmp_path: Pat
     assert map_data.get_region_id(1, 0) == 0
     assert map_data.get_region_id(-1, 0) == 0
     assert map_data.packed_map.dtype == np.int32
-    assert set(map_data.__dict__) == {"height", "width", "packed_map"}
+    assert set(map_data.__dict__) == {"height", "width", "packed_map", "source_path", "source_revision"}
     assert not hasattr(map_data, "raw_img")
 
 

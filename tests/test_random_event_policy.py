@@ -20,8 +20,8 @@ from modules.base.systems.world.random_event_policy import (
 
 def test_catalog_has_stable_unique_types_and_enabled_categories() -> None:
     assert validate_catalog() == ()
-    assert len(EVENT_DEFINITIONS) == 10
-    assert set(DEFAULT_CATEGORIES) == {"disaster", "economic", "health"}
+    assert len(EVENT_DEFINITIONS) == 12
+    assert set(DEFAULT_CATEGORIES) == {"disaster", "economic", "health", "politics"}
     assert len(EVENT_BY_TYPE) == len(EVENT_DEFINITIONS)
 
 
