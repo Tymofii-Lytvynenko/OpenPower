@@ -31,7 +31,7 @@ _REQUIRED_COUNTRY_DEFAULTS = {
     "budget_edu_ratio": 0.5, "budget_health_ratio": 0.5, "budget_social_ratio": 0.5, "budget_env_ratio": 0.5,
     "budget_infra_ratio": 0.5, "budget_telecom_ratio": 0.5, "budget_gov_ratio": 0.5,
     "budget_propaganda_ratio": 0.5, "budget_tourism_promo_ratio": 0.5,
-    "budget_research_ratio": 0.5, "budget_imf_ratio": 0.0,
+    "budget_research_ratio": 0.5,
     "security_upkeep": 0.0, "diplomacy_upkeep": 0.0, "treaty_maintenance": 0.0,
     "diplomatic_aid_expense": 0.0,
     "corruption_index": 0.1, "military_count": 0, "money_reserves": 0.0,

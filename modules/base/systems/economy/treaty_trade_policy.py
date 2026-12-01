@@ -112,7 +112,7 @@ class TreatyTradePolicy:
             try:
                 region_id = int(row.get("region_id") or 0)
             except (TypeError, ValueError, OverflowError):
-                raise ValueError("Regional production has an invalid source region ID.")
+                raise ValueError("Regional production has an invalid source region ID.") from None
             if region_id <= 0:
                 raise ValueError("Regional production requires a positive source region ID.")
             amount = self._validated_nonnegative(

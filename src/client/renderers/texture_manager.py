@@ -213,7 +213,7 @@ class TextureManager:
                 # Retaining this GPU-ready level avoids decoding and resizing on later starts.
                 self.cache.save_numpy_array(cache_path, rgba_array, in_background=True)
             except Exception as e:
-                raise RuntimeError(f"[TextureManager] Failed to load terrain texture: {e}")
+                raise RuntimeError(f"[TextureManager] Failed to load terrain texture: {e}") from e
 
         # 3. Upload to GPU
         h, w, _ = rgba_array.shape

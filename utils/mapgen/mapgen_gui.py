@@ -124,7 +124,7 @@ class MapGenApp:
             self.root.after(0, lambda: messagebox.showinfo("Success", "Map generation completed!"))
         except Exception as e:
             self.log(f"CRITICAL ERROR: {str(e)}", "ERROR")
-            self.root.after(0, lambda: messagebox.showerror("Error", f"Failed: {e}"))
+            self.root.after(0, lambda err=e: messagebox.showerror("Error", f"Failed: {err}"))
         finally:
             # 4. Clean up
             sys.stdout = old_stdout
