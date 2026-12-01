@@ -23,6 +23,7 @@ def political_overview(**overrides):
         "laws": [],
         "pending_law_transitions": [],
         "recent_causes": [],
+        "player_party": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -92,7 +93,7 @@ def test_render_content_displays_political_data_and_routes_override_states(monke
     )
     panel, imgui, empty_state = panel_with_overview(monkeypatch, overview)
     client = Client()
-    context = SimpleNamespace(is_own_country=True, net_client=client, target_tag="USA")
+    context = SimpleNamespace(is_own_country=True, net_client=client, target_tag="USA", player_party="")
 
     panel._render_content(SimpleNamespace(), context)
 
@@ -154,7 +155,7 @@ def test_render_returns_window_state_and_centers_the_existing_panel(monkeypatch)
     panel = PoliticalOverviewPanel()
     panel._render_content = Mock()
     state = SimpleNamespace()
-    context = SimpleNamespace(target_tag="USA")
+    context = SimpleNamespace(target_tag="USA", player_party="")
 
     assert panel.render(state, context) is False
     opened = True

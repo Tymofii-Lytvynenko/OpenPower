@@ -170,6 +170,7 @@ def test_draw_renders_loading_ui_when_no_shared_renderer_is_available() -> None:
         view.error,
         (800, 600),
         on_return=view.window.setup,
+        return_label="RETURN TO START",
     )
     view.window.imgui.render.assert_called_once_with()
 
