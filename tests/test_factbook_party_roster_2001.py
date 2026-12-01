@@ -56,12 +56,17 @@ def test_factbook_party_roster_import_keeps_only_source_supported_records() -> N
         if row["status"] != "reported"
     } == {
         "ATA": "party_field_not_reported",
+        "ESH": "party_field_not_reported",
         "KOS": "no_separate_country_entry",
+        "MAC": "no_separate_country_entry",
         "MNE": "no_separate_country_entry",
         "PSE": "party_field_not_reported",
+        "SHN": "no_separate_country_entry",
         "SRB": "no_separate_country_entry",
         "SSD": "no_separate_country_entry",
+        "SXM": "no_separate_country_entry",
         "TLS": "no_separate_country_entry",
+        "UMI": "no_separate_country_entry",
     }
     antarctica_coverage = next(row for row in coverage if row["country_id"] == "ATA")
     assert antarctica_coverage["status"] == "party_field_not_reported"
