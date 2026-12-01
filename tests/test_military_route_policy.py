@@ -79,7 +79,7 @@ class MilitaryRoutePlannerTest(unittest.TestCase):
         with patch.object(planner, "_adjacency", wraps=planner._adjacency) as build_graph:
             graph = planner.prepare(regions, edges)
             for blocked in (None, 2, 3):
-                allowed = lambda region, _final: region["id"] != blocked
+                allowed = lambda region, _final, blocked=blocked: region["id"] != blocked
                 plan = planner.plan(1, 4, regions, edges, allowed, prepared_graph=graph)
                 assert plan.region_ids == ((1, 3, 4) if blocked == 2 else (1, 2, 4))
                 assert plan.travel_cost == 2.0

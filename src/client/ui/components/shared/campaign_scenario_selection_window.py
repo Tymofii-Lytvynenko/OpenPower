@@ -44,7 +44,6 @@ class CampaignScenarioSelectionWindow:
         on_continue: Callable[[], None],
         on_cancel: Callable[[], None],
     ) -> None:
-        window_open = True
         with WindowManager.window(
             "SELECT SCENARIO",
             x=(float(screen_width) - 560.0) / 2.0,

@@ -34,7 +34,6 @@ class SinglePlayerSetupWindow:
         on_start: Callable[[], None],
         on_back: Callable[[], None],
     ) -> None:
-        window_open = True
         with WindowManager.window(
             "START SINGLE PLAYER",
             x=(float(screen_width) - 346.0) / 2.0,

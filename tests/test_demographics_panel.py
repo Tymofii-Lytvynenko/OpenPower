@@ -151,7 +151,7 @@ def test_demographics_panel_supports_legacy_population_and_malformed_region_tabl
             patch.object(
                 Prims,
                 "meter",
-                side_effect=lambda label, value, *_args: meters.append((label, value)),
+                side_effect=lambda label, value, *_args, meters=meters: meters.append((label, value)),
             ),
         ):
             DemographicsPanel()._render_content(state, "AAA", False)

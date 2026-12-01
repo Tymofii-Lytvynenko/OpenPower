@@ -49,7 +49,7 @@ def _validate_routes(state, action, selected, regions, prospective):
         if domain == "strategic":
             return "Strategic assets do not use conventional movement orders."
 
-        def can_enter(region, final):
+        def can_enter(region, final, domain=domain):
             allowed, _ = domain_route_compatible(domain, region, final, False, regions, metadata_available=metadata)
             return allowed and (prospective.can_station(region) if final else prospective.can_transit(region))
 

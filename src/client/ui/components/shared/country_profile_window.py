@@ -74,7 +74,6 @@ class CountryProfileWindow:
 
         x = (float(screen_width) - 271.0) / 2.0
         y = (float(screen_height) - 359.0) / 2.0
-        window_open = True
         with WindowManager.window(
             "Country Profile",
             x=x,

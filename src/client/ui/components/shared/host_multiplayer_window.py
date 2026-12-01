@@ -80,7 +80,6 @@ class HostMultiplayerGameWindow:
             return
 
         width, height = 341.0, 342.0
-        is_open = True
         flags = (
             imgui.WindowFlags_.no_resize
             | imgui.WindowFlags_.no_collapse

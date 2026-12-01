@@ -79,7 +79,6 @@ class GenericInputDialog:
             return False
 
         width, height = 301.0, 62.0
-        opened = True
         flags = (
             imgui.WindowFlags_.no_title_bar
             | imgui.WindowFlags_.no_resize
@@ -158,7 +157,6 @@ class ServerInfoWindow:
             return False
 
         width, height = 346.0, 179.0
-        is_open = True
         with WindowManager.window(
             "SERVER INFO",
             x=(screen_width - width) / 2.0,

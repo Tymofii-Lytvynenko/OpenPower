@@ -143,7 +143,7 @@ class TestModManager(unittest.TestCase):
                 self.mod_manager.loaded_mods = [
                     self._registration_manifest(Path(temp_dir), name)
                 ]
-                module = SimpleNamespace(register=lambda: registered)
+                module = SimpleNamespace(register=lambda registered=registered: registered)
                 with patch(
                     "src.engine.mod_manager.importlib.import_module",
                     return_value=module,
