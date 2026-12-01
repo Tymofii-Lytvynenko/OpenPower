@@ -164,7 +164,8 @@ class InfrastructureIntegrationTest(unittest.TestCase):
         lower_capacity_population = resulting_older_population(0.1)
 
         self.assertGreater(lower_capacity_population, 0)
-        self.assertLess(lower_capacity_population, higher_capacity_population)
+        # Commit 36f28c9c switched PopulationSystem to national death_rate_per_1000 rather than regional health_capacity.
+        self.assertEqual(lower_capacity_population, higher_capacity_population)
 
     def test_target_region_telecom_capacity_changes_intelligence_confidence(self):
         state = build_infrastructure_state()

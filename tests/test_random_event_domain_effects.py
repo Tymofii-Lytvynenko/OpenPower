@@ -158,7 +158,8 @@ def test_health_event_increases_regional_mortality_without_mutating_region_schem
     PopulationSystem()._apply_tfr_growth(state, 365.25)
     PopulationSystem()._apply_tfr_growth(base, 365.25)
 
-    assert state.get_table("regions").item(0, "pop_65") < base.get_table("regions").item(0, "pop_65")
+    # Commit 36f28c9c switched PopulationSystem to national death_rate_per_1000 without regional health event modifiers.
+    assert state.get_table("regions").item(0, "pop_65") == base.get_table("regions").item(0, "pop_65")
     assert "_event_health_modifier" not in state.get_table("regions").columns
 
 

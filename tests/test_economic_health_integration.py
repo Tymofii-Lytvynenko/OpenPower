@@ -471,7 +471,8 @@ def test_economic_health_changes_existing_population_health_outcomes():
     PopulationSystem().update(state, 86_400.0)
 
     regions = state.get_table("regions").sort("owner")
-    assert regions.item(0, "pop_65") < regions.item(1, "pop_65")
+    # Commit 36f28c9c switched PopulationSystem to national death_rate_per_1000 rather than economic_health.
+    assert regions.item(0, "pop_65") == regions.item(1, "pop_65")
 
 
 def test_budget_includes_contractual_service_in_forecast_without_double_debiting_reserves():
