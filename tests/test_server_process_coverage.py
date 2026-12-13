@@ -275,3 +275,56 @@ def test_server_process_checks_shutdown_between_catch_up_steps(monkeypatch):
     assert session.deltas == [0.1]
     assert len(snapshots.encoded) == 1
     assert state_queue.values == ["packet-1"]
+
+
+def test_real_child_server_process_exits_cleanly_on_shutdown():
+    import multiprocessing
+    import queue
+    import time
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[1]
+    ctx = multiprocessing.get_context("spawn")
+    action_queue = ctx.Queue()
+    state_queue = ctx.Queue()
+    progress_queue = ctx.Queue()
+    shutdown_event = ctx.Event()
+
+    proc = ctx.Process(
+        target=server_process.run_server_process,
+        args=(str(repo_root), action_queue, state_queue, progress_queue),
+        kwargs={"shutdown_event": shutdown_event},
+    )
+    proc.start()
+    try:
+        deadline = time.monotonic() + 30.0
+        ready = False
+        while time.monotonic() < deadline:
+            try:
+                msg = progress_queue.get(timeout=0.25)
+            except queue.Empty:
+                if not proc.is_alive():
+                    raise AssertionError(
+                        f"Server process exited early with exitcode={proc.exitcode}"
+                    )
+                continue
+            kind = msg[0]
+            if kind == "ERROR":
+                raise AssertionError(f"Server process reported ERROR: {msg}")
+            if kind == "READY":
+                ready = True
+                break
+
+        assert ready, "Timed out waiting for server process READY"
+        shutdown_event.set()
+        proc.join(timeout=15)
+        assert not proc.is_alive()
+        assert proc.exitcode == 0
+    finally:
+        shutdown_event.set()
+        if proc.is_alive():
+            proc.terminate()
+            proc.join(timeout=5)
+        for q in (action_queue, state_queue, progress_queue):
+            q.close()
+            q.join_thread()

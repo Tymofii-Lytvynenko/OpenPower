@@ -309,3 +309,31 @@ def test_election_schedule_reconciliation_supersedes_stale_rows_and_repairs_form
     assert state.get_table("political_elections")["government_form_id"][0] == (
         "transitional republic"
     )
+
+
+def test_law_transition_applies_value_only_after_configured_effective_minute() -> None:
+    state = law_state()
+    state.current_actions = [
+        ActionChangePoliticalLaw("player-1", "AAA", "labor", "New")
+    ]
+    system = PoliticalLifecycleSystem()
+
+    system.update(state, 0.0)
+    state.current_actions.clear()
+
+    transitions = state.get_table("law_transitions")
+    assert transitions.height == 1
+    assert transitions["status"][0] == "scheduled"
+    effective_minute = int(transitions["effective_at_minute"][0])
+    assert effective_minute > state.time.total_minutes
+    assert state.get_table("country_laws")["value"][0] == "Old"
+
+    state.time.total_minutes = effective_minute - 1
+    system.update(state, 0.0)
+    assert state.get_table("country_laws")["value"][0] == "Old"
+    assert state.get_table("law_transitions")["status"][0] == "scheduled"
+
+    state.time.total_minutes = effective_minute
+    system.update(state, 0.0)
+    assert state.get_table("country_laws")["value"][0] == "New"
+    assert state.get_table("law_transitions")["status"][0] == "effective"
