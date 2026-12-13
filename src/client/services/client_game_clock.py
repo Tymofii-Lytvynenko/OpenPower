@@ -17,9 +17,11 @@ class ClientGameClock:
         5: 2400.0,
     }
     CORRECTION_WINDOW_SECONDS = 0.25
+    MAX_EXTRAPOLATION_MINUTES = 5.0
 
     def __init__(self) -> None:
         self._display_minutes: float | None = None
+        self._authoritative_minutes: float | None = None
         self._pending_correction = 0.0
         self._speed_level = 1
         self._paused = True
@@ -55,6 +57,7 @@ class ClientGameClock:
             else:
                 self._pending_correction = error
 
+        self._authoritative_minutes = authoritative
         self._speed_level = speed_level
         self._paused = paused
 
@@ -76,11 +79,31 @@ class ClientGameClock:
             # Reconciliation may slow the clock, but an advancing clock must never run backward.
             correction_step = max(correction_step, -natural_advance * 0.95)
 
-        self._display_minutes = max(
-            0.0,
-            self._display_minutes + natural_advance + correction_step,
+        uncorrected_display = self._bounded_display(
+            self._display_minutes + natural_advance
         )
-        self._pending_correction -= correction_step
+        next_display = self._bounded_display(
+            self._display_minutes + natural_advance + correction_step
+        )
+        applied_correction = next_display - uncorrected_display
+        self._display_minutes = next_display
+        self._pending_correction -= applied_correction
+
+    def _bounded_display(self, candidate: float) -> float:
+        bounded = max(0.0, candidate)
+        if (
+            not self._paused
+            and self._authoritative_minutes is not None
+            and self._display_minutes is not None
+        ):
+            # Cap extrapolation ahead of the latest authoritative snapshot so a slow
+            # server cannot cause the HUD clock to drift arbitrarily far ahead.
+            max_display = max(
+                self._display_minutes,
+                self._authoritative_minutes + self.MAX_EXTRAPOLATION_MINUTES,
+            )
+            bounded = min(bounded, max_display)
+        return bounded
 
     def date_text(self) -> str | None:
         if self._display_minutes is None:

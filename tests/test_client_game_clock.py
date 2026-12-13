@@ -70,6 +70,57 @@ class ClientGameClockTest(unittest.TestCase):
         clock.sync(TimeData(total_minutes=1485, speed_level=2, is_paused=False))
         self.assertEqual(clock.date_text(), "2001-01-02 00:45")
 
+    def test_slow_authoritative_clock_caps_display_drift(self) -> None:
+        clock = ClientGameClock()
+        clock.sync(TimeData(total_minutes=100, speed_level=5, is_paused=False))
+
+        # Simulate 10 seconds of render frames without any new authoritative snapshot.
+        for _ in range(40):
+            clock.advance(0.25)
+
+        display_minutes = clock.display_minutes
+        if display_minutes is None:
+            self.fail("Expected display_minutes to be initialized after sync")
+        self.assertLessEqual(
+            display_minutes,
+            100.0 + ClientGameClock.MAX_EXTRAPOLATION_MINUTES,
+        )
+        self.assertGreater(display_minutes, 100.0)
+        self.assertEqual(clock._pending_correction, 0.0)
+
+    def test_interleaved_slow_sync_and_advance_remains_bounded_and_monotonic(
+        self,
+    ) -> None:
+        clock = ClientGameClock()
+        authoritative = 100.0
+        clock.sync(
+            TimeData(total_minutes=int(authoritative), speed_level=5, is_paused=False)
+        )
+        max_lead = ClientGameClock.MAX_EXTRAPOLATION_MINUTES
+
+        prev_display = clock.display_minutes
+        if prev_display is None:
+            self.fail("Expected display_minutes to be initialized after sync")
+
+        # Simulate slow server ticks (e.g. +10 min per second) while rendering at 4 Hz.
+        for step in range(20):
+            if step % 4 == 0 and step > 0:
+                authoritative += 10.0
+                clock.sync(
+                    TimeData(
+                        total_minutes=int(authoritative),
+                        speed_level=5,
+                        is_paused=False,
+                    )
+                )
+            clock.advance(0.25)
+            current_display = clock.display_minutes
+            if current_display is None:
+                self.fail("Expected display_minutes to remain initialized")
+            self.assertGreaterEqual(current_display, prev_display)
+            self.assertLessEqual(current_display, authoritative + max_lead)
+            prev_display = current_display
+
 
 if __name__ == "__main__":
     unittest.main()
