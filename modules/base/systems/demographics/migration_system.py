@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from typing import Any, Mapping
+from typing import Any
 
 import polars as pl
 
@@ -108,6 +109,14 @@ class RouteEvaluationBatch:
     pending_routes: set[tuple[int, int]]
     known_flow_ids: set[str]
     border_lookup: BorderAccessLookup | None = None
+    border_cache: dict[tuple[str, str], BorderAccessDecision] = dataclass_field(
+        default_factory=dict
+    )
+    region_cohorts: dict[int, tuple[int, int, int]] = dataclass_field(
+        default_factory=dict
+    )
+    region_owners: dict[int, str] = dataclass_field(default_factory=dict)
+    destination_capacity_cache: dict[int, Any] = dataclass_field(default_factory=dict)
     new_flows: list[dict[str, Any]] = dataclass_field(default_factory=list)
 
 
@@ -183,7 +192,9 @@ class MigrationSystem(ISystem):
         "_country_signatures": SYSTEM_STATE_CACHE,
     }
 
-    def __init__(self, signal_calculator: MigrationSignalCalculator | None = None) -> None:
+    def __init__(
+        self, signal_calculator: MigrationSignalCalculator | None = None
+    ) -> None:
         self._signal_calculator = (
             signal_calculator
             if signal_calculator is not None
@@ -191,8 +202,8 @@ class MigrationSystem(ISystem):
         )
         self._route_index: dict[int, tuple[int, ...]] = {}
         self._adjacency_revision = -1
-        self._region_signatures: dict[int, str] = {}
-        self._country_signatures: dict[str, str] = {}
+        self._region_signatures: dict[int, Any] = {}
+        self._country_signatures: dict[str, Any] = {}
 
     @property
     def id(self) -> str:
@@ -216,8 +227,13 @@ class MigrationSystem(ISystem):
 
         if (
             delta_time > 0.0
-            and not any(isinstance(e, (EventRealSecond, EventNewDay)) for e in state.events)
-            and not any(isinstance(a, ActionUpdateMigrationPolicy) for a in state.current_actions)
+            and not any(
+                isinstance(e, (EventRealSecond, EventNewDay)) for e in state.events
+            )
+            and not any(
+                isinstance(a, ActionUpdateMigrationPolicy)
+                for a in state.current_actions
+            )
             and not state.get_table("migration_policies").is_empty()
         ):
             return
@@ -237,17 +253,20 @@ class MigrationSystem(ISystem):
 
     def _is_flow_evaluation_boundary(self, state: GameState) -> bool:
         return any(
-            isinstance(event, EventNewDay)
-            and event.day == FLOW_EVALUATION_DAY
+            isinstance(event, EventNewDay) and event.day == FLOW_EVALUATION_DAY
             for event in state.events
         )
 
     def _seed_missing_policies(self, state: GameState, now: int) -> None:
         policies = state.get_table("migration_policies")
-        known = {self._tag(value) for value in policies.get_column("country_id").to_list()}
+        known = {
+            self._tag(value) for value in policies.get_column("country_id").to_list()
+        }
         records = [
             self._default_policy(self._tag(country_id), now)
-            for country_id in sorted(state.get_table("countries").get_column("id").to_list())
+            for country_id in sorted(
+                state.get_table("countries").get_column("id").to_list()
+            )
             if self._tag(country_id) and self._tag(country_id) not in known
         ]
         self._append_records(state, "migration_policies", records)
@@ -258,7 +277,8 @@ class MigrationSystem(ISystem):
                 continue
             country_id = self._tag(action.country_tag)
             country_ids = {
-                self._tag(value) for value in state.get_table("countries")["id"].to_list()
+                self._tag(value)
+                for value in state.get_table("countries")["id"].to_list()
             }
             if country_id not in country_ids:
                 self._record_policy_rejection(
@@ -274,7 +294,12 @@ class MigrationSystem(ISystem):
             effective = self._requested_minute(action.effective_at_minute, now)
             if effective is None:
                 self._record_policy_rejection(
-                    state, action, country_id, now, action_index, "invalid_effective_time"
+                    state,
+                    action,
+                    country_id,
+                    now,
+                    action_index,
+                    "invalid_effective_time",
                 )
                 continue
             effective = max(now, effective)
@@ -316,7 +341,9 @@ class MigrationSystem(ISystem):
         reason_code: str,
     ) -> None:
         current = self._policy_for(state, country_id)
-        transition_id = self._transition_id(country_id or "unknown", now, action_index, current)
+        transition_id = self._transition_id(
+            country_id or "unknown", now, action_index, current
+        )
         record = {
             "id": transition_id,
             "country_id": country_id,
@@ -332,8 +359,7 @@ class MigrationSystem(ISystem):
     def _apply_due_policy_transitions(self, state: GameState, now: int) -> None:
         transitions = state.get_table("migration_policy_transitions")
         due = transitions.filter(
-            (pl.col("status") == "scheduled")
-            & (pl.col("effective_at_minute") <= now)
+            (pl.col("status") == "scheduled") & (pl.col("effective_at_minute") <= now)
         ).sort(["effective_at_minute", "requested_at_minute", "id"])
         if due.is_empty():
             return
@@ -454,13 +480,14 @@ class MigrationSystem(ISystem):
             return False
         if self._tag(endpoints.origin.get("owner")) != endpoints.origin_country_id:
             return False
-        if self._tag(endpoints.destination.get("owner")) != endpoints.destination_country_id:
+        if (
+            self._tag(endpoints.destination.get("owner"))
+            != endpoints.destination_country_id
+        ):
             return False
         if endpoints.origin_country_id not in batch.country_ids:
             return False
-        if endpoints.destination_country_id not in batch.country_ids:
-            return False
-        return True
+        return endpoints.destination_country_id in batch.country_ids
 
     def _flow_border_is_eligible(
         self,
@@ -468,7 +495,10 @@ class MigrationSystem(ISystem):
         flow: Mapping[str, Any],
         endpoints: MigrationFlowEndpoints,
     ) -> bool:
-        if str(flow.get("transition_rule") or "finish_authorized") == "finish_authorized":
+        if (
+            str(flow.get("transition_rule") or "finish_authorized")
+            == "finish_authorized"
+        ):
             return True
         border = self._border_decision(
             batch.state,
@@ -537,7 +567,8 @@ class MigrationSystem(ISystem):
         availability: MigrationFlowAvailability,
     ) -> bool:
         if not (
-            availability.capacity.available_people < availability.planned_count
+            availability.capacity.available_people
+            < availability.planned_count
             <= availability.available_total
         ):
             return False
@@ -616,10 +647,11 @@ class MigrationSystem(ISystem):
         planned_cohorts: tuple[int, int, int],
     ) -> None:
         self._subtract_reservation(batch.reserved_out, endpoints.origin_region_id, flow)
-        remaining_reservation = batch.reserved_out.get(endpoints.origin_region_id, (0, 0, 0))
+        remaining_reservation = batch.reserved_out.get(
+            endpoints.origin_region_id, (0, 0, 0)
+        )
         batch.reserved_out[endpoints.origin_region_id] = tuple(
-            remaining_reservation[index] + planned_cohorts[index]
-            for index in range(3)
+            remaining_reservation[index] + planned_cohorts[index] for index in range(3)
         )
         batch.reserved_in[endpoints.destination_region_id] = (
             availability.other_destination_reservation
@@ -627,7 +659,9 @@ class MigrationSystem(ISystem):
         batch.reserved_in[alternate_id] = (
             batch.reserved_in.get(alternate_id, 0) + availability.planned_count
         )
-        batch.pending_routes.discard((endpoints.origin_region_id, endpoints.destination_region_id))
+        batch.pending_routes.discard(
+            (endpoints.origin_region_id, endpoints.destination_region_id)
+        )
         batch.pending_routes.add((endpoints.origin_region_id, alternate_id))
 
     @staticmethod
@@ -667,7 +701,11 @@ class MigrationSystem(ISystem):
     ) -> None:
         count = min(availability.count, availability.capacity.available_people)
         if count <= 0:
-            reason = "source_cohort_limit" if availability.available_total <= 0 else "capacity_changed"
+            reason = (
+                "source_cohort_limit"
+                if availability.available_total <= 0
+                else "capacity_changed"
+            )
             self._record_flow_cancellation(batch, flow, reason)
             return
 
@@ -676,7 +714,9 @@ class MigrationSystem(ISystem):
         if actual <= 0:
             self._record_flow_cancellation(batch, flow, "source_cohort_limit")
             return
-        self._apply_completed_flow(batch, flow, endpoints, availability, cohorts, actual)
+        self._apply_completed_flow(
+            batch, flow, endpoints, availability, cohorts, actual
+        )
 
     def _completion_cohorts(
         self,
@@ -689,10 +729,13 @@ class MigrationSystem(ISystem):
             for field in ("dependent_count", "working_age_count", "elderly_count")
         )
         # Keep the authorized mix unless live cohorts changed enough to make it unsafe.
-        if all(
-            planned_cohorts[index] <= availability.available_source[field]
-            for index, field in enumerate(("pop_14", "pop_15_64", "pop_65"))
-        ) and sum(planned_cohorts) == count:
+        if (
+            all(
+                planned_cohorts[index] <= availability.available_source[field]
+                for index, field in enumerate(("pop_14", "pop_15_64", "pop_65"))
+            )
+            and sum(planned_cohorts) == count
+        ):
             return planned_cohorts
         return calculate_migrant_cohorts(count, availability.available_source)
 
@@ -715,19 +758,21 @@ class MigrationSystem(ISystem):
         destination["pop_15_64"] = destination_counts[1] + cohorts[1]
         destination["pop_65"] = destination_counts[2] + cohorts[2]
         updated = dict(flow)
-        updated.update({
-            "dependent_count": cohorts[0],
-            "working_age_count": cohorts[1],
-            "elderly_count": cohorts[2],
-            "population_count": actual,
-            "completed_at_minute": batch.now,
-            "status": FLOW_STATUS_COMPLETED,
-            "reason_code": self._completed_flow_reason(
-                actual,
-                availability.planned_count,
-                availability.available_total,
-            ),
-        })
+        updated.update(
+            {
+                "dependent_count": cohorts[0],
+                "working_age_count": cohorts[1],
+                "elderly_count": cohorts[2],
+                "population_count": actual,
+                "completed_at_minute": batch.now,
+                "status": FLOW_STATUS_COMPLETED,
+                "reason_code": self._completed_flow_reason(
+                    actual,
+                    availability.planned_count,
+                    availability.available_total,
+                ),
+            }
+        )
         batch.updates.append(updated)
         batch.completed.append(updated)
         self._subtract_reservation(batch.reserved_out, endpoints.origin_region_id, flow)
@@ -745,7 +790,9 @@ class MigrationSystem(ISystem):
         )
 
     @staticmethod
-    def _completed_flow_reason(actual: int, planned_count: int, available_total: int) -> str:
+    def _completed_flow_reason(
+        actual: int, planned_count: int, available_total: int
+    ) -> str:
         if actual >= planned_count:
             return "completed"
         if available_total < planned_count:
@@ -755,7 +802,9 @@ class MigrationSystem(ISystem):
     def _persist_due_flow_batch(self, batch: MigrationFlowCompletionBatch) -> None:
         batch.state.update_table(
             "regions",
-            pl.DataFrame(batch.region_rows, schema=batch.regions_frame.schema, strict=False),
+            pl.DataFrame(
+                batch.region_rows, schema=batch.regions_frame.schema, strict=False
+            ),
         )
         self._replace_records(batch.state, "migration_flows", batch.updates, "id")
         self._append_records(batch.state, "migration_flows", batch.redirected_flows)
@@ -765,7 +814,9 @@ class MigrationSystem(ISystem):
                     EventMigrationFlowResolved(
                         flow_id=str(row.get("id") or ""),
                         status=FLOW_STATUS_CANCELLED,
-                        population_count=max(0, self._integer(row.get("population_count"))),
+                        population_count=max(
+                            0, self._integer(row.get("population_count"))
+                        ),
                         reason_code=str(row.get("reason_code") or "cancelled"),
                         at_minute=batch.now,
                     )
@@ -810,7 +861,10 @@ class MigrationSystem(ISystem):
                 current_population=self._population(destination),
                 reserved_population=reserved_in.get(destination_id, 0),
             )
-            if not capacity.eligible or capacity.available_people < requested_population:
+            if (
+                not capacity.eligible
+                or capacity.available_people < requested_population
+            ):
                 continue
             candidates.append(
                 (-capacity.available_people, destination_id, destination, capacity)
@@ -928,7 +982,9 @@ class MigrationSystem(ISystem):
         policies = self._effective_policy_map(state, now)
         flows = state.get_table("migration_flows")
         flow_rows = flows.to_dicts()
-        pending_rows = [row for row in flow_rows if row.get("status") == FLOW_STATUS_PENDING]
+        pending_rows = [
+            row for row in flow_rows if row.get("status") == FLOW_STATUS_PENDING
+        ]
         reserved_out = self._reserved_cohorts(pending_rows)
         reserved_in = self._reserved_incoming(pending_rows)
         pending_routes = {
@@ -971,17 +1027,25 @@ class MigrationSystem(ISystem):
         if route in batch.pending_routes:
             return
 
-        candidate = self._route_candidate(batch, origin_region_id, destination_region_id)
+        candidate = self._route_candidate(
+            batch, origin_region_id, destination_region_id
+        )
         if candidate is None:
             return
 
-        border = self._border_decision(
-            batch.state,
-            candidate.origin_country_id,
-            candidate.destination_country_id,
-            batch.policies,
-            lookup=getattr(batch, "border_lookup", None),
-        )
+        border_cache = getattr(batch, "border_cache", None)
+        border_key = (candidate.origin_country_id, candidate.destination_country_id)
+        border = border_cache.get(border_key) if border_cache is not None else None
+        if border is None:
+            border = self._border_decision(
+                batch.state,
+                candidate.origin_country_id,
+                candidate.destination_country_id,
+                batch.policies,
+                lookup=getattr(batch, "border_lookup", None),
+            )
+            if border_cache is not None:
+                border_cache[border_key] = border
         if not border.eligible:
             self._record_rejected_route(batch, candidate, border.reason_code)
             return
@@ -1008,14 +1072,34 @@ class MigrationSystem(ISystem):
         if origin is None or destination is None:
             return None
 
-        origin_country_id = self._tag(origin.get("owner"))
-        destination_country_id = self._tag(destination.get("owner"))
+        region_owners = getattr(batch, "region_owners", None)
+        origin_country_id = (
+            region_owners.get(origin_region_id) if region_owners is not None else None
+        )
+        if origin_country_id is None:
+            origin_country_id = self._tag(origin.get("owner"))
+            if region_owners is not None:
+                region_owners[origin_region_id] = origin_country_id
+        destination_country_id = (
+            region_owners.get(destination_region_id)
+            if region_owners is not None
+            else None
+        )
+        if destination_country_id is None:
+            destination_country_id = self._tag(destination.get("owner"))
+            if region_owners is not None:
+                region_owners[destination_region_id] = destination_country_id
         if not origin_country_id or not destination_country_id:
             return None
-        if origin_country_id not in batch.country_map or destination_country_id not in batch.country_map:
+        if (
+            origin_country_id not in batch.country_map
+            or destination_country_id not in batch.country_map
+        ):
             return None
 
-        flow_id = f"migration-{batch.now:012d}-{origin_region_id}-{destination_region_id}"
+        flow_id = (
+            f"migration-{batch.now:012d}-{origin_region_id}-{destination_region_id}"
+        )
         if flow_id in batch.known_flow_ids:
             return None
         destination_policy = batch.policies.get(
@@ -1057,7 +1141,16 @@ class MigrationSystem(ISystem):
         batch: RouteEvaluationBatch,
         candidate: RouteEvaluationCandidate,
     ) -> RouteSourceAvailability | None:
-        origin_cohorts = self._cohort_counts(candidate.origin)
+        region_cohorts = getattr(batch, "region_cohorts", None)
+        origin_cohorts = (
+            region_cohorts.get(candidate.origin_region_id)
+            if region_cohorts is not None
+            else None
+        )
+        if origin_cohorts is None:
+            origin_cohorts = self._cohort_counts(candidate.origin)
+            if region_cohorts is not None:
+                region_cohorts[candidate.origin_region_id] = origin_cohorts
         reserved_source = batch.reserved_out.get(candidate.origin_region_id, (0, 0, 0))
         available_cohorts = {
             "pop_14": max(0, origin_cohorts[0] - reserved_source[0]),
@@ -1068,11 +1161,33 @@ class MigrationSystem(ISystem):
         if source_available <= 0:
             return None
 
-        destination_capacity = assess_destination_capacity(
-            candidate.destination,
-            current_population=self._population(candidate.destination),
-            reserved_population=batch.reserved_in.get(candidate.destination_region_id, 0),
+        destination_capacity_cache = getattr(batch, "destination_capacity_cache", None)
+        destination_capacity = (
+            destination_capacity_cache.get(candidate.destination_region_id)
+            if destination_capacity_cache is not None
+            else None
         )
+        if destination_capacity is None:
+            dest_cohorts = (
+                region_cohorts.get(candidate.destination_region_id)
+                if region_cohorts is not None
+                else None
+            )
+            if dest_cohorts is None:
+                dest_cohorts = self._cohort_counts(candidate.destination)
+                if region_cohorts is not None:
+                    region_cohorts[candidate.destination_region_id] = dest_cohorts
+            destination_capacity = assess_destination_capacity(
+                candidate.destination,
+                current_population=sum(dest_cohorts),
+                reserved_population=batch.reserved_in.get(
+                    candidate.destination_region_id, 0
+                ),
+            )
+            if destination_capacity_cache is not None:
+                destination_capacity_cache[candidate.destination_region_id] = (
+                    destination_capacity
+                )
         return RouteSourceAvailability(
             cohorts=available_cohorts,
             source_available=source_available,
@@ -1092,9 +1207,12 @@ class MigrationSystem(ISystem):
             0.0,
         )
         access_rate = border.access_rate
-        displacement = self._bounded_ratio(candidate.origin.get("displacement_pressure"))
+        displacement = self._bounded_ratio(
+            candidate.origin.get("displacement_pressure")
+        )
         access_rate *= (1.0 - displacement) + (
-            displacement * self._bounded_ratio(candidate.destination_policy.get("asylum_rate"), 0.25)
+            displacement
+            * self._bounded_ratio(candidate.destination_policy.get("asylum_rate"), 0.25)
         )
         count, opportunity = estimate_migration_count(
             candidate.origin,
@@ -1108,7 +1226,7 @@ class MigrationSystem(ISystem):
         count = min(
             availability.source_available,
             availability.destination_capacity.available_people,
-            max(0, int(round(count * (1.0 + min(0.5, max(-0.5, migration_effect))))))
+            max(0, int(round(count * (1.0 + min(0.5, max(-0.5, migration_effect)))))),
         )
         return RouteMigrationEstimate(
             count=count,
@@ -1125,7 +1243,9 @@ class MigrationSystem(ISystem):
         border: BorderAccessDecision,
         availability: RouteSourceAvailability,
     ) -> dict[str, Any] | None:
-        estimate = self._route_migration_estimate(batch, candidate, border, availability)
+        estimate = self._route_migration_estimate(
+            batch, candidate, border, availability
+        )
         if estimate.count <= 0:
             return None
 
@@ -1179,15 +1299,25 @@ class MigrationSystem(ISystem):
     ) -> None:
         batch.new_flows.append(record)
         batch.known_flow_ids.add(candidate.flow_id)
-        batch.pending_routes.add((candidate.origin_region_id, candidate.destination_region_id))
-        cohorts = (record["dependent_count"], record["working_age_count"], record["elderly_count"])
+        batch.pending_routes.add(
+            (candidate.origin_region_id, candidate.destination_region_id)
+        )
+        cohorts = (
+            record["dependent_count"],
+            record["working_age_count"],
+            record["elderly_count"],
+        )
         batch.reserved_out[candidate.origin_region_id] = tuple(
-            availability.reserved_source[index] + cohorts[index]
-            for index in range(3)
+            availability.reserved_source[index] + cohorts[index] for index in range(3)
         )
         batch.reserved_in[candidate.destination_region_id] = (
-            batch.reserved_in.get(candidate.destination_region_id, 0) + record["population_count"]
+            batch.reserved_in.get(candidate.destination_region_id, 0)
+            + record["population_count"]
         )
+        destination_capacity_cache = getattr(batch, "destination_capacity_cache", None)
+        if destination_capacity_cache is not None:
+            # Reserved inflow changes remaining destination capacity for later routes in the same batch.
+            destination_capacity_cache.pop(candidate.destination_region_id, None)
         batch.state.events.append(
             EventMigrationFlowCreated(
                 flow_id=candidate.flow_id,
@@ -1249,19 +1379,21 @@ class MigrationSystem(ISystem):
         region_rows: list[dict[str, Any]],
         route_index: Mapping[int, tuple[int, ...]],
     ) -> set[int]:
-        current_signatures: dict[int, str] = {}
+        current_signatures: dict[int, tuple[Any, ...]] = {}
         for row in region_rows:
             region_id = self._integer(row.get("id"))
-            current_signatures[region_id] = self._stable_json(
-                {
-                    key: row.get(key)
-                    for key in (
-                        "owner", "pop_14", "pop_15_64", "pop_65",
-                        "housing_capacity", "employment_capacity", "service_capacity",
-                        "transport_capacity", "transport_access", "health_capacity",
-                        "displacement_pressure",
-                    )
-                }
+            current_signatures[region_id] = (
+                row.get("owner"),
+                row.get("pop_14"),
+                row.get("pop_15_64"),
+                row.get("pop_65"),
+                row.get("housing_capacity"),
+                row.get("employment_capacity"),
+                row.get("service_capacity"),
+                row.get("transport_capacity"),
+                row.get("transport_access"),
+                row.get("health_capacity"),
+                row.get("displacement_pressure"),
             )
         dirty = {
             region_id
@@ -1279,24 +1411,26 @@ class MigrationSystem(ISystem):
             owner = self._tag(row.get("owner"))
             if owner:
                 owner_regions.setdefault(owner, []).append(self._integer(row.get("id")))
+        diplomacy_by_country = self._all_country_diplomacy_signatures(state)
         changed_countries: set[str] = set()
-        current_country_signatures: dict[str, str] = {}
+        current_country_signatures: dict[str, Any] = {}
         for row in country_rows:
             country_id = self._tag(row.get("id"))
             if not country_id:
                 continue
-            diplomacy_signature = self._country_diplomacy_signature(state, country_id)
-            signature = self._stable_json({
-                "economy": {
-                    key: row.get(key)
-                    for key in (
-                        "human_dev", "economic_health", "employment_rate",
-                        "unemployment_rate", "migration_pressure",
-                    )
-                },
-                "policy": policy_rows.get(country_id, self._default_policy(country_id, 0)),
-                "diplomacy": diplomacy_signature,
-            })
+            diplomacy_signature = diplomacy_by_country.get(country_id, ())
+            policy = policy_rows.get(country_id, self._default_policy(country_id, 0))
+            signature = (
+                (
+                    row.get("human_dev"),
+                    row.get("economic_health"),
+                    row.get("employment_rate"),
+                    row.get("unemployment_rate"),
+                    row.get("migration_pressure"),
+                ),
+                tuple(sorted(policy.items())),
+                diplomacy_signature,
+            )
             current_country_signatures[country_id] = signature
             if self._country_signatures.get(country_id) != signature:
                 changed_countries.add(country_id)
@@ -1311,10 +1445,84 @@ class MigrationSystem(ISystem):
         )
         return dirty & route_region_ids
 
-    def _country_diplomacy_signature(self, state: GameState, country_id: str) -> list[dict[str, Any]]:
+    @staticmethod
+    def _diplomacy_entry_sort_key(
+        entry: tuple[tuple[str, Any], ...],
+    ) -> tuple[tuple[str, bool, str, str], ...]:
+        """Normalize nullable/mixed-type entry values so sorting never raises TypeError."""
+        return tuple(
+            (key, value is not None, type(value).__name__, str(value))
+            for key, value in entry
+        )
+
+    def _all_country_diplomacy_signatures(
+        self, state: GameState
+    ) -> dict[str, tuple[tuple[tuple[str, Any], ...], ...]]:
+        """Scan diplomacy tables once per batch and bucket sorted entries by country_id."""
+        by_country: dict[str, list[tuple[tuple[str, Any], ...]]] = {}
+        self._collect_relation_signatures(state, by_country)
+        self._collect_treaty_effect_signatures(state, by_country)
+        self._collect_war_signatures(state, by_country)
+        return {
+            cid: tuple(sorted(entries, key=self._diplomacy_entry_sort_key))
+            for cid, entries in by_country.items()
+        }
+
+    def _collect_relation_signatures(
+        self,
+        state: GameState,
+        by_country: dict[str, list[tuple[tuple[str, Any], ...]]],
+    ) -> None:
+        relations = state.tables.get("countries_relations")
+        if relations is None or not {"source", "target", "value"}.issubset(
+            relations.columns
+        ):
+            return
+        for row in relations.iter_rows(named=True):
+            entry = (("type", "relation"), *sorted(row.items()))
+            src = self._tag(row.get("source"))
+            tgt = self._tag(row.get("target"))
+            if src:
+                by_country.setdefault(src, []).append(entry)
+            if tgt and tgt != src:
+                by_country.setdefault(tgt, []).append(entry)
+
+    def _collect_treaty_effect_signatures(
+        self,
+        state: GameState,
+        by_country: dict[str, list[tuple[tuple[str, Any], ...]]],
+    ) -> None:
+        effects = state.tables.get("treaty_effects")
+        if effects is None or not {"country_id", "effect"}.issubset(effects.columns):
+            return
+        for row in effects.iter_rows(named=True):
+            cid = self._tag(row.get("country_id"))
+            if cid:
+                by_country.setdefault(cid, []).append(
+                    (("type", "effect"), *sorted(row.items()))
+                )
+
+    def _collect_war_signatures(
+        self,
+        state: GameState,
+        by_country: dict[str, list[tuple[tuple[str, Any], ...]]],
+    ) -> None:
+        wars = state.tables.get("countries_wars")
+        if wars is None:
+            return
+        for row in wars.iter_rows(named=True):
+            entry = (("type", "war"), *sorted(row.items()))
+            for cid in self._country_side_tags(row):
+                by_country.setdefault(cid, []).append(entry)
+
+    def _country_diplomacy_signature(
+        self, state: GameState, country_id: str
+    ) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = []
         relations = state.tables.get("countries_relations")
-        if relations is not None and {"source", "target", "value"}.issubset(relations.columns):
+        if relations is not None and {"source", "target", "value"}.issubset(
+            relations.columns
+        ):
             result.extend(
                 {"type": "relation", **row}
                 for row in relations.filter(
@@ -1332,7 +1540,7 @@ class MigrationSystem(ISystem):
             )
         wars = state.tables.get("countries_wars")
         if wars is not None:
-            for row in wars.to_dicts():
+            for row in wars.iter_rows(named=True):
                 sides = self._country_side_tags(row)
                 if country_id in sides:
                     result.append({"type": "war", **row})
@@ -1380,7 +1588,9 @@ class MigrationSystem(ISystem):
             and self._integer(row.get("effective_at_minute")) <= now
         }
 
-    def _effective_policy_map(self, state: GameState, now: int) -> dict[str, dict[str, Any]]:
+    def _effective_policy_map(
+        self, state: GameState, now: int
+    ) -> dict[str, dict[str, Any]]:
         policies = self._policy_map(state, now)
         political_outputs = aggregate_political_effects_by_type(
             state.tables.get("political_effects"),
@@ -1414,15 +1624,23 @@ class MigrationSystem(ISystem):
         policy = self._policy_map(state, max(0, int(state.time.total_minutes))).get(
             self._tag(country_id)
         )
-        return dict(policy) if policy is not None else self._default_policy(country_id, 0)
+        return (
+            dict(policy) if policy is not None else self._default_policy(country_id, 0)
+        )
 
-    def _policy_snapshot(self, state: GameState, country_id: str, effective: int) -> dict[str, Any]:
+    def _policy_snapshot(
+        self, state: GameState, country_id: str, effective: int
+    ) -> dict[str, Any]:
         policy = self._policy_for(state, country_id)
-        future = state.get_table("migration_policy_transitions").filter(
-            (pl.col("country_id") == self._tag(country_id))
-            & (pl.col("status") == "scheduled")
-            & (pl.col("effective_at_minute") < effective)
-        ).sort(["effective_at_minute", "requested_at_minute", "id"])
+        future = (
+            state.get_table("migration_policy_transitions")
+            .filter(
+                (pl.col("country_id") == self._tag(country_id))
+                & (pl.col("status") == "scheduled")
+                & (pl.col("effective_at_minute") < effective)
+            )
+            .sort(["effective_at_minute", "requested_at_minute", "id"])
+        )
         for row in future.iter_rows(named=True):
             policy.update(self._target_from_record(row))
         return policy
@@ -1432,8 +1650,12 @@ class MigrationSystem(ISystem):
         action: ActionUpdateMigrationPolicy,
         base: Mapping[str, Any],
     ) -> tuple[dict[str, Any] | None, str]:
-        migration_policy = self._normalize_posture(action.migration_policy, {"open", "managed", "restricted"})
-        border_policy = self._normalize_posture(action.border_policy, {"open", "managed", "closed"})
+        migration_policy = self._normalize_posture(
+            action.migration_policy, {"open", "managed", "restricted"}
+        )
+        border_policy = self._normalize_posture(
+            action.border_policy, {"open", "managed", "closed"}
+        )
         if migration_policy is None or border_policy is None:
             return None, "invalid_policy_posture"
         target = {
@@ -1451,7 +1673,9 @@ class MigrationSystem(ISystem):
         for field in fields:
             value = getattr(action, field)
             if value is None:
-                target[field] = self._bounded_ratio(base.get(field), self._default_policy("", 0)[field])
+                target[field] = self._bounded_ratio(
+                    base.get(field), self._default_policy("", 0)[field]
+                )
                 continue
             try:
                 numeric = float(value)
@@ -1554,7 +1778,9 @@ class MigrationSystem(ISystem):
         updated["completed_at_minute"] = now if status == FLOW_STATUS_COMPLETED else 0
         return updated
 
-    def _reserved_cohorts(self, pending: list[dict[str, Any]]) -> dict[int, tuple[int, int, int]]:
+    def _reserved_cohorts(
+        self, pending: list[dict[str, Any]]
+    ) -> dict[int, tuple[int, int, int]]:
         reserved: dict[int, list[int]] = {}
         for row in pending:
             region_id = self._integer(row.get("origin_region_id"))
@@ -1578,9 +1804,10 @@ class MigrationSystem(ISystem):
         reservations: tuple[int, int, int],
         flow: Mapping[str, Any],
     ) -> tuple[int, int, int]:
-        return tuple(
-            max(0, reservations[index] - self._integer(flow.get(field)))
-            for index, field in enumerate(("dependent_count", "working_age_count", "elderly_count"))
+        return (
+            max(0, reservations[0] - self._integer(flow.get("dependent_count"))),
+            max(0, reservations[1] - self._integer(flow.get("working_age_count"))),
+            max(0, reservations[2] - self._integer(flow.get("elderly_count"))),
         )
 
     def _subtract_reservation(
@@ -1592,7 +1819,9 @@ class MigrationSystem(ISystem):
         current = reservations.get(region_id, (0, 0, 0))
         reservations[region_id] = tuple(
             max(0, current[index] - self._integer(flow.get(field)))
-            for index, field in enumerate(("dependent_count", "working_age_count", "elderly_count"))
+            for index, field in enumerate(
+                ("dependent_count", "working_age_count", "elderly_count")
+            )
         )
 
     def _append_records(
@@ -1607,7 +1836,9 @@ class MigrationSystem(ISystem):
         if frame is None:
             return
         additions = pl.DataFrame(records, schema=frame.schema, strict=False)
-        state.update_table(table_name, pl.concat([frame, additions], how="vertical_relaxed"))
+        state.update_table(
+            table_name, pl.concat([frame, additions], how="vertical_relaxed")
+        )
 
     def _replace_records(
         self,
@@ -1637,7 +1868,9 @@ class MigrationSystem(ISystem):
         frame = state.tables.get(table_name)
         if frame is None:
             return
-        state.update_table(table_name, pl.DataFrame(rows, schema=frame.schema, strict=False))
+        state.update_table(
+            table_name, pl.DataFrame(rows, schema=frame.schema, strict=False)
+        )
 
     def _policy_source(self, player_id: Any) -> str:
         actor = self._tag(player_id)
@@ -1654,11 +1887,15 @@ class MigrationSystem(ISystem):
         action_index: int,
         payload: Mapping[str, Any],
     ) -> str:
-        digest = hashlib.sha256(self._stable_json(payload).encode("utf-8")).hexdigest()[:10]
+        digest = hashlib.sha256(self._stable_json(payload).encode("utf-8")).hexdigest()[
+            :10
+        ]
         return f"migration-policy-{self._tag(country_id)}-{now:012d}-{action_index:04d}-{digest}"
 
     def _reason_factors(self, **values: Any) -> str:
-        return self._stable_json({key: self._json_number(value) for key, value in values.items()})
+        return self._stable_json(
+            {key: self._json_number(value) for key, value in values.items()}
+        )
 
     def _stable_json(self, value: Any) -> str:
         return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
