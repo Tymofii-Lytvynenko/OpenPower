@@ -66,9 +66,19 @@ class MainWindow(arcade.Window):
             fields = [name for name in ("id", "money_reserves", "personal_income_tax_rate", "budget_infra_ratio") if name in countries.columns]
             rows = countries.select(fields).filter(pl.col("id") == tag).to_dicts()
             country = rows[0] if rows else None
+        display_date_getter = getattr(session, "get_display_date_text", None)
+        display_minutes_getter = getattr(session, "get_display_total_minutes", None)
+        # Sample both authoritative session time and HUD display clock in the same inspection frame.
+        hud_date = (display_date_getter() if callable(display_date_getter) else None) or state.time.date_str
+        hud_total_minutes = display_minutes_getter() if callable(display_minutes_getter) else None
+        if hud_total_minutes is None:
+            hud_total_minutes = state.time.total_minutes
         return {"view": type(self.current_view).__name__, "ready": True,
                 "tick": int(state.globals.get("tick", 0)), "date": state.time.date_str,
-                "total_minutes": state.time.total_minutes, "paused": state.time.is_paused,
+                "total_minutes": state.time.total_minutes,
+                "hud_date": hud_date,
+                "hud_total_minutes": hud_total_minutes,
+                "paused": state.time.is_paused,
                 "speed": state.time.speed_level, "country": country,
                 "table_rows": {name: frame.height for name, frame in state.tables.items()},
                 "command_results": _inspection_value(state.journal.command_results[-20:]),

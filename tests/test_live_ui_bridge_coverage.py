@@ -1,6 +1,7 @@
 import json
 import sys
 import types
+import unittest
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -507,3 +508,43 @@ def test_flush_returns_after_bridge_is_closed(monkeypatch, tmp_path):
     bridge._closed = True
     bridge.flush()
     assert bridge._exporter.submissions == 0
+
+
+class InspectionSnapshotTests(unittest.TestCase):
+    def test_inspection_snapshot_reports_authoritative_and_hud_clock(self):
+        from typing import cast
+
+        from src.client.window import MainWindow
+
+        state = SimpleNamespace(
+            globals={"tick": 710, "player_tag": "USA"},
+            tables={},
+            time=SimpleNamespace(
+                date_str="2001-01-07 04:06",
+                total_minutes=8886,
+                is_paused=False,
+                speed_level=5,
+            ),
+            journal=SimpleNamespace(command_results=[]),
+        )
+        session = SimpleNamespace(
+            state=state,
+            system_errors=[],
+            get_display_date_text=lambda: "2001-01-07 04:11",
+            get_display_total_minutes=lambda: 8891.0,
+        )
+        fake_window = cast(MainWindow, SimpleNamespace(session=session, current_view=SimpleNamespace()))
+
+        snapshot = MainWindow._inspection_snapshot(fake_window)
+        self.assertEqual(snapshot["tick"], 710)
+        self.assertEqual(snapshot["date"], "2001-01-07 04:06")
+        self.assertEqual(snapshot["total_minutes"], 8886)
+        self.assertEqual(snapshot["hud_date"], "2001-01-07 04:11")
+        self.assertEqual(snapshot["hud_total_minutes"], 8891.0)
+
+        # Falls back to authoritative session time when display getters return None.
+        session.get_display_date_text = lambda: None
+        session.get_display_total_minutes = lambda: None
+        fallback = MainWindow._inspection_snapshot(fake_window)
+        self.assertEqual(fallback["hud_date"], "2001-01-07 04:06")
+        self.assertEqual(fallback["hud_total_minutes"], 8886)
