@@ -31,13 +31,15 @@ dependencies = [
     "numpy",
     "opencv-python",
     "rtoml",
-    "geopandas",
-    "rasterio",
-    "shapely",
     "unidecode",
 ]
 
 [project.optional-dependencies]
+gis = [
+    "geopandas",
+    "rasterio",
+    "shapely",
+]
 dev = [
     "basedpyright>=1.29",
     "pyinstrument",
@@ -47,6 +49,9 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.14,<1",
+    "geopandas",
+    "rasterio",
+    "shapely",
 ]
 
 [project.scripts]
@@ -189,7 +194,13 @@ allowed_importers = [
 ]
 
 [dependency-groups]
+gis = [
+    "geopandas",
+    "rasterio",
+    "shapely",
+]
 dev = [
+    { include-group = "gis" },
     "basedpyright>=1.29",
     "hypothesis>=6.168.5,<7",
     "import-linter>=2.15,<3",
