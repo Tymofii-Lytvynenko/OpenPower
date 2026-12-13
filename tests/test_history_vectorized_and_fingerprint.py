@@ -396,3 +396,38 @@ def test_default_definition_order_and_late_table_invalidation(
         raise AssertionError(
             "Bumping secondary table revision did not invalidate _defaults_key"
         )
+
+
+def test_measure_table_definition_missing_filter_and_missing_related_field() -> None:
+    system = HistorySystem()
+    state = _make_history_state()
+
+    # Missing configured filter column with nonempty filter_value -> no rows
+    filter_def = {
+        "source_table": "countries",
+        "source_field": "gdp",
+        "subject_id_field": "id",
+        "filter_field": "missing_filter_col",
+        "filter_value": "some_category",
+        "aggregation": "last",
+    }
+    vals, kinds = system._measure_table_definition(state, filter_def)
+    if vals or kinds:
+        raise AssertionError(
+            f"Expected empty result for missing filter column, got {vals}"
+        )
+
+    # Relationship definition with missing related_id_field -> no rows
+    rel_def = {
+        "subject_type": "relationship",
+        "source_table": "countries",
+        "source_field": "gdp",
+        "subject_id_field": "id",
+        "related_id_field": "missing_related_col",
+        "aggregation": "last",
+    }
+    vals2, kinds2 = system._measure_table_definition(state, rel_def)
+    if vals2 or kinds2:
+        raise AssertionError(
+            f"Expected empty result for missing related_id_field, got {vals2}"
+        )

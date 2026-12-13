@@ -387,7 +387,7 @@ class HistorySystem(ISystem):
             )
         return defaults
 
-    def _default_diplomacy_military_definitions(
+    def _default_treaty_war_production_definitions(
         self, state: GameState
     ) -> list[dict[str, Any]]:
         defaults: list[dict[str, Any]] = []
@@ -432,9 +432,12 @@ class HistorySystem(ISystem):
                     aggregation="sum",
                 )
             )
-        defaults.extend(
-            self._default_region_and_infra_definitions(state, include_infra=False)
-        )
+        return defaults
+
+    def _default_relations_and_military_definitions(
+        self, state: GameState
+    ) -> list[dict[str, Any]]:
+        defaults: list[dict[str, Any]] = []
         relations = state.tables.get("countries_relations")
         if relations is not None and {"source", "target", "value"}.issubset(
             relations.columns
@@ -640,7 +643,9 @@ class HistorySystem(ISystem):
         defaults = [
             *self._default_country_definitions(state),
             *self._default_economy_politics_definitions(state),
-            *self._default_diplomacy_military_definitions(state),
+            *self._default_treaty_war_production_definitions(state),
+            *self._default_region_and_infra_definitions(state, include_infra=False),
+            *self._default_relations_and_military_definitions(state),
         ]
         missing = [row for row in defaults if row["id"] not in existing]
         if missing:
@@ -762,6 +767,29 @@ class HistorySystem(ISystem):
         return infra_cache, infra_cols
 
     @staticmethod
+    def _prepare_measured_frame(
+        values: Mapping[str, float | None], kinds: dict[str, str]
+    ) -> pl.DataFrame:
+        measured_schema = {
+            "subject_id": pl.Utf8,
+            "value": pl.Float64,
+            "value_kind": pl.Utf8,
+            "_in_values": pl.Boolean,
+        }
+        if not values:
+            return pl.DataFrame(schema=measured_schema)
+        subj_ids = list(values.keys())
+        return pl.DataFrame(
+            {
+                "subject_id": subj_ids,
+                "value": [float(v) if v is not None else None for v in values.values()],
+                "value_kind": [kinds.get(sid, "authoritative") for sid in subj_ids],
+                "_in_values": [True] * len(subj_ids),
+            },
+            schema=measured_schema,
+        )
+
+    @staticmethod
     def _build_definition_updates(
         definition: dict[str, Any],
         values: Mapping[str, float | None],
@@ -785,28 +813,7 @@ class HistorySystem(ISystem):
             str(definition.get("missing_data_policy") or "mark_gap") == "omit"
         )
         next_boundary = HistorySystem._next_boundary(now, interval)
-
-        measured_schema = {
-            "subject_id": pl.Utf8,
-            "value": pl.Float64,
-            "value_kind": pl.Utf8,
-            "_in_values": pl.Boolean,
-        }
-        if values:
-            subj_ids = list(values.keys())
-            measured_df = pl.DataFrame(
-                {
-                    "subject_id": subj_ids,
-                    "value": [
-                        float(v) if v is not None else None for v in values.values()
-                    ],
-                    "value_kind": [kinds.get(sid, "authoritative") for sid in subj_ids],
-                    "_in_values": [True] * len(subj_ids),
-                },
-                schema=measured_schema,
-            )
-        else:
-            measured_df = pl.DataFrame(schema=measured_schema)
+        measured_df = HistorySystem._prepare_measured_frame(values, kinds)
 
         existing_df = def_series.select(
             [
@@ -1206,6 +1213,20 @@ class HistorySystem(ISystem):
             fp_cache, table_name, table, columns
         )
 
+    @staticmethod
+    def _resolve_row_subject(
+        subject_val: Any, related_val: Any, is_rel: bool
+    ) -> str | None:
+        subject = str(subject_val or "").strip()
+        if not subject:
+            return None
+        if is_rel:
+            related = str(related_val or "").strip()
+            if not related:
+                return None
+            return "|".join(sorted((subject.upper(), related.upper())))
+        return subject
+
     def _measure_cached_category_rows(
         self,
         definition: dict[str, Any],
@@ -1216,11 +1237,9 @@ class HistorySystem(ISystem):
         field = str(definition.get("source_field") or "")
         subject_field = str(definition.get("subject_id_field") or "")
         related_field = str(definition.get("related_id_field") or "")
-        col_set = set(columns)
-        if not {field, subject_field}.issubset(col_set):
+        if not {field, subject_field}.issubset(set(columns)):
             return {}, {}
-        filter_value = str(definition.get("filter_value") or "")
-        rows = cache.get(filter_value)
+        rows = cache.get(str(definition.get("filter_value") or ""))
         if not rows:
             return {}, {}
         col_idx = {name: i for i, name in enumerate(columns)}
@@ -1233,24 +1252,13 @@ class HistorySystem(ISystem):
         aggregation = str(definition.get("aggregation") or "last").lower()
         grouped: dict[str, list[float]] = {}
         for row in rows:
-            subject = str(row[subject_index] or "").strip()
-            if not subject:
+            related_val = row[related_index] if related_index is not None else None
+            subject = self._resolve_row_subject(row[subject_index], related_val, is_rel)
+            if subject is None:
                 continue
-            if is_rel and related_index is not None:
-                related = str(row[related_index] or "").strip()
-                if not related:
-                    continue
-                subject = "|".join(sorted((subject.upper(), related.upper())))
-            value = row[field_index]
-            if aggregation == "count":
-                grouped.setdefault(subject, []).append(1.0)
-                continue
-            try:
-                number = float(value)
-            except (TypeError, ValueError):
-                continue
-            if math.isfinite(number):
-                grouped.setdefault(subject, []).append(number)
+            sample = self._parse_numeric_sample(row[field_index], aggregation)
+            if sample is not None:
+                grouped.setdefault(subject, []).append(sample)
         values = {
             subject: self._aggregate(samples, aggregation)
             for subject, samples in grouped.items()
@@ -1337,21 +1345,21 @@ class HistorySystem(ISystem):
         subject_index = column_indices[subject_field]
         related_index = column_indices.get(related_field)
         filter_index = column_indices.get(filter_field)
+        if filter_field and filter_index is None and filter_value:
+            return {}, {}
+        is_rel = definition.get("subject_type") == "relationship" and bool(
+            related_field
+        )
         for row in table.select(columns).iter_rows(named=False):
-            filtered_value = row[filter_index] if filter_index is not None else None
-            if filter_field and str(filtered_value or "") != filter_value:
+            if (
+                filter_index is not None
+                and str(row[filter_index] or "") != filter_value
+            ):
                 continue
-            subject = str(row[subject_index] or "").strip()
-            if not subject:
+            related_val = row[related_index] if related_index is not None else None
+            subject = self._resolve_row_subject(row[subject_index], related_val, is_rel)
+            if subject is None:
                 continue
-            if definition.get("subject_type") == "relationship" and related_field:
-                related_value = (
-                    row[related_index] if related_index is not None else None
-                )
-                related = str(related_value or "").strip()
-                if not related:
-                    continue
-                subject = "|".join(sorted((subject.upper(), related.upper())))
             sample = self._parse_numeric_sample(row[field_index], aggregation)
             if sample is not None:
                 grouped.setdefault(subject, []).append(sample)
