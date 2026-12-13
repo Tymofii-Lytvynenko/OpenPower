@@ -22,12 +22,19 @@ class TestSnapshotProtocol(unittest.TestCase):
             packet = encoder.encode(state)
             self.assertNotIn("history_snapshots", packet["tables"])
             result = decoder.decode(packet)
-            self.assertEqual(result.get_table("history_snapshots")["value"].to_list(), values)
-        self.assertEqual(published.get_table("history_snapshots")["value"].to_list(), [1])
+            self.assertEqual(
+                result.get_table("history_snapshots")["value"].to_list(), values
+            )
+        self.assertEqual(
+            published.get_table("history_snapshots")["value"].to_list(), [1]
+        )
         state.update_table("history_snapshots", pl.DataFrame({"value": [3]}))
         compacted = encoder.encode(state)
         self.assertIn("history_snapshots", compacted["tables"])
-        self.assertEqual(decoder.decode(compacted).get_table("history_snapshots")["value"].to_list(), [3])
+        self.assertEqual(
+            decoder.decode(compacted).get_table("history_snapshots")["value"].to_list(),
+            [3],
+        )
 
     def test_delta_does_not_mutate_a_published_snapshot(self):
         state = GameState(tables={"alpha": pl.DataFrame({"value": [10]})})
@@ -83,7 +90,9 @@ class TestSnapshotProtocol(unittest.TestCase):
         restored = decoder.decode(delta)
         self.assertEqual(restored.get_table("alpha")["value"].to_list(), [11])
         self.assertEqual(restored.get_table("beta")["value"].to_list(), [20])
-        self.assertEqual(restored.journal.command_results[-1]["command_id"], "command-1")
+        self.assertEqual(
+            restored.journal.command_results[-1]["command_id"], "command-1"
+        )
 
         encoder.acknowledge(delta["sequence"])
         unchanged = encoder.encode(state)
@@ -121,12 +130,26 @@ class TestSnapshotProtocol(unittest.TestCase):
             encoder.encode(state)
 
         self.assertEqual(len(encoder._sent), 256)
-        self.assertIn(encoder.base_sequence, encoder._sent)
-        self.assertNotIn(2, encoder._sent)
+        self.assertNotIn(1, encoder._sent)
+        self.assertIn(2, encoder._sent)
         self.assertIn(encoder.sequence, encoder._sent)
 
+        # Once a baseline is acknowledged, it is pinned in _sent even as newer unacked entries evict.
+        acked_encoder = StateSnapshotEncoder()
+        first = acked_encoder.encode(state)
+        acked_encoder.acknowledge(first["sequence"])
+        for _ in range(256):
+            acked_encoder.encode(state)
+
+        self.assertEqual(len(acked_encoder._sent), 256)
+        self.assertIn(acked_encoder.base_sequence, acked_encoder._sent)
+        self.assertNotIn(2, acked_encoder._sent)
+        self.assertIn(acked_encoder.sequence, acked_encoder._sent)
+
     def test_decoder_rejects_unsupported_protocol_versions(self):
-        with self.assertRaisesRegex(SnapshotProtocolError, "Unsupported snapshot protocol"):
+        with self.assertRaisesRegex(
+            SnapshotProtocolError, "Unsupported snapshot protocol"
+        ):
             StateSnapshotDecoder().decode({"protocol_version": 99, "kind": "full"})
 
     def test_decoder_rejects_delta_before_full_snapshot(self):
@@ -168,9 +191,7 @@ class TestSnapshotProtocol(unittest.TestCase):
 
     def test_decoder_rejects_unknown_packet_kinds(self):
         with self.assertRaisesRegex(SnapshotProtocolError, "Unknown snapshot kind"):
-            StateSnapshotDecoder().decode(
-                {"protocol_version": 3, "kind": "unknown"}
-            )
+            StateSnapshotDecoder().decode({"protocol_version": 3, "kind": "unknown"})
 
     def test_duplicate_journal_identifiers_are_not_appended(self):
         target = [{"event_id": "event-1", "payload": "original"}]

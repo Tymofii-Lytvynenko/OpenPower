@@ -1,3 +1,4 @@
+import contextlib
 import multiprocessing as mp
 import queue
 import tempfile
@@ -32,9 +33,11 @@ class TestHeadlessServer(unittest.TestCase):
             )
             config = GameConfig(project_root)
 
-            with patch("src.server.session.DataLoader") as data_loader:
-                with self.assertRaisesRegex(RuntimeError, "Missing dependency: 'missing'"):
-                    GameSession.create_headless(config)
+            with (
+                patch("src.server.session.DataLoader") as data_loader,
+                self.assertRaisesRegex(RuntimeError, "Missing dependency: 'missing'"),
+            ):
+                GameSession.create_headless(config)
 
             data_loader.assert_not_called()
 
@@ -45,7 +48,9 @@ class TestHeadlessServer(unittest.TestCase):
 
         session = GameSession.create_headless(
             config,
-            progress_cb=lambda progress, text: progress_messages.append((progress, text)),
+            progress_cb=lambda progress, text: progress_messages.append(
+                (progress, text)
+            ),
         )
 
         self.assertIsNone(session.map_data)
@@ -56,11 +61,17 @@ class TestHeadlessServer(unittest.TestCase):
 
         session.tick(0.1)
         population_baselines = session.state.tables["history_snapshots"].filter(
-            (session.state.tables["history_snapshots"]["indicator_id"] == "region.population")
+            (
+                session.state.tables["history_snapshots"]["indicator_id"]
+                == "region.population"
+            )
             & (session.state.tables["history_snapshots"]["game_minute"] == 0)
         )
         self.assertFalse(population_baselines.is_empty())
-        self.assertIn("regional_population_provenance.tsv", population_baselines["source_reference"][0])
+        self.assertIn(
+            "regional_population_provenance.tsv",
+            population_baselines["source_reference"][0],
+        )
         ipc_payload = session.state.to_ipc()
         round_tripped_state = GameState.from_ipc(ipc_payload)
 
@@ -68,10 +79,14 @@ class TestHeadlessServer(unittest.TestCase):
         self.assertIn("countries", round_tripped_state.tables)
         self.assertFalse(round_tripped_state.get_table("regions").is_empty())
         self.assertFalse(round_tripped_state.get_table("countries").is_empty())
-        self.assertTrue(any(
-            "regional_population_provenance.tsv" in value
-            for value in round_tripped_state.get_table("history_snapshots")["source_reference"].to_list()
-        ))
+        self.assertTrue(
+            any(
+                "regional_population_provenance.tsv" in value
+                for value in round_tripped_state.get_table("history_snapshots")[
+                    "source_reference"
+                ].to_list()
+            )
+        )
         self.assertIn("base.time", round_tripped_state.system_state)
 
     def test_launcher_client_proxy_executes_command_over_delta_ipc(self):
@@ -155,9 +170,9 @@ class TestHeadlessServer(unittest.TestCase):
                 "RegionMapData",
                 side_effect=MemoryError("map allocation failed"),
             ),
+            self.assertRaisesRegex(MemoryError, "map allocation failed"),
         ):
-            with self.assertRaisesRegex(MemoryError, "map allocation failed"):
-                launcher.spawn_local_server(config)
+            launcher.spawn_local_server(config)
 
         process.start.assert_called_once_with()
         process.terminate.assert_called_once_with()
@@ -172,7 +187,14 @@ class TestHeadlessServer(unittest.TestCase):
         shutdown_event = ctx.Event()
         process = ctx.Process(
             target=run_server_process,
-            args=(str(project_root), action_queue, state_queue, progress_queue, None, shutdown_event),
+            args=(
+                str(project_root),
+                action_queue,
+                state_queue,
+                progress_queue,
+                None,
+                shutdown_event,
+            ),
             daemon=True,
         )
 
@@ -196,10 +218,8 @@ class TestHeadlessServer(unittest.TestCase):
             snapshot_deadline = time.monotonic() + 30.0
             snapshot_payload = None
             while time.monotonic() < snapshot_deadline and snapshot_payload is None:
-                try:
+                with contextlib.suppress(queue.Empty):
                     snapshot_payload = state_queue.get(timeout=1.0)
-                except queue.Empty:
-                    continue
 
             self.assertIsNotNone(snapshot_payload)
             snapshot = GameState.from_ipc(snapshot_payload)
@@ -219,6 +239,73 @@ class TestHeadlessServer(unittest.TestCase):
             if process.is_alive():
                 process.kill() if hasattr(process, "kill") else process.terminate()
                 process.join(timeout=5.0)
+
+    def test_snapshot_spawn_queue_backpressure_preserves_full_and_converges(self):
+        import contextlib
+        import multiprocessing
+        from queue import Full
+
+        from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
+        from src.shared.state import GameState
+
+        ctx = multiprocessing.get_context("spawn")
+        state_queue = ctx.Queue(maxsize=2)
+        encoder = StateSnapshotEncoder()
+        decoder = StateSnapshotDecoder()
+
+        # Produce >3 updates before the consumer starts reading.
+        state = GameState()
+        for step in range(1, 5):
+            state.time.day = step
+            state.time.is_paused = False
+            packet = encoder.encode(state)
+            with contextlib.suppress(Full):
+                state_queue.put_nowait(packet)
+
+        # Intentionally drop the first full snapshot; the second queued packet must still be
+        # a decodable full snapshot that converges and transitions the encoder to delta mode.
+        _dropped_first = state_queue.get(timeout=5.0)
+        packet = state_queue.get(timeout=5.0)
+        self.assertEqual(packet["kind"], "full")
+        decoded = decoder.decode(packet)
+        encoder.acknowledge(packet["sequence"])
+        self.assertIsNotNone(decoded)
+
+        # Producer advances to paused state; subsequent delta converges.
+        state.time.day = 5
+        state.time.is_paused = True
+        delta_packet = encoder.encode(state)
+        self.assertEqual(delta_packet["kind"], "delta")
+        state_queue.put(delta_packet, timeout=5.0)
+
+        latest = decoder.decode(state_queue.get(timeout=5.0))
+        self.assertEqual(latest.time.day, 5)
+        self.assertTrue(latest.time.is_paused)
+
+    def test_snapshot_no_ack_mode_keeps_emitting_full_after_drops(self):
+        import contextlib
+        import multiprocessing
+        from queue import Full
+
+        from src.shared.snapshots import StateSnapshotDecoder, StateSnapshotEncoder
+        from src.shared.state import GameState
+
+        ctx = multiprocessing.get_context("spawn")
+        state_queue = ctx.Queue(maxsize=2)
+        encoder = StateSnapshotEncoder()
+        decoder = StateSnapshotDecoder()
+
+        state = GameState()
+        for step in range(1, 5):
+            state.time.day = step
+            packet = encoder.encode(state)
+            self.assertEqual(packet["kind"], "full")
+            with contextlib.suppress(Full):
+                state_queue.put_nowait(packet)
+
+        # Even without acks, queued packets are full and decodable.
+        decoded = decoder.decode(state_queue.get(timeout=5.0))
+        self.assertEqual(decoded.time.day, 1)
 
 
 if __name__ == "__main__":
