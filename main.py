@@ -3,12 +3,30 @@ from __future__ import annotations
 import multiprocessing as mp
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
-# 1. Setup Python Path
-ROOT_DIR = Path(__file__).parent.resolve()
-sys.path.append(str(ROOT_DIR))
+
+def _append_sys_path(path: Path) -> None:
+    path_str = str(path)
+    if path_str not in sys.path:
+        sys.path.append(path_str)
+
+
+# Add the script directory (which may be a frozen extraction directory) before importing src.* so safe-path (-P) and external-CWD launches can resolve src.core.paths.
+_append_sys_path(Path(__file__).resolve().parent)
+
+from src.core.paths import ProjectPaths
+
+
+def resolve_root_dir() -> Path:
+    """Return the canonical project root from ProjectPaths."""
+    return ProjectPaths.root()
+
+
+ROOT_DIR = resolve_root_dir()
+_append_sys_path(ROOT_DIR)
 
 
 def profiling_enabled(environment: dict[str, str] | None = None) -> bool:
@@ -34,7 +52,9 @@ def export_profile_html(profiler: Any, output_path: Path) -> Path | None:
     return output_path
 
 
-def create_local_session(config, *, save_name=None, player_tag=None, player_party_id=None):
+def create_local_session(
+    config, *, save_name=None, player_tag=None, player_party_id=None
+):
     """Compose server process and client proxy at the application boundary."""
     from src.client.client_session import ClientSessionProxy
     from src.modding.client_extensions import load_client_presentation
@@ -42,7 +62,10 @@ def create_local_session(config, *, save_name=None, player_tag=None, player_part
 
     client_presentation = load_client_presentation(config)
     bundle = spawn_local_server(
-        config, save_name=save_name, player_tag=player_tag, player_party_id=player_party_id
+        config,
+        save_name=save_name,
+        player_tag=player_tag,
+        player_party_id=player_party_id,
     )
     try:
         return ClientSessionProxy(
@@ -53,9 +76,16 @@ def create_local_session(config, *, save_name=None, player_tag=None, player_part
             snapshot_ack_queue=bundle.snapshot_ack_queue,
             process=bundle.process,
             client_presentation=client_presentation,
-            **({"telemetry_queue": bundle.telemetry_queue,
-                "telemetry_output_dir": config.project_root / "user_data" / "telemetry"}
-               if getattr(bundle, "telemetry_queue", None) is not None else {}),
+            **(
+                {
+                    "telemetry_queue": bundle.telemetry_queue,
+                    "telemetry_output_dir": config.project_root
+                    / "user_data"
+                    / "telemetry",
+                }
+                if getattr(bundle, "telemetry_queue", None) is not None
+                else {}
+            ),
         )
     except BaseException:
         process = bundle.process
@@ -78,6 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments:
         from src.cli import main as cli_main
+
         return cli_main(arguments)
 
     import arcade
@@ -117,7 +148,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     finally:
         if profiler is not None:
             profiler.stop()
-            output_path = export_profile_html(profiler, ROOT_DIR / "profile_results.html")
+            output_path = export_profile_html(
+                profiler, ROOT_DIR / "profile_results.html"
+            )
             if output_path is not None:
                 print(f"Saved {output_path}")
     return 0

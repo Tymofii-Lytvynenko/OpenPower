@@ -3,10 +3,22 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from main import configure_multiprocessing, export_profile_html, profiling_enabled
+import pytest
+
+from main import (
+    ROOT_DIR,
+    configure_multiprocessing,
+    export_profile_html,
+    profiling_enabled,
+    resolve_root_dir,
+)
+from src.core.paths import ProjectPaths
 
 
 class MainProfilingTest(unittest.TestCase):
+    def test_root_dir_matches_project_paths_root(self) -> None:
+        self.assertEqual(ROOT_DIR, ProjectPaths.root())
+
     def test_profiling_is_opt_in(self) -> None:
         self.assertFalse(profiling_enabled({}))
         self.assertTrue(profiling_enabled({"OPENPOWER_PROFILE": "1"}))
@@ -33,13 +45,29 @@ class MainProfilingTest(unittest.TestCase):
             saved_path = export_profile_html(profiler, output_path)
 
             self.assertEqual(saved_path, output_path)
-            self.assertEqual(output_path.read_text(encoding="utf-8"), "<html>profile</html>")
+            self.assertEqual(
+                output_path.read_text(encoding="utf-8"), "<html>profile</html>"
+            )
             profiler.output_html.assert_called_once_with()
 
             no_session_profiler = MagicMock(last_session=None)
             empty_path = tmp_path / "empty.html"
             self.assertIsNone(export_profile_html(no_session_profiler, empty_path))
             self.assertFalse(empty_path.exists())
+
+
+def test_resolve_root_dir_frozen_mode(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("src.core.paths.sys.frozen", True, raising=False)
+    monkeypatch.setattr(
+        "src.core.paths.sys.executable", str(tmp_path / "OpenPower.exe")
+    )
+    monkeypatch.setattr(ProjectPaths, "_ROOT_CACHE", None)
+
+    resolved = resolve_root_dir()
+    if resolved != tmp_path:
+        raise AssertionError(f"Expected {tmp_path}, got {resolved}")
 
 
 if __name__ == "__main__":
