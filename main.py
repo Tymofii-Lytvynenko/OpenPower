@@ -17,7 +17,7 @@ def _append_sys_path(path: Path) -> None:
 # Add the script directory (which may be a frozen extraction directory) before importing src.* so safe-path (-P) and external-CWD launches can resolve src.core.paths.
 _append_sys_path(Path(__file__).resolve().parent)
 
-from src.core.paths import ProjectPaths
+from src.core.paths import ProjectPaths  # noqa: E402
 
 
 def resolve_root_dir() -> Path:
