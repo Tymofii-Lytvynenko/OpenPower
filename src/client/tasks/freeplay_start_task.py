@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,12 +30,19 @@ class FreeplayStartContext:
     player_party_id: str = ""
 
 
+@dataclass(frozen=True)
+class FreeplayServices:
+    """Supply the local session factory when no Arcade window is running."""
+
+    session_factory: Callable[..., Any]
+
+
 class FreeplayStartTask:
     """Start a country-led game without creating campaign state."""
 
     def __init__(
         self,
-        window: arcade.Window,
+        window: arcade.Window | FreeplayServices,
         config: GameConfig,
         player_tag: str,
         player_party_id: str = "",

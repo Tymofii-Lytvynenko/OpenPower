@@ -103,11 +103,43 @@ class MilitaryRoutePlannerTest(unittest.TestCase):
         costs = {(1, 2): 1.0, (2, 4): 1.0, (1, 3): 1.0, (3, 4): 1.0}
         plan = MilitaryRoutePlanner().plan(
             1, 4, regions, edges, lambda _region, _final: True,
-            segment_cost=lambda left, right: costs[(left["id"], right["id"])],
+            segment_cost=lambda left, right: costs.get(
+                (left["id"], right["id"]),
+                costs.get((right["id"], left["id"]), 100.0),
+            ),
         )
 
         self.assertEqual(plan.region_ids, (1, 2, 4))
         self.assertEqual(plan.travel_cost, 2.0)
+
+    def test_breaks_equal_cost_ties_by_full_path_lexicographic_order(self) -> None:
+        regions = [{"id": value} for value in (1, 2, 3, 4, 9, 10)]
+        edges = [
+            {"region_id": 1, "neighbor_region_id": 3},
+            {"region_id": 3, "neighbor_region_id": 4},
+            {"region_id": 4, "neighbor_region_id": 10},
+            {"region_id": 1, "neighbor_region_id": 2},
+            {"region_id": 2, "neighbor_region_id": 9},
+            {"region_id": 9, "neighbor_region_id": 10},
+        ]
+        costs = {
+            (1, 3): 1.0,
+            (3, 4): 1.0,
+            (4, 10): 1.0,
+            (1, 2): 2.0,
+            (2, 9): 0.5,
+            (9, 10): 0.5,
+        }
+        plan = MilitaryRoutePlanner().plan(
+            1, 10, regions, edges, lambda _region, _final: True,
+            segment_cost=lambda left, right: costs.get(
+                (left["id"], right["id"]),
+                costs.get((right["id"], left["id"]), 100.0),
+            ),
+        )
+
+        self.assertEqual(plan.region_ids, (1, 2, 9, 10))
+        self.assertEqual(plan.travel_cost, 3.0)
 
     def test_rejects_transit_through_inaccessible_region_and_non_adjacent_manual_route(self) -> None:
         regions = [{"id": value} for value in range(1, 4)]

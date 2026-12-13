@@ -4,6 +4,7 @@ import polars as pl
 
 from modules.base.systems.demographics.migration_policy import (
     assess_destination_capacity,
+    build_border_access_lookup,
     build_route_index,
     calculate_migrant_cohorts,
     evaluate_border_access,
@@ -143,6 +144,62 @@ class TestMigrationPolicy(unittest.TestCase):
 
         self.assertEqual(at_war.reason_code, "at_war")
         self.assertEqual(sanctioned.reason_code, "sanction_restricted")
+
+    def test_border_access_lookup_matches_direct_evaluation(self):
+        relations = pl.DataFrame({
+            "source": ["AAA", "BBB", "CCC", "DDD"],
+            "target": ["BBB", "AAA", "DDD", "EEE"],
+            "value": [-40.0, -75.0, None, float("nan")],
+        })
+        wars = pl.DataFrame({
+            "id": ["w1", "w2"],
+            "side_a": [["AAA"], ["CCC"]],
+            "side_b": [["EEE"], ["DDD"]],
+            "status": ["active", "ended"],
+        })
+        treaty_effects = pl.DataFrame({
+            "treaty_id": ["t1", "t2", "t3"],
+            "country_id": ["BBB", "CCC", "EEE"],
+            "effect": ["mobility_access", "movement_restriction", "mobility_access"],
+            "value": [1.0, 1.0, 0.0],
+            "detail": ["CCC", "", "AAA"],
+        })
+        lookup = build_border_access_lookup(
+            relations=relations,
+            wars=wars,
+            treaty_effects=treaty_effects,
+        )
+        pairs = [
+            ("AAA", "BBB"),
+            ("BBB", "AAA"),
+            ("AAA", "EEE"),
+            ("CCC", "DDD"),
+            ("BBB", "CCC"),
+            ("DDD", "EEE"),
+            ("AAA", "AAA"),
+            ("", "BBB"),
+        ]
+        for origin, dest in pairs:
+            for border_a, border_b in (("open", "open"), ("closed", "open")):
+                pol_a = self._policy(border_policy=border_a)
+                pol_b = self._policy(border_policy=border_b)
+                direct = evaluate_border_access(
+                    origin,
+                    dest,
+                    pol_a,
+                    pol_b,
+                    relations=relations,
+                    wars=wars,
+                    treaty_effects=treaty_effects,
+                )
+                indexed = evaluate_border_access(
+                    origin,
+                    dest,
+                    pol_a,
+                    pol_b,
+                    lookup=lookup,
+                )
+                self.assertEqual(indexed, direct, f"Mismatch for {origin}->{dest} ({border_a}/{border_b})")
 
     @staticmethod
     def _policy(**overrides):

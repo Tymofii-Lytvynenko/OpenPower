@@ -259,7 +259,9 @@ class Engine:
                 if policy == SYSTEM_STATE_HELPER or not hasattr(system, name):
                     continue
                 val = getattr(system, name)
-                if policy == SYSTEM_STATE_CACHE and not isinstance(val, (bool, int, float)):
+                # Lists may be mutated in place during a failed tick. Preserve their
+                # prior entries without copying large, rebuildable indexes each tick.
+                if policy == SYSTEM_STATE_CACHE and not isinstance(val, (bool, int, float, list)):
                     continue
                 sys_snap[name] = self._fast_snapshot_value(val)
             snapshots[system.id] = sys_snap

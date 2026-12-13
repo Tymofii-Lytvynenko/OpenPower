@@ -13,8 +13,10 @@ import polars as pl
 
 from modules.base.systems.demographics.migration_policy import (
     BorderAccessDecision,
+    BorderAccessLookup,
     DestinationCapacity,
     assess_destination_capacity,
+    build_border_access_lookup,
     build_route_index,
     calculate_migrant_cohorts,
     estimate_migration_count,
@@ -105,6 +107,7 @@ class RouteEvaluationBatch:
     reserved_in: dict[int, int]
     pending_routes: set[tuple[int, int]]
     known_flow_ids: set[str]
+    border_lookup: BorderAccessLookup | None = None
     new_flows: list[dict[str, Any]] = dataclass_field(default_factory=list)
 
 
@@ -936,6 +939,13 @@ class MigrationSystem(ISystem):
             for row in pending_rows
         }
         known_flow_ids = {str(row.get("id") or "") for row in flow_rows}
+        # Precompute relation, war, and treaty indices once per batch so route evaluation
+        # does not rescan those tables for every region pair.
+        border_lookup = build_border_access_lookup(
+            relations=state.tables.get("countries_relations"),
+            wars=state.tables.get("countries_wars"),
+            treaty_effects=state.tables.get("treaty_effects"),
+        )
         return RouteEvaluationBatch(
             state=state,
             now=now,
@@ -948,6 +958,7 @@ class MigrationSystem(ISystem):
             reserved_in=reserved_in,
             pending_routes=pending_routes,
             known_flow_ids=known_flow_ids,
+            border_lookup=border_lookup,
         )
 
     def _evaluate_route_pair(
@@ -969,6 +980,7 @@ class MigrationSystem(ISystem):
             candidate.origin_country_id,
             candidate.destination_country_id,
             batch.policies,
+            lookup=getattr(batch, "border_lookup", None),
         )
         if not border.eligible:
             self._record_rejected_route(batch, candidate, border.reason_code)
@@ -1344,6 +1356,8 @@ class MigrationSystem(ISystem):
         origin_country: str,
         destination_country: str,
         policies: Mapping[str, Mapping[str, Any]],
+        *,
+        lookup: BorderAccessLookup | None = None,
     ):
         default = self._default_policy("", max(0, int(state.time.total_minutes)))
         return evaluate_border_access(
@@ -1354,6 +1368,7 @@ class MigrationSystem(ISystem):
             relations=state.tables.get("countries_relations"),
             wars=state.tables.get("countries_wars"),
             treaty_effects=state.tables.get("treaty_effects"),
+            lookup=lookup,
         )
 
     def _policy_map(self, state: GameState, now: int) -> dict[str, dict[str, Any]]:

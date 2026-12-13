@@ -219,3 +219,107 @@ def test_render_closed_list_keeps_load_disabled_and_idle_render_is_noop(monkeypa
     assert loaded == []
     assert dialog._mode == "load"
     assert any(call[0] == "button" and call[1] == "btnLoadGame" and not call[-1] for call in calls["widgets"])
+
+
+def test_overwrite_typed_name_requires_explicit_confirm_or_cancel(monkeypatch):
+    saved = []
+    dialog = save_game_dialog_module.SaveGameDialog(
+        lambda: [{"name": "slot-a"}], saved.append, lambda _name: None, lambda *_args, **_kwargs: None
+    )
+    dialog.toggle("save")
+    dialog._name = "slot-a"
+
+    # First submit stages confirmation instead of overwriting immediately.
+    dialog.submit()
+    assert saved == []
+    assert dialog._mode == "save"
+    assert dialog._pending_overwrite == "slot-a"
+
+    calls, imgui = _install_render_stubs(monkeypatch, input_value="slot-a")
+    imgui.button = lambda label, **kwargs: label == "Cancel"
+    imgui.text_wrapped = lambda text: imgui.calls.append(("text_wrapped", text))
+    imgui.same_line = lambda *_args: None
+    dialog.render()
+
+    assert saved == []
+    assert dialog._pending_overwrite == ""
+    assert dialog._mode == "save"
+    assert ("text_wrapped", "Save 'slot-a' already exists. Overwrite it?") in imgui.calls
+
+    # Re-trigger and confirm overwrite.
+    dialog.submit()
+    assert dialog._pending_overwrite == "slot-a"
+    imgui.button = lambda label, **kwargs: label == "Confirm Overwrite"
+    dialog.render()
+
+    assert saved == ["slot-a"]
+    assert dialog._pending_overwrite == ""
+    assert dialog._mode == ""
+
+
+def test_overwrite_selected_slot_requires_confirmation_then_saves(monkeypatch):
+    saved = []
+    dialog = save_game_dialog_module.SaveGameDialog(
+        lambda: [{"name": "slot-b"}], saved.append, lambda _name: None, lambda *_args, **_kwargs: None
+    )
+    dialog.toggle("save")
+    _calls, imgui = _install_render_stubs(
+        monkeypatch, selections=(True,), input_value="slot-b", button_clicked=True
+    )
+    imgui.button = lambda _label, **_kwargs: False
+    imgui.text_wrapped = lambda text: imgui.calls.append(("text_wrapped", text))
+    imgui.same_line = lambda *_args: None
+
+    dialog.render()
+
+    assert saved == []
+    assert dialog._pending_overwrite == "slot-b"
+    assert dialog._mode == "save"
+
+    dialog.submit()
+    assert saved == []
+    assert dialog._pending_overwrite == "slot-b"
+    dialog.confirm_overwrite()
+    assert saved == ["slot-b"]
+    assert dialog._pending_overwrite == ""
+    assert dialog._mode == ""
+
+
+def test_overwrite_case_insensitive_spelling_refreshes_list_and_blocks_repeated_submit():
+    saved = []
+    rows = []
+    dialog = save_game_dialog_module.SaveGameDialog(
+        lambda: list(rows), saved.append, lambda _name: None, lambda *_args, **_kwargs: None
+    )
+    dialog.toggle("save")
+    rows.append({"name": "Slot-A"})
+    dialog._name = "slot-a"
+
+    dialog.submit()
+    dialog.submit()
+
+    assert saved == []
+    assert dialog._pending_overwrite == "slot-a"
+    assert dialog._mode == "save"
+
+
+def test_overwrite_cancel_button_clears_pending_without_saving(monkeypatch):
+    saved = []
+    dialog = save_game_dialog_module.SaveGameDialog(
+        lambda: [{"name": "slot-c"}], saved.append, lambda _name: None, lambda *_args, **_kwargs: None
+    )
+    dialog.toggle("save")
+    _calls, imgui = _install_render_stubs(monkeypatch, input_value="slot-c")
+    imgui.button = lambda label, **_kwargs: label == "Cancel"
+    imgui.text_wrapped = lambda text: imgui.calls.append(("text_wrapped", text))
+    imgui.same_line = lambda *_args: None
+
+    dialog._name = "slot-c"
+    dialog.submit()
+    assert dialog._pending_overwrite == "slot-c"
+
+    dialog.render()
+
+    assert saved == []
+    assert dialog._pending_overwrite == ""
+    assert dialog._mode == "save"

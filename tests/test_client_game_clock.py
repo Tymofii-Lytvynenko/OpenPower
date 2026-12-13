@@ -59,6 +59,17 @@ class ClientGameClockTest(unittest.TestCase):
 
         self.assertEqual(clock.display_minutes, 104.0)
 
+    def test_loaded_clock_updates_date_text_after_unpause_and_advance(self) -> None:
+        # Simulate loading a save at 2001-01-01 17:09 (1029 minutes), paused at speed 2,
+        # then unpausing and advancing to 2001-01-02 00:45 (1485 minutes).
+        clock = ClientGameClock()
+        clock.sync(TimeData(total_minutes=1029, speed_level=2, is_paused=True))
+        self.assertEqual(clock.date_text(), "2001-01-01 17:09")
+
+        clock.sync(TimeData(total_minutes=1029, speed_level=2, is_paused=False))
+        clock.sync(TimeData(total_minutes=1485, speed_level=2, is_paused=False))
+        self.assertEqual(clock.date_text(), "2001-01-02 00:45")
+
 
 if __name__ == "__main__":
     unittest.main()

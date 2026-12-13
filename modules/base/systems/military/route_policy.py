@@ -122,22 +122,36 @@ class MilitaryRoutePlanner:
             path = (source, destination)
             return self._validate_explicit(path, region_by_id, graph, can_enter, default_cost)
         first = (source,)
-        queue: list[tuple[float, tuple[int, ...], int]] = [(0.0, first, source)]
+        # Keep the full path in the heap key so equal-cost routes break ties
+        # by exact lexicographic path order rather than insertion order.
         best: dict[int, tuple[float, tuple[int, ...]]] = {source: (0.0, first)}
+        # Cache non-destination access checks within this search so shared
+        # neighbors are not re-evaluated from every adjacent region.
+        can_enter_cache: dict[int, bool] = {}
+        queue: list[tuple[float, tuple[int, ...], int]] = [(0.0, first, source)]
         while queue:
             cost, path, current = heapq.heappop(queue)
             if best.get(current) != (cost, path):
                 continue
             if current == destination:
                 return RoutePlan(path, cost)
+            current_region = region_by_id[current]
             for neighbor in graph.get(current, ()):
                 if neighbor == source:
                     continue
                 is_destination = neighbor == destination
                 region = region_by_id[neighbor]
-                if not can_enter(region, is_destination):
-                    continue
-                step_cost = self._valid_cost(default_cost(region_by_id[current], region))
+                if is_destination:
+                    if not can_enter(region, True):
+                        continue
+                else:
+                    allowed = can_enter_cache.get(neighbor)
+                    if allowed is None:
+                        allowed = can_enter(region, False)
+                        can_enter_cache[neighbor] = allowed
+                    if not allowed:
+                        continue
+                step_cost = self._valid_cost(default_cost(current_region, region))
                 next_path = (*path, neighbor)
                 candidate = (cost + step_cost, next_path)
                 if neighbor not in best or candidate < best[neighbor]:

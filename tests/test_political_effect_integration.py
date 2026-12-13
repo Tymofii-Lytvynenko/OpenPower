@@ -37,6 +37,17 @@ def test_effect_aggregation_filters_domain_time_and_caps_combined_outputs() -> N
 
 
 def test_budget_uses_tax_effect_without_rewriting_the_country_policy() -> None:
+    # Baseline revenue at the 0.2 country rate is 200.0; the +0.1 political effect raises
+    # effective revenue to 300.0 without mutating the stored 0.2 policy rate.
+    baseline_state = _budget_state(effects=[])
+    baseline_state.events = [EventRealSecond(SECONDS_PER_GAME_YEAR, False)]
+    BudgetSystem().update(baseline_state, 0.0)
+    baseline_country = baseline_state.get_table("countries").row(
+        by_predicate=pl.col("id") == "AAA", named=True
+    )
+    assert abs(baseline_country["total_annual_revenue"] - 200.0) < 1e-9
+    assert baseline_country["personal_income_tax_rate"] == 0.2
+
     state = _budget_state(
         effects=[_effect("AAA", "tax", "personal_income_tax_rate_delta", 0.1)]
     )
@@ -45,7 +56,7 @@ def test_budget_uses_tax_effect_without_rewriting_the_country_policy() -> None:
     BudgetSystem().update(state, 0.0)
 
     country = state.get_table("countries").row(by_predicate=pl.col("id") == "AAA", named=True)
-    assert abs(country["total_annual_revenue"] - 100.0) < 1e-9
+    assert abs(country["total_annual_revenue"] - 300.0) < 1e-9
     assert country["personal_income_tax_rate"] == 0.2
 
 

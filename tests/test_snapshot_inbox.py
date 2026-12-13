@@ -167,3 +167,51 @@ def test_delta_after_failed_full_preparation_rebuilds_cached_state():
         assert reuse_flags == [False, False, False]
     finally:
         inbox.close()
+
+
+def test_decode_and_prepare_errors_are_bounded_deduped_and_clear_on_recovery():
+    packets, acknowledgements = Queue(), Queue()
+    state = GameState()
+    fail_prepare = True
+    prepare_failed_twice = Event()
+    prepare_failures = 0
+
+    def prepare(decoded_state, _is_delta):
+        nonlocal prepare_failures
+        if fail_prepare:
+            prepare_failures += 1
+            if prepare_failures >= 2:
+                prepare_failed_twice.set()
+            raise RuntimeError("prepare boom")
+        return decoded_state
+
+    inbox = SnapshotInbox(packets, acknowledgements, prepare=prepare)
+    inbox._decoder = Mock(sequence=11)
+    inbox._decoder.decode.side_effect = [
+        SnapshotProtocolError("bad header"),
+        SnapshotProtocolError("bad header"),
+        state,
+        state,
+        state,
+    ]
+    try:
+        packets.put("bad1")
+        packets.put("bad2")
+        packets.put("prep-fail-1")
+        packets.put("prep-fail-2")
+        assert prepare_failed_twice.wait(timeout=5)
+        fail_prepare = False
+        packets.put("ok")
+        assert acknowledgements.get(timeout=5) == 11
+        assert inbox.take_latest() is state
+
+        errors = inbox.take_errors()
+        assert len(errors) == 2
+        assert errors[0]["system_id"] == "snapshot"
+        assert "bad header" in errors[0]["message"]
+        assert errors[1]["system_id"] == "snapshot"
+        assert "prepare boom" in errors[1]["message"]
+        assert "RuntimeError" in errors[1]["traceback"]
+        assert inbox.take_errors() == []
+    finally:
+        inbox.close()

@@ -117,6 +117,7 @@ class ClientSessionProxy:
                     self._apply_snapshot(latest)
             else:
                 self._apply_snapshot(latest)
+        self._capture_inbox_errors()
 
     def _prepare_snapshot(self, state: GameState, is_delta: bool = False) -> _PreparedClientSnapshot:
         previous = self._prepared_journal if is_delta else None
@@ -160,6 +161,43 @@ class ClientSessionProxy:
         for actor, sequence in sequences.items():
             self._command_sequences[actor] = max(self._command_sequences[actor], sequence)
 
+    _MAX_RETAINED_SNAPSHOT_ERRORS = 16
+
+    def _record_system_error(self, system_id: str, message: str, traceback_text: str, tick: int) -> None:
+        if system_id == "snapshot":
+            # The UI clears the displayed list directly. Keep snapshot deduplication
+            # tied to that list so dismissed failures cannot accumulate hidden keys.
+            retained = [entry for entry in self.system_errors if entry.get("system_id") == "snapshot"]
+            if any(entry["message"] == message and entry["tick"] == tick for entry in retained):
+                return
+            if len(retained) >= self._MAX_RETAINED_SNAPSHOT_ERRORS:
+                self.system_errors.remove(retained[0])
+        else:
+            identity = (system_id, message, tick)
+            if identity in self._known_system_errors:
+                return
+            self._known_system_errors.add(identity)
+        self.system_errors.append(
+            {
+                "system_id": system_id,
+                "message": message,
+                "traceback": traceback_text,
+                "tick": tick,
+            }
+        )
+
+    def _capture_inbox_errors(self) -> None:
+        if not hasattr(self._snapshot_inbox, "take_errors"):
+            return
+        tick = int(self.state.globals.get("tick", 0)) if self.state is not None else 0
+        for error in self._snapshot_inbox.take_errors():
+            self._record_system_error(
+                str(error.get("system_id", "snapshot")),
+                str(error.get("message", "Snapshot error")),
+                str(error.get("traceback", "")),
+                tick,
+            )
+
     def _capture_system_errors(self) -> None:
         if self.state is None:
             return
@@ -167,17 +205,11 @@ class ClientSessionProxy:
         for event in self.state.events:
             if not isinstance(event, EventSystemError):
                 continue
-            identity = (event.system_id, event.error_message, tick)
-            if identity in self._known_system_errors:
-                continue
-            self._known_system_errors.add(identity)
-            self.system_errors.append(
-                {
-                    "system_id": event.system_id,
-                    "message": event.error_message,
-                    "traceback": event.traceback_text,
-                    "tick": tick,
-                }
+            self._record_system_error(
+                event.system_id,
+                event.error_message,
+                event.traceback_text,
+                tick,
             )
 
     def get_state_snapshot(self) -> Optional[ClientGameStateView]:

@@ -27,7 +27,7 @@ class LoadGameView(BaseImGuiView):
     def on_show_view(self):
         self.window.background_color = arcade.color.BLACK
         self.load_dialog.toggle("load")
-        if not self.imgui:
+        if getattr(self.window, "imgui", None) is None:
             self.setup_imgui()
 
     def on_draw(self):

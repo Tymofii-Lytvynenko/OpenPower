@@ -197,3 +197,71 @@ def test_delta_reuses_frozen_records_but_full_snapshot_resets_them():
     finally:
         proxy._snapshot_inbox.close()
         proxy.telemetry.close()
+
+
+def test_proxy_surfaces_inbox_errors_on_startup_and_live_tick_without_spam():
+    proxy = _make_proxy()
+    proxy._snapshot_inbox.take_errors = Mock(
+        side_effect=[
+            [{"system_id": "snapshot", "message": "Snapshot decode failed: corrupt", "traceback": ""}],
+            [{"system_id": "snapshot", "message": "Snapshot decode failed: corrupt", "traceback": ""}],
+            [{"system_id": "snapshot", "message": "Snapshot preparation failed: bad table", "traceback": "tb"}],
+        ]
+    )
+    try:
+        # Startup path before any snapshot has been applied (tick=0).
+        proxy.tick(0.0)
+        proxy.tick(0.0)
+        assert proxy.system_errors == [
+            {
+                "system_id": "snapshot",
+                "message": "Snapshot decode failed: corrupt",
+                "traceback": "",
+                "tick": 0,
+            }
+        ]
+
+        # Live player path after a snapshot is active.
+        snapshot = GameState()
+        snapshot.globals["tick"] = 14
+        proxy._snapshot_inbox.latest = proxy._prepare_snapshot(snapshot)
+        proxy.tick(0.0)
+        assert proxy.system_errors[-1] == {
+            "system_id": "snapshot",
+            "message": "Snapshot preparation failed: bad table",
+            "traceback": "tb",
+            "tick": 14,
+        }
+    finally:
+        proxy._snapshot_inbox.close()
+        proxy.telemetry.close()
+
+
+def test_proxy_bounds_retained_snapshot_errors_across_ticks_and_preserves_other_errors():
+    proxy = _make_proxy()
+    try:
+        proxy._record_system_error("economy", "division by zero", "tb-eco", tick=1)
+        for tick in range(2, 25):
+            proxy._record_system_error("snapshot", f"decode failed {tick}", "", tick=tick)
+
+        snapshot_errors = [entry for entry in proxy.system_errors if entry["system_id"] == "snapshot"]
+        other_errors = [entry for entry in proxy.system_errors if entry["system_id"] != "snapshot"]
+
+        assert len(snapshot_errors) == proxy._MAX_RETAINED_SNAPSHOT_ERRORS
+        assert snapshot_errors[0]["tick"] == 9
+        assert snapshot_errors[-1]["tick"] == 24
+        assert other_errors == [
+            {
+                "system_id": "economy",
+                "message": "division by zero",
+                "traceback": "tb-eco",
+                "tick": 1,
+            }
+        ]
+        assert proxy._known_system_errors == {("economy", "division by zero", 1)}
+        proxy.system_errors.clear()
+        proxy._record_system_error("snapshot", "decode failed 24", "", tick=24)
+        assert len(proxy.system_errors) == 1
+    finally:
+        proxy._snapshot_inbox.close()
+        proxy.telemetry.close()

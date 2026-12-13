@@ -34,6 +34,123 @@ class DestinationCapacity:
     reason_code: str
 
 
+@dataclass(frozen=True, slots=True)
+class _EffectIndex:
+    global_countries: frozenset[str]
+    targeted_pairs: Mapping[str, frozenset[str]]
+
+    def matches(self, origin: str, destination: str) -> bool:
+        if origin in self.global_countries or destination in self.global_countries:
+            return True
+        origin_targets = self.targeted_pairs.get(origin)
+        if origin_targets and (destination in origin_targets or origin in origin_targets):
+            return True
+        dest_targets = self.targeted_pairs.get(destination)
+        if dest_targets and (origin in dest_targets or destination in dest_targets):
+            return True
+        return False
+
+
+@dataclass(frozen=True, slots=True)
+class BorderAccessLookup:
+    """Precomputed O(1) lookup tables for per-update border access evaluation."""
+
+    min_relations: Mapping[tuple[str, str], float]
+    war_pairs: frozenset[tuple[str, str]]
+    restriction_effects: _EffectIndex
+    mobility_effects: _EffectIndex
+
+    def minimum_relation(self, origin: str, destination: str) -> float:
+        key = (origin, destination) if origin <= destination else (destination, origin)
+        return self.min_relations.get(key, 0.0)
+
+    def at_war(self, origin: str, destination: str) -> bool:
+        key = (origin, destination) if origin <= destination else (destination, origin)
+        return key in self.war_pairs
+
+
+def build_border_access_lookup(
+    *,
+    relations: pl.DataFrame | None = None,
+    wars: pl.DataFrame | None = None,
+    treaty_effects: pl.DataFrame | None = None,
+) -> BorderAccessLookup:
+    """Precompute symmetric relation, war, and treaty-effect indices for one update."""
+
+    min_relations: dict[tuple[str, str], float] = {}
+    if (
+        relations is not None
+        and not relations.is_empty()
+        and {"source", "target", "value"}.issubset(relations.columns)
+    ):
+        for row in relations.iter_rows(named=True):
+            src = _tag(row.get("source"))
+            dst = _tag(row.get("target"))
+            key = (src, dst) if src <= dst else (dst, src)
+            value = _finite(row.get("value"), 0.0)
+            if key not in min_relations or value < min_relations[key]:
+                min_relations[key] = value
+
+    war_pairs: set[tuple[str, str]] = set()
+    if wars is not None and not wars.is_empty():
+        for row in wars.iter_rows(named=True):
+            status = str(row.get("status") or "active").strip().lower()
+            if status not in {"active", "ongoing", "in_progress"}:
+                continue
+            side_a = _country_tags(row.get("side_a"))
+            side_b = _country_tags(row.get("side_b"))
+            if not side_a:
+                side_a = {_tag(row.get("attacker_tag"))}
+            if not side_b:
+                side_b = {_tag(row.get("defender_tag"))}
+            for tag_a in side_a:
+                for tag_b in side_b:
+                    war_pairs.add((tag_a, tag_b) if tag_a <= tag_b else (tag_b, tag_a))
+
+    restriction_global: set[str] = set()
+    restriction_targeted: dict[str, set[str]] = {}
+    mobility_global: set[str] = set()
+    mobility_targeted: dict[str, set[str]] = {}
+    if (
+        treaty_effects is not None
+        and not treaty_effects.is_empty()
+        and {"country_id", "effect"}.issubset(treaty_effects.columns)
+    ):
+        for row in treaty_effects.iter_rows(named=True):
+            effect_name = str(row.get("effect") or "").strip().lower()
+            is_restriction = effect_name in MOVEMENT_RESTRICTION_EFFECTS
+            is_mobility = effect_name in MOBILITY_ACCESS_EFFECTS
+            if not is_restriction and not is_mobility:
+                continue
+            if _finite(row.get("value"), 1.0) <= 0.0:
+                continue
+            country = _tag(row.get("country_id"))
+            targets = _detail_tags(row.get("detail"))
+            if is_restriction:
+                if not targets:
+                    restriction_global.add(country)
+                else:
+                    restriction_targeted.setdefault(country, set()).update(targets)
+            if is_mobility:
+                if not targets:
+                    mobility_global.add(country)
+                else:
+                    mobility_targeted.setdefault(country, set()).update(targets)
+
+    return BorderAccessLookup(
+        min_relations=min_relations,
+        war_pairs=frozenset(war_pairs),
+        restriction_effects=_EffectIndex(
+            global_countries=frozenset(restriction_global),
+            targeted_pairs={k: frozenset(v) for k, v in restriction_targeted.items()},
+        ),
+        mobility_effects=_EffectIndex(
+            global_countries=frozenset(mobility_global),
+            targeted_pairs={k: frozenset(v) for k, v in mobility_targeted.items()},
+        ),
+    )
+
+
 def build_route_index(adjacency: pl.DataFrame | None) -> dict[int, tuple[int, ...]]:
     """Build a stable bidirectional index from the authoritative adjacency table."""
 
@@ -202,6 +319,7 @@ def evaluate_border_access(
     relations: pl.DataFrame | None = None,
     wars: pl.DataFrame | None = None,
     treaty_effects: pl.DataFrame | None = None,
+    lookup: BorderAccessLookup | None = None,
 ) -> BorderAccessDecision:
     """Apply explicit border, relation, war, treaty, and movement-sanction rules."""
 
@@ -215,21 +333,29 @@ def evaluate_border_access(
             "eligible_domestic",
             _combined_rate(origin_policy, destination_policy, include_border=False),
         )
-    if _at_war(origin, destination, wars):
+    if lookup.at_war(origin, destination) if lookup is not None else _at_war(origin, destination, wars):
         return BorderAccessDecision(False, "at_war")
-    if _has_effect_for_pair(
-        treaty_effects,
-        MOVEMENT_RESTRICTION_EFFECTS,
-        origin,
-        destination,
+    if (
+        lookup.restriction_effects.matches(origin, destination)
+        if lookup is not None
+        else _has_effect_for_pair(
+            treaty_effects,
+            MOVEMENT_RESTRICTION_EFFECTS,
+            origin,
+            destination,
+        )
     ):
         return BorderAccessDecision(False, "sanction_restricted")
 
-    agreement = _has_effect_for_pair(
-        treaty_effects,
-        MOBILITY_ACCESS_EFFECTS,
-        origin,
-        destination,
+    agreement = (
+        lookup.mobility_effects.matches(origin, destination)
+        if lookup is not None
+        else _has_effect_for_pair(
+            treaty_effects,
+            MOBILITY_ACCESS_EFFECTS,
+            origin,
+            destination,
+        )
     )
     border_closed = any(
         str(policy.get("border_policy") or "managed").strip().lower() == "closed"
@@ -238,7 +364,12 @@ def evaluate_border_access(
     if border_closed and not agreement:
         return BorderAccessDecision(False, "border_closed")
 
-    hostile = _minimum_relation(origin, destination, relations) <= HOSTILE_RELATION_THRESHOLD
+    min_relation = (
+        lookup.minimum_relation(origin, destination)
+        if lookup is not None
+        else _minimum_relation(origin, destination, relations)
+    )
+    hostile = min_relation <= HOSTILE_RELATION_THRESHOLD
     if hostile and not agreement:
         return BorderAccessDecision(False, "hostile_relations")
 

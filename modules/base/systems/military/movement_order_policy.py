@@ -99,18 +99,19 @@ class MilitaryMovementOrderPolicy:
         prepared_edge_distances = edge_distance_km or {}
 
         def cost(source: dict[str, Any], target: dict[str, Any]) -> int:
-            source_geo = locations.get(int(source.get("id") or 0))
-            target_id = int(target.get("id") or 0)
-            target_geo = locations.get(target_id)
             source_id = int(source.get("id") or 0)
+            target_id = int(target.get("id") or 0)
             edge_key = (source_id, target_id) if source_id < target_id else (target_id, source_id)
             edge_distance = prepared_edge_distances.get(edge_key)
             if edge_distance is not None:
                 base = self._duration_policy.estimate_from_distance(edge_distance)
-            elif source_geo is None or target_geo is None:
-                base = DEFAULT_MOVE_MINUTES
             else:
-                base = self._duration_policy.estimate_between(source_geo, target_geo)
+                source_geo = locations.get(source_id)
+                target_geo = locations.get(target_id)
+                if source_geo is None or target_geo is None:
+                    base = DEFAULT_MOVE_MINUTES
+                else:
+                    base = self._duration_policy.estimate_between(source_geo, target_geo)
 
             target_multiplier = target_multipliers.get(target_id)
             if target_multiplier is None:

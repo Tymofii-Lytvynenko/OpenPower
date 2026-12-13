@@ -1,3 +1,4 @@
+from email.message import Message
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
@@ -80,10 +81,12 @@ def _source_layout(*, include_people=True):
 
 
 def test_load_project_credits_reads_metadata_and_handles_missing_distribution(monkeypatch):
-    project = Mock()
-    project.get_all.return_value = ["Author One", "Author Two"]
-    values = {"Version": "2.3.4", "License": "\n# MIT License\nAdditional terms"}
-    project.get.side_effect = lambda key, default="": values.get(key, default)
+    # Distribution metadata supports repeated headers and mapping access.
+    project = Message()
+    project["Author"] = "Author One"
+    project["Author"] = "Author Two"
+    project["Version"] = "2.3.4"
+    project["License"] = "\n# MIT License\nAdditional terms"
     monkeypatch.setattr(credits_module, "metadata", Mock(return_value=project))
 
     assert load_project_credits() == ProjectCredits(
