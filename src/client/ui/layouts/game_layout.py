@@ -433,7 +433,7 @@ class GameLayout:
                 )
                 imgui.set_next_window_focus()
             imgui.same_line()
-            if imgui.button("Clear errors"):
+            if imgui.button("Clear errors", test_id="system_errors.clear"):
                 self.net.clear_system_errors()
         imgui.end()
         

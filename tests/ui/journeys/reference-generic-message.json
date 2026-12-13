@@ -1,6 +1,8 @@
 {
   "fixture": "tests/ui/fixtures/reference-generic-message.json",
   "steps": [
+    {"op": "assert", "target": "system_errors.details", "visible": true},
+    {"op": "assert", "target": "system_errors.clear", "visible": true},
     {"op": "click", "target": "system_errors.details"},
     {"op": "assert_region", "target": "generic_message.dialog", "visible": true},
     {
@@ -12,6 +14,9 @@
       "no_overlap": "generic_message.ok"
     },
     {"op": "click", "target": "generic_message.ok"},
-    {"op": "assert_region", "target": "generic_message.dialog", "visible": false}
+    {"op": "assert_region", "target": "generic_message.dialog", "visible": false},
+    {"op": "click", "target": "system_errors.clear"},
+    {"op": "assert_absent", "target": "system_errors.details"},
+    {"op": "assert_absent", "target": "system_errors.clear"}
   ]
 }
