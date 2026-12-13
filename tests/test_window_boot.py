@@ -99,6 +99,31 @@ def test_boot_queue_displays_progress_then_routes_on_ready_without_empty_probe()
     unschedule.assert_called_once_with(window._check_server_boot)
 
 
+def test_main_window_wires_imgui_ini_path_to_user_data_dir(tmp_path) -> None:
+    user_data_dir = tmp_path / "user_data"
+    config = SimpleNamespace(
+        user_data_dir=user_data_dir,
+        get_asset_path=lambda _rel: None,
+    )
+    fake_settings = SimpleNamespace(apply_display=Mock())
+    fake_imgui = Mock()
+    fake_nav = Mock()
+
+    with (
+        patch("src.client.window.arcade.Window.__init__", return_value=None),
+        patch.object(MainWindow, "switch_to", create=True),
+        patch.object(MainWindow, "set_minimum_size", create=True),
+        patch("src.client.window.GameSettingsService.from_path", return_value=fake_settings),
+        patch("src.client.window.ImGuiService", return_value=fake_imgui) as imgui_cls,
+        patch("src.client.window.NavigationService", return_value=fake_nav),
+    ):
+        window = MainWindow(config, Mock())
+
+    imgui_cls.assert_called_once()
+    assert imgui_cls.call_args.kwargs["ini_path"] == user_data_dir / "imgui.ini"
+    assert window.imgui is fake_imgui
+
+
 def test_each_queued_progress_message_is_rendered_before_ready() -> None:
     session = FakeSession([
         ("PROGRESS", 0.1, "Loading data"),
@@ -213,6 +238,7 @@ def test_constructor_wires_services_and_optional_font_path(tmp_path: Path) -> No
             font_path=expected_font_path,
             enable_implot=True,
             inspection_provider=window._inspection_snapshot,
+            ini_path=tmp_path / "imgui.ini",
         )
         navigation_service.assert_called_once_with(window)
         assert window.session is None

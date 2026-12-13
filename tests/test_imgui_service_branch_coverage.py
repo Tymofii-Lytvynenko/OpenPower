@@ -17,6 +17,10 @@ class FakeIO:
         self.want_capture_mouse = True
         self.want_capture_keyboard = True
         self.events = []
+        self.ini_filename = None
+
+    def set_ini_filename(self, filename):
+        self.ini_filename = filename
 
     def add_mouse_pos_event(self, *args):
         self.events.append(("mouse_pos", args))
@@ -82,6 +86,22 @@ def test_constructor_loads_optional_font_and_live_bridge(monkeypatch, tmp_path):
     assert bridge.kwargs["dispatch_window_event"] == "dispatch"
     assert service._ui_bridge is not None
     assert service.renderer == "renderer"
+    assert io.ini_filename == ""
+
+
+def test_constructor_sets_explicit_ini_path_and_creates_parent(monkeypatch, tmp_path):
+    io = FakeIO()
+    window = SimpleNamespace(switch_to=lambda: None)
+    monkeypatch.setattr(imgui_service_module.imgui, "create_context", lambda: object())
+    monkeypatch.setattr(imgui_service_module.imgui, "get_io", lambda: io)
+    monkeypatch.setattr(imgui_service_module, "OpenGL3Backend", lambda: "renderer")
+    monkeypatch.setattr(ImGuiService, "_create_key_map", lambda _self: {})
+
+    ini_path = tmp_path / "nested" / "profile" / "imgui.ini"
+    ImGuiService(window, ini_path=ini_path)
+
+    assert ini_path.parent.is_dir()
+    assert io.ini_filename == str(ini_path.resolve())
 
 
 def test_capture_frame_reads_and_converts_the_current_framebuffer(monkeypatch):

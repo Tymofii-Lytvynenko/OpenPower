@@ -43,7 +43,13 @@ class MainWindow(arcade.Window):
         font_path = config.get_asset_path("fonts/main_font.ttf")
         if not font_path or not font_path.exists():
             font_path = None
-        self.imgui = ImGuiService(self, font_path=font_path, enable_implot=True, inspection_provider=self._inspection_snapshot)
+        self.imgui = ImGuiService(
+            self,
+            font_path=font_path,
+            enable_implot=True,
+            inspection_provider=self._inspection_snapshot,
+            ini_path=config.user_data_dir / "imgui.ini",
+        )
 
         self.nav = NavigationService(self)
         self.session: Optional[ClientSessionPort] = None

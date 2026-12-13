@@ -31,6 +31,7 @@ class ImGuiService:
         *,
         enable_implot: bool = False,
         inspection_provider=None,
+        ini_path: Path | None = None,
     ):
         self.window = window
         self.window.switch_to()
@@ -39,6 +40,14 @@ class ImGuiService:
         self._context = imgui.create_context()
         self._plot_context = implot.create_context() if enable_implot else None
         self.io = imgui.get_io()
+        # Dear ImGui defaults layout persistence to imgui.ini in process CWD;
+        # require an explicit profile path or disable it to avoid CWD writes.
+        if ini_path is not None:
+            resolved_ini = ini_path.resolve()
+            resolved_ini.parent.mkdir(parents=True, exist_ok=True)
+            self.io.set_ini_filename(str(resolved_ini))
+        else:
+            self.io.set_ini_filename("")
 
         # Enable Docking and Keyboard Nav
         self.io.config_flags |= imgui.ConfigFlags_.docking_enable
