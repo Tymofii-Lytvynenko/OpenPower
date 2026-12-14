@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 import math
-from typing import Any, Callable, Iterable
+from collections.abc import Callable, Iterable
+from typing import Any
 
 import polars as pl
 
@@ -138,10 +139,43 @@ MOVEMENT_ROUTE_SCHEMA: dict[str, pl.DataType] = {
     "updated_at_minute": pl.Int64,
 }
 
+
 class MilitarySystem(ISystem):
     access = SystemAccess(
-        reads=frozenset({'countries', 'regions', 'region_adjacency', 'treaty_effects', 'units', 'production_orders', 'unit_designs', 'unit_capability_projections', 'countries_wars', 'unit_readiness_transitions', 'unit_pending_orders', 'unit_movement_routes', 'unit_deployment_orders', 'political_effects', 'battles', 'battle_units', 'unit_training_orders', 'unit_market_listings'}),
-        writes=frozenset({'countries', 'units', 'production_orders', 'unit_market_listings', 'unit_pending_orders', 'unit_movement_routes', 'unit_order_feedback', 'unit_deployment_orders'}),
+        reads=frozenset(
+            {
+                "countries",
+                "regions",
+                "region_adjacency",
+                "treaty_effects",
+                "units",
+                "production_orders",
+                "unit_designs",
+                "unit_capability_projections",
+                "countries_wars",
+                "unit_readiness_transitions",
+                "unit_pending_orders",
+                "unit_movement_routes",
+                "unit_deployment_orders",
+                "political_effects",
+                "battles",
+                "battle_units",
+                "unit_training_orders",
+                "unit_market_listings",
+            }
+        ),
+        writes=frozenset(
+            {
+                "countries",
+                "units",
+                "production_orders",
+                "unit_market_listings",
+                "unit_pending_orders",
+                "unit_movement_routes",
+                "unit_order_feedback",
+                "unit_deployment_orders",
+            }
+        ),
         handles=frozenset(
             {
                 ActionAttackUnit,
@@ -267,17 +301,17 @@ class MilitarySystem(ISystem):
 
     @property
     def dependencies(self) -> list[str]:
-        return ["base.time", "base.population", "base.economy", "base.diplomacy", "base.military_programs"]
+        return [
+            "base.time",
+            "base.population",
+            "base.economy",
+            "base.diplomacy",
+            "base.military_programs",
+        ]
 
-    def update(self, state: GameState, delta_time: float) -> None:
-        from src.shared.events import EventNewDay
-
-        has_new_day = any(isinstance(e, EventNewDay) for e in state.events)
-        has_mil_actions = any(
-            isinstance(a, tuple(self.access.handles)) for a in state.current_actions
-        )
-        now_minute = int(state.time.total_minutes)
-        mil_key = (
+    @staticmethod
+    def _build_idle_military_key(state: GameState) -> tuple[int, ...]:
+        return (
             id(state),
             int(state.table_revisions.get(UNIT_TABLE, 0)),
             int(state.table_revisions.get("production_orders", 0)),
@@ -287,14 +321,126 @@ class MilitarySystem(ISystem):
             int(state.table_revisions.get("treaty_effects", 0)),
             int(state.table_revisions.get("countries_wars", 0)),
         )
+
+    def _can_skip_idle_update(
+        self,
+        state: GameState,
+        *,
+        has_new_day: bool,
+        has_mil_actions: bool,
+        mil_key: tuple[int, ...],
+    ) -> bool:
         units_existing = state.tables.get(UNIT_TABLE)
-        if (
+        return (
             not has_new_day
             and not has_mil_actions
             and units_existing is not None
             and not units_existing.is_empty()
             and getattr(self, "_idle_military_key", None) == mil_key
-            and now_minute < getattr(self, "_next_military_due_minute", 0)
+            and int(state.time.total_minutes)
+            < getattr(self, "_next_military_due_minute", 0)
+        )
+
+    @staticmethod
+    def _publish_units_if_changed(state: GameState, units: pl.DataFrame) -> None:
+        if not state.get_table(UNIT_TABLE).equals(units):
+            state.update_table(UNIT_TABLE, units)
+
+    def _process_ordered_unit_actions(
+        self,
+        state: GameState,
+        units: pl.DataFrame,
+        deployment_moves: Iterable[ActionMoveUnit],
+        capability_speed_by_unit: dict[str, float],
+    ) -> pl.DataFrame:
+        external_actions = state.current_actions
+        orders = [
+            action
+            for action in external_actions
+            if isinstance(action, (ActionMoveUnit, ActionAttackUnit))
+        ]
+        invasion_orders = [
+            action
+            for action in external_actions
+            if isinstance(action, ActionInvadeTerritory)
+        ]
+        try:
+            # Validate each order against the state left by earlier orders. A rejected
+            # replacement must not erase an already valid queued order. Territory-entry
+            # authorization reads the current invasion commands, so keep those visible
+            # while resolving the movement orders they generated.
+            state.current_actions = list(invasion_orders)
+            # Readiness transitions read the authoritative table, so publish newly
+            # produced and deployed units before resolving their movement orders.
+            self._publish_units_if_changed(state, units)
+            units = self._process_move_actions(
+                state,
+                units,
+                [*deployment_moves, *authorized_entry_moves(state, units)],
+                capability_speed_by_unit,
+            )
+            self._publish_units_if_changed(state, units)
+            units = self._process_batched_move_and_attack_orders(
+                state, units, orders, capability_speed_by_unit
+            )
+        finally:
+            state.current_actions = external_actions
+        return units
+
+    def _process_batched_move_and_attack_orders(
+        self,
+        state: GameState,
+        units: pl.DataFrame,
+        orders: list[ActionMoveUnit | ActionAttackUnit],
+        capability_speed_by_unit: dict[str, float],
+    ) -> pl.DataFrame:
+        move_batch: list[ActionMoveUnit] = []
+        seen_move_units: set[str] = set()
+
+        def _flush_move_batch() -> None:
+            nonlocal units, move_batch, seen_move_units
+            if not move_batch:
+                return
+            state.current_actions = list(move_batch)
+            prev_units = units
+            units = self._process_move_actions(
+                state, units, (), capability_speed_by_unit
+            )
+            if units is not prev_units:
+                self._publish_units_if_changed(state, units)
+            move_batch = []
+            seen_move_units = set()
+
+        for action in orders:
+            if isinstance(action, ActionMoveUnit):
+                uid = str(action.unit_id)
+                if uid in seen_move_units:
+                    _flush_move_batch()
+                move_batch.append(action)
+                seen_move_units.add(uid)
+            else:
+                _flush_move_batch()
+                state.current_actions = [action]
+                prev_units = units
+                units = self._process_attack_actions(state, units)
+                if units is not prev_units:
+                    self._publish_units_if_changed(state, units)
+        _flush_move_batch()
+        return units
+
+    def update(self, state: GameState, delta_time: float) -> None:
+        from src.shared.events import EventNewDay
+
+        has_new_day = any(isinstance(e, EventNewDay) for e in state.events)
+        has_mil_actions = any(
+            isinstance(a, tuple(self.access.handles)) for a in state.current_actions
+        )
+        mil_key = self._build_idle_military_key(state)
+        if self._can_skip_idle_update(
+            state,
+            has_new_day=has_new_day,
+            has_mil_actions=has_mil_actions,
+            mil_key=mil_key,
         ):
             return
 
@@ -308,74 +454,19 @@ class MilitarySystem(ISystem):
         units = self._process_market_buy_actions(state, units)
         units = UnitReorganization.apply(state, units)
         units, deployment_moves = self._process_deployment_actions(state, units)
-        external_actions = state.current_actions
-        orders = [action for action in external_actions if isinstance(action, (ActionMoveUnit, ActionAttackUnit))]
-        invasion_orders = [action for action in external_actions if isinstance(action, ActionInvadeTerritory)]
-        try:
-            # Validate each order against the state left by earlier orders. A rejected
-            # replacement must not erase an already valid queued order. Territory-entry
-            # authorization reads the current invasion commands, so keep those visible
-            # while resolving the movement orders they generated.
-            state.current_actions = list(invasion_orders)
-            # Readiness transitions read the authoritative table, so publish newly
-            # produced and deployed units before resolving their movement orders.
-            if not state.get_table(UNIT_TABLE).equals(units):
-                state.update_table(UNIT_TABLE, units)
-            units = self._process_move_actions(
-                state, units, [*deployment_moves, *authorized_entry_moves(state, units)], capability_speed_by_unit
-            )
-            if not state.get_table(UNIT_TABLE).equals(units):
-                state.update_table(UNIT_TABLE, units)
-            move_batch: list[ActionMoveUnit] = []
-            seen_move_units: set[str] = set()
-
-            def _flush_move_batch() -> None:
-                nonlocal units, move_batch, seen_move_units
-                if not move_batch:
-                    return
-                state.current_actions = list(move_batch)
-                prev_units = units
-                units = self._process_move_actions(state, units, (), capability_speed_by_unit)
-                if units is not prev_units and not state.get_table(UNIT_TABLE).equals(units):
-                    state.update_table(UNIT_TABLE, units)
-                move_batch = []
-                seen_move_units = set()
-
-            for action in orders:
-                if isinstance(action, ActionMoveUnit):
-                    uid = str(action.unit_id)
-                    if uid in seen_move_units:
-                        _flush_move_batch()
-                    move_batch.append(action)
-                    seen_move_units.add(uid)
-                else:
-                    _flush_move_batch()
-                    state.current_actions = [action]
-                    prev_units = units
-                    units = self._process_attack_actions(state, units)
-                    if units is not prev_units and not state.get_table(UNIT_TABLE).equals(units):
-                        state.update_table(UNIT_TABLE, units)
-            _flush_move_batch()
-        finally:
-            state.current_actions = external_actions
-        units = self._update_unit_movements(state, units, state.time.total_minutes, capability_speed_by_unit)
+        units = self._process_ordered_unit_actions(
+            state, units, deployment_moves, capability_speed_by_unit
+        )
+        units = self._update_unit_movements(
+            state, units, state.time.total_minutes, capability_speed_by_unit
+        )
         self._refresh_deployment_state(state, units)
-        if not state.get_table(UNIT_TABLE).equals(units):
-            state.update_table(UNIT_TABLE, units)
+        self._publish_units_if_changed(state, units)
 
         if has_new_day and not state.time.is_paused and state.time.day % 7 == 1:
             self._update_manpower(state)
 
-        self._idle_military_key = (
-            id(state),
-            int(state.table_revisions.get(UNIT_TABLE, 0)),
-            int(state.table_revisions.get("production_orders", 0)),
-            int(state.table_revisions.get("unit_readiness_transitions", 0)),
-            int(state.table_revisions.get("unit_deployment_orders", 0)),
-            int(state.table_revisions.get("unit_movement_routes", 0)),
-            int(state.table_revisions.get("treaty_effects", 0)),
-            int(state.table_revisions.get("countries_wars", 0)),
-        )
+        self._idle_military_key = self._build_idle_military_key(state)
         self._next_military_due_minute = self._compute_next_due_minute(state, units)
 
     @staticmethod
@@ -392,7 +483,11 @@ class MilitarySystem(ISystem):
             ("unit_deployment_orders", "status", "in_transit", "arrival_at_minute"),
         ):
             tbl = state.tables.get(tbl_name)
-            if tbl is not None and not tbl.is_empty() and {status_col, due_col}.issubset(tbl.columns):
+            if (
+                tbl is not None
+                and not tbl.is_empty()
+                and {status_col, due_col}.issubset(tbl.columns)
+            ):
                 active = tbl.filter(pl.col(status_col) == active_val)
                 if not active.is_empty():
                     val = active.get_column(due_col).min()
@@ -400,7 +495,9 @@ class MilitarySystem(ISystem):
                         next_due = min(next_due, int(val))
         return next_due
 
-    def _preflight_contact_transition_interruptions(self, state: GameState, units: pl.DataFrame) -> None:
+    def _preflight_contact_transition_interruptions(
+        self, state: GameState, units: pl.DataFrame
+    ) -> None:
         self._contact_transition_preflight.process(state, units)
 
     def _valid_hostile_attack(
@@ -416,7 +513,9 @@ class MilitarySystem(ISystem):
             hostile_pairs,
         )
 
-    def _interpolate_row_geo(self, row: dict[str, Any], progress: float) -> GeoCoordinate:
+    def _interpolate_row_geo(
+        self, row: dict[str, Any], progress: float
+    ) -> GeoCoordinate:
         return self._contact_transition_preflight.interpolate_row_geo(row, progress)
 
     def _ensure_units_table(self, state: GameState) -> pl.DataFrame:
@@ -428,11 +527,18 @@ class MilitarySystem(ISystem):
         initialized = bool(state.globals.get("military_initial_units_created"))
         # Old saves lack the marker; an established game with an empty army must
         # not regenerate disbanded or destroyed starting forces on its next tick.
-        if "military_initial_units_created" not in state.globals and int(state.globals.get("tick", 0)) > 1:
+        if (
+            "military_initial_units_created" not in state.globals
+            and int(state.globals.get("tick", 0)) > 1
+        ):
             initialized = True
             state.globals["military_initial_units_created"] = True
-        if (not initialized and {"regions", "countries"}.issubset(state.tables)
-                and not state.tables["regions"].is_empty() and not state.tables["countries"].is_empty()):
+        if (
+            not initialized
+            and {"regions", "countries"}.issubset(state.tables)
+            and not state.tables["regions"].is_empty()
+            and not state.tables["countries"].is_empty()
+        ):
             units = self._create_initial_units(state)
             state.update_table(UNIT_TABLE, units)
             state.globals["military_initial_units_created"] = True
@@ -458,7 +564,10 @@ class MilitarySystem(ISystem):
             # highest-scoring home region has incomplete coordinate data.
             located_regions = regions.filter(pl.col("id").is_in(list(region_locations)))
             home_regions.update(self._home_regions_by_country(located_regions))
-        home_regions = {str(owner).strip().upper(): region_id for owner, region_id in home_regions.items()}
+        home_regions = {
+            str(owner).strip().upper(): region_id
+            for owner, region_id in home_regions.items()
+        }
         country_strengths = self._country_strengths(countries)
         country_units = self._country_initial_unit_types(countries, country_strengths)
         current_minute = state.time.total_minutes
@@ -505,6 +614,77 @@ class MilitarySystem(ISystem):
             if row["id"] is not None
         }
 
+    @staticmethod
+    def _allocate_support_staff(
+        total_personnel: int, quantities: dict[str, int]
+    ) -> dict[str, int]:
+        equipment_roles = [
+            unit_type
+            for unit_type in MILITARY_UNIT_TYPES
+            if unit_type.role not in {"infantry", "strategic_missiles"}
+            and quantities[unit_type.role] > 0
+            and unit_type.crew_factor > 0
+        ]
+        raw_staff = {
+            unit_type.role: quantities[unit_type.role] * unit_type.crew_factor
+            for unit_type in equipment_roles
+        }
+        raw_total = sum(raw_staff.values())
+        support_limit = int(round(total_personnel * 0.40))
+        support_personnel = min(support_limit, int(round(raw_total)))
+        if equipment_roles and total_personnel >= len(equipment_roles):
+            support_personnel = max(
+                support_personnel, min(support_limit, len(equipment_roles))
+            )
+
+        staff_by_role = {unit_type.role: 0 for unit_type in equipment_roles}
+        if raw_total <= 0 or support_personnel <= 0:
+            return staff_by_role
+
+        exact_shares = {
+            role: (weight / raw_total) * support_personnel
+            for role, weight in raw_staff.items()
+        }
+        staff_by_role = {role: int(value) for role, value in exact_shares.items()}
+        remainder = support_personnel - sum(staff_by_role.values())
+        role_order = {
+            item.role: index for index, item in enumerate(MILITARY_UNIT_TYPES)
+        }
+        remainder_roles = sorted(
+            exact_shares,
+            key=lambda role: (
+                exact_shares[role] - staff_by_role[role],
+                -role_order[role],
+            ),
+            reverse=True,
+        )
+        for role in remainder_roles[:remainder]:
+            staff_by_role[role] += 1
+        return staff_by_role
+
+    @classmethod
+    def _build_country_unit_types(
+        cls,
+        total_personnel: int,
+        quantities: dict[str, int],
+    ) -> tuple[tuple[str, int, int], ...]:
+        if total_personnel <= 0 or sum(quantities.values()) <= 0:
+            return ()
+        staff_by_role = cls._allocate_support_staff(total_personnel, quantities)
+        infantry_personnel = max(0, total_personnel - sum(staff_by_role.values()))
+        unit_types: list[tuple[str, int, int]] = []
+        for unit_type in MILITARY_UNIT_TYPES:
+            role = unit_type.role
+            if role == "strategic_missiles":
+                continue
+            quantity = quantities[role]
+            strength = (
+                infantry_personnel if role == "infantry" else staff_by_role.get(role, 0)
+            )
+            if strength > 0 and (quantity > 0 or role == "infantry"):
+                unit_types.append((role, strength, quantity))
+        return tuple(unit_types)
+
     def _country_initial_unit_types(
         self,
         countries: pl.DataFrame,
@@ -519,76 +699,31 @@ class MilitarySystem(ISystem):
             if country_id is None:
                 continue
             tag = str(country_id)
+            total_personnel = country_strengths.get(tag, 0)
             if has_unit_data:
-                total_personnel = country_strengths.get(tag, 0)
                 quantities = {
                     unit_type.role: max(0, int(row.get(unit_type.quantity_column) or 0))
                     for unit_type in MILITARY_UNIT_TYPES
                 }
-                if total_personnel > 0 and sum(quantities.values()) > 0:
-                    equipment_roles = [
-                        unit_type
-                        for unit_type in MILITARY_UNIT_TYPES
-                        if unit_type.role not in {"infantry", "strategic_missiles"}
-                        and quantities[unit_type.role] > 0
-                        and unit_type.crew_factor > 0
-                    ]
-                    raw_staff = {
-                        unit_type.role: quantities[unit_type.role] * unit_type.crew_factor
-                        for unit_type in equipment_roles
-                    }
-                    raw_total = sum(raw_staff.values())
-                    support_limit = int(round(total_personnel * 0.40))
-                    support_personnel = min(support_limit, int(round(raw_total)))
-                    if equipment_roles and total_personnel >= len(equipment_roles):
-                        support_personnel = max(
-                            support_personnel,
-                            min(support_limit, len(equipment_roles)),
-                        )
+                unit_types = self._build_country_unit_types(total_personnel, quantities)
+                if unit_types:
+                    result[tag] = unit_types
+                    continue
 
-                    staff_by_role = {unit_type.role: 0 for unit_type in equipment_roles}
-                    if raw_total > 0 and support_personnel > 0:
-                        exact_shares = {
-                            role: (weight / raw_total) * support_personnel
-                            for role, weight in raw_staff.items()
-                        }
-                        staff_by_role = {
-                            role: int(value)
-                            for role, value in exact_shares.items()
-                        }
-                        remainder = support_personnel - sum(staff_by_role.values())
-                        remainder_roles = sorted(
-                            exact_shares,
-                            key=lambda role: (
-                                exact_shares[role] - staff_by_role[role],
-                                -next(index for index, item in enumerate(MILITARY_UNIT_TYPES) if item.role == role),
-                            ),
-                            reverse=True,
-                        )
-                        for role in remainder_roles[:remainder]:
-                            staff_by_role[role] += 1
-
-                    infantry_personnel = max(0, total_personnel - sum(staff_by_role.values()))
-                    unit_types = []
-                    for unit_type in MILITARY_UNIT_TYPES:
-                        role = unit_type.role
-                        if role == "strategic_missiles":
-                            continue
-                        quantity = quantities[role]
-                        strength = infantry_personnel if role == "infantry" else staff_by_role.get(role, 0)
-                        if strength > 0 and (quantity > 0 or role == "infantry"):
-                            unit_types.append((role, strength, quantity))
-                    if unit_types:
-                        result[tag] = tuple(unit_types)
-                        continue
-
-            fallback_strength = country_strengths.get(tag, 0)
-            result[tag] = (("infantry", fallback_strength, fallback_strength),) if fallback_strength > 0 else ()
+            result[tag] = (
+                (("infantry", total_personnel, total_personnel),)
+                if total_personnel > 0
+                else ()
+            )
 
         return result
 
-    def _process_completed_production_orders(self, state: GameState, units: pl.DataFrame) -> pl.DataFrame:
-        return self._production_completion_service.process_completed_orders(state, units)
+    def _process_completed_production_orders(
+        self, state: GameState, units: pl.DataFrame
+    ) -> pl.DataFrame:
+        return self._production_completion_service.process_completed_orders(
+            state, units
+        )
 
     def _process_deployment_actions(self, state: GameState, units: pl.DataFrame):
         return self._deployment_service.process_actions(state, units)
@@ -599,11 +734,19 @@ class MilitarySystem(ISystem):
     def _deployment_actor_authorized(self, state, actor: str, owner: str) -> bool:
         return player_controls_country(state, actor, owner)
 
-    def _next_deployment_id(self, production_order_id: str, deployments: list[dict[str, Any]]) -> str:
-        return self._deployment_service.next_deployment_id(production_order_id, deployments)
+    def _next_deployment_id(
+        self, production_order_id: str, deployments: list[dict[str, Any]]
+    ) -> str:
+        return self._deployment_service.next_deployment_id(
+            production_order_id, deployments
+        )
 
-    def _process_build_actions(self, state: GameState, units: pl.DataFrame) -> pl.DataFrame:
-        actions_to_process = [a for a in state.current_actions if isinstance(a, ActionBuildUnit)]
+    def _process_build_actions(
+        self, state: GameState, units: pl.DataFrame
+    ) -> pl.DataFrame:
+        actions_to_process = [
+            a for a in state.current_actions if isinstance(a, ActionBuildUnit)
+        ]
         if not actions_to_process:
             return units
 
@@ -697,8 +840,14 @@ class MilitarySystem(ISystem):
             self._write_unit_order_feedback(state, feedback_rows)
         return self._units_from_rows(rows)
 
-    def _process_market_buy_actions(self, state: GameState, units: pl.DataFrame) -> pl.DataFrame:
-        actions = [action for action in state.current_actions if isinstance(action, ActionBuyMarketUnit)]
+    def _process_market_buy_actions(
+        self, state: GameState, units: pl.DataFrame
+    ) -> pl.DataFrame:
+        actions = [
+            action
+            for action in state.current_actions
+            if isinstance(action, ActionBuyMarketUnit)
+        ]
         required_tables = {"countries", "regions", "unit_market_listings"}
         if not actions or not required_tables.issubset(state.tables):
             return units
@@ -721,7 +870,9 @@ class MilitarySystem(ISystem):
             return units
         return self._units_from_rows(purchase_rows)
 
-    def _process_attack_actions(self, state: GameState, units: pl.DataFrame) -> pl.DataFrame:
+    def _process_attack_actions(
+        self, state: GameState, units: pl.DataFrame
+    ) -> pl.DataFrame:
         return self._attack_order_service.process(state, units)
 
     def _process_move_actions(
@@ -774,12 +925,16 @@ class MilitarySystem(ISystem):
 
     def _capability_speed_by_unit(self, state: GameState) -> dict[str, float]:
         table = state.tables.get("unit_capability_projections")
-        if table is None or not {"unit_id", "role", "capabilities_json"}.issubset(table.columns):
+        if table is None or not {"unit_id", "role", "capabilities_json"}.issubset(
+            table.columns
+        ):
             return {}
         factors: dict[str, float] = {}
         for row in table.to_dicts():
             profile = get_role_profile(row.get("role"), row.get("domain"))
-            baseline = self._row_float_from_mapping(profile.capabilities.get("speed"), 0.0)
+            baseline = self._row_float_from_mapping(
+                profile.capabilities.get("speed"), 0.0
+            )
             if baseline <= 0.0:
                 continue
             try:
@@ -788,7 +943,9 @@ class MilitarySystem(ISystem):
                 continue
             if not isinstance(capabilities, dict):
                 continue
-            projected = self._row_float_from_mapping(capabilities.get("speed"), baseline)
+            projected = self._row_float_from_mapping(
+                capabilities.get("speed"), baseline
+            )
             factor = projected / baseline
             if factor > 0.0 and math.isfinite(factor):
                 factors[str(row.get("unit_id") or "")] = max(0.5, min(1.5, factor))
@@ -800,7 +957,16 @@ class MilitarySystem(ISystem):
     def _has_domain_route_metadata(self, all_regions):
         return self._movement_order_policy.has_domain_metadata(all_regions)
 
-    def _domain_route_compatible(self, domain, region, final, naval_invasion, all_regions, *, metadata_available=None):
+    def _domain_route_compatible(
+        self,
+        domain,
+        region,
+        final,
+        naval_invasion,
+        all_regions,
+        *,
+        metadata_available=None,
+    ):
         return self._movement_order_policy.domain_route_compatible(
             domain,
             region,
@@ -843,10 +1009,14 @@ class MilitarySystem(ISystem):
             current_minute,
         )
 
-    def _write_unit_order_feedback(self, state: GameState, rows: list[dict[str, Any]]) -> None:
+    def _write_unit_order_feedback(
+        self, state: GameState, rows: list[dict[str, Any]]
+    ) -> None:
         self._unit_order_workflow.write_feedback(state, rows)
 
-    def _release_fortified_for_order(self, state: GameState, unit: dict[str, Any]) -> bool:
+    def _release_fortified_for_order(
+        self, state: GameState, unit: dict[str, Any]
+    ) -> bool:
         return self._unit_order_workflow.release_fortified_for_order(state, unit)
 
     def _unit_is_transitioning(self, state: GameState, unit_id: str) -> bool:
@@ -858,7 +1028,9 @@ class MilitarySystem(ISystem):
     def _queue_pending_attack(self, state: GameState, action: ActionAttackUnit) -> str:
         return self._unit_order_workflow.queue_attack(state, action)
 
-    def _attach_pending_to_transition(self, state: GameState, unit_id: str, order_id: str) -> None:
+    def _attach_pending_to_transition(
+        self, state: GameState, unit_id: str, order_id: str
+    ) -> None:
         self._unit_order_workflow.attach_pending_to_transition(state, unit_id, order_id)
 
     def _pending_schema(self) -> dict[str, pl.DataType]:
@@ -916,7 +1088,9 @@ class MilitarySystem(ISystem):
         if self._unit_movement_is_idle(units):
             return units
 
-        batched = self._try_update_uncontested_movement_batch(state, units, current_minute)
+        batched = self._try_update_uncontested_movement_batch(
+            state, units, current_minute
+        )
         if batched is not None:
             return batched
 
@@ -934,7 +1108,9 @@ class MilitarySystem(ISystem):
         if not {"is_moving", "movement_progress"}.issubset(units.columns):
             return False
         is_moving = units.get_column("is_moving").fill_null(False)
-        has_stale_progress = (units.get_column("movement_progress").fill_null(0.0) != 0.0).any()
+        has_stale_progress = (
+            units.get_column("movement_progress").fill_null(0.0) != 0.0
+        ).any()
         return not is_moving.any() and not has_stale_progress
 
     def _first_hostile_contact(
@@ -956,28 +1132,38 @@ class MilitarySystem(ISystem):
     def _unit_geo_at(self, row: dict[str, Any], current_minute: int) -> GeoCoordinate:
         return self._movement_progression.unit_geo_at(row, current_minute)
 
-    def _stop_unit_at(self, row: dict[str, Any], geo: GeoCoordinate, current_minute: int) -> None:
+    def _stop_unit_at(
+        self, row: dict[str, Any], geo: GeoCoordinate, current_minute: int
+    ) -> None:
         self._movement_progression.stop_unit_at(row, geo, current_minute)
 
     def _ensure_country_columns(self, countries: pl.DataFrame) -> pl.DataFrame:
         if "military_count" not in countries.columns:
             if "military_count" not in self._missing_columns:
-                print(f"[{self.id}] Column 'military_count' not found in 'countries'. Defaulting to 0.")
+                print(
+                    f"[{self.id}] Column 'military_count' not found in 'countries'. Defaulting to 0."
+                )
                 self._missing_columns.add("military_count")
             countries = countries.with_columns(pl.lit(0).alias("military_count"))
 
         if "money_reserves" not in countries.columns:
             if "money_reserves" not in self._missing_columns:
-                print(f"[{self.id}] Column 'money_reserves' not found in 'countries'. Defaulting to 0.")
+                print(
+                    f"[{self.id}] Column 'money_reserves' not found in 'countries'. Defaulting to 0."
+                )
                 self._missing_columns.add("money_reserves")
             countries = countries.with_columns(pl.lit(0.0).alias("money_reserves"))
 
         return countries
 
-    def _next_unit_id(self, unit_rows: list[dict[str, Any]], country_tag: str, unit_type: str) -> str:
+    def _next_unit_id(
+        self, unit_rows: list[dict[str, Any]], country_tag: str, unit_type: str
+    ) -> str:
         return self._unit_factory.next_id(unit_rows, country_tag, unit_type)
 
-    def _normalize_units_table(self, units: pl.DataFrame, state: GameState | None = None) -> pl.DataFrame:
+    def _normalize_units_table(
+        self, units: pl.DataFrame, state: GameState | None = None
+    ) -> pl.DataFrame:
         defaults: dict[str, Any] = {
             "id": "",
             "owner": "",
@@ -1031,18 +1217,31 @@ class MilitarySystem(ISystem):
         had_longitude = "longitude" in units.columns
         if "equipment_quantity" not in units.columns:
             units = units.with_columns(
-                pl.col("strength").cast(pl.Int64, strict=False).fill_null(0).alias("equipment_quantity")
+                pl.col("strength")
+                .cast(pl.Int64, strict=False)
+                .fill_null(0)
+                .alias("equipment_quantity")
             )
         for column, default_value in defaults.items():
             if column not in units.columns:
                 units = units.with_columns(pl.lit(default_value).alias(column))
 
-        if state is not None and (not had_latitude or not had_longitude) and "regions" in state.tables:
-            units = self._backfill_unit_geo_from_regions(units, state.get_table("regions"))
+        if (
+            state is not None
+            and (not had_latitude or not had_longitude)
+            and "regions" in state.tables
+        ):
+            units = self._backfill_unit_geo_from_regions(
+                units, state.get_table("regions")
+            )
 
-        return units.select([pl.col(column).cast(dtype) for column, dtype in UNIT_SCHEMA.items()])
+        return units.select(
+            [pl.col(column).cast(dtype) for column, dtype in UNIT_SCHEMA.items()]
+        )
 
-    def _backfill_unit_geo_from_regions(self, units: pl.DataFrame, regions: pl.DataFrame) -> pl.DataFrame:
+    def _backfill_unit_geo_from_regions(
+        self, units: pl.DataFrame, regions: pl.DataFrame
+    ) -> pl.DataFrame:
         locations = self._duration_policy.region_locations(regions)
         rows = []
         for row in units.to_dicts():
@@ -1088,14 +1287,18 @@ class MilitarySystem(ISystem):
             return
 
         countries = (
-            countries.drop("total_core_manpower")
-            if "total_core_manpower" in countries.columns
-            else countries
-        ).join(
-            self._manpower_by_owner,
-            left_on="id",
-            right_on="owner",
-            how="left",
-            maintain_order="left",
-        ).with_columns(pl.col("total_core_manpower").fill_null(0))
+            (
+                countries.drop("total_core_manpower")
+                if "total_core_manpower" in countries.columns
+                else countries
+            )
+            .join(
+                self._manpower_by_owner,
+                left_on="id",
+                right_on="owner",
+                how="left",
+                maintain_order="left",
+            )
+            .with_columns(pl.col("total_core_manpower").fill_null(0))
+        )
         state.update_table("countries", countries)

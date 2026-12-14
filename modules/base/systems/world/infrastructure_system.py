@@ -96,8 +96,12 @@ class InfrastructureSystem(ISystem):
 
         if (
             delta_time > 0.0
-            and not any(isinstance(e, (EventRealSecond, EventNewDay)) for e in state.events)
-            and not any(isinstance(a, tuple(self.access.handles)) for a in state.current_actions)
+            and not any(
+                isinstance(e, (EventRealSecond, EventNewDay)) for e in state.events
+            )
+            and not any(
+                isinstance(a, tuple(self.access.handles)) for a in state.current_actions
+            )
             and not state.get_table("regional_infrastructure").is_empty()
         ):
             return
@@ -106,13 +110,13 @@ class InfrastructureSystem(ISystem):
         policies = configured_category_policies(
             state.globals.get("infrastructure_category_policies")
         )
-        if self._can_refresh_read_models_without_mutable_rows(
-            state, now, policies
-        ):
+        if self._can_refresh_read_models_without_mutable_rows(state, now, policies):
             self._refresh_read_models_from_frames(state, policies)
             self._advance_projects_from_frames(state, now, policies)
             self._depreciate_profiles_from_frames(state, policies, now)
-            self._materialize_read_models_from_frames(state, state.get_table("regional_infrastructure"))
+            self._materialize_read_models_from_frames(
+                state, state.get_table("regional_infrastructure")
+            )
             state.globals["infrastructure_last_update_minute"] = now
             return
 
@@ -163,18 +167,22 @@ class InfrastructureSystem(ISystem):
 
         active_projects = [project_rows[index] for index in active_indexes]
         # A project can only complete the profile for its own region and category.
-        active_keys = pl.DataFrame(
-            [
-                {
-                    "region_id": int(project.get("region_id") or 0),
-                    "category": str(project.get("category") or ""),
-                }
-                for project in active_projects
-            ]
-        ).with_columns(
-            pl.col("region_id").cast(profiles.schema["region_id"], strict=False),
-            pl.col("category").cast(profiles.schema["category"], strict=False),
-        ).unique()
+        active_keys = (
+            pl.DataFrame(
+                [
+                    {
+                        "region_id": int(project.get("region_id") or 0),
+                        "category": str(project.get("category") or ""),
+                    }
+                    for project in active_projects
+                ]
+            )
+            .with_columns(
+                pl.col("region_id").cast(profiles.schema["region_id"], strict=False),
+                pl.col("category").cast(profiles.schema["category"], strict=False),
+            )
+            .unique()
+        )
         profile_rows = profiles.join(
             active_keys,
             on=["region_id", "category"],
@@ -223,7 +231,8 @@ class InfrastructureSystem(ISystem):
             if (
                 int(profile.get("region_id") or 0),
                 str(profile.get("category") or ""),
-            ) in completed_keys
+            )
+            in completed_keys
         ]
         if changed_profiles:
             state.update_table(
@@ -243,7 +252,9 @@ class InfrastructureSystem(ISystem):
         if regions is None or "id" not in regions.columns:
             return {}
 
-        region_ids = sorted({int(project.get("region_id") or 0) for project in projects})
+        region_ids = sorted(
+            {int(project.get("region_id") or 0) for project in projects}
+        )
         if not region_ids:
             return {}
         id_expression = pl.col("id").cast(pl.Int64, strict=False)
@@ -269,16 +280,22 @@ class InfrastructureSystem(ISystem):
             "last_source_type",
             "last_source_id",
         )
-        update_columns = [column for column in updated_columns if column in profiles.columns]
+        update_columns = [
+            column for column in updated_columns if column in profiles.columns
+        ]
         updates = pl.DataFrame(rows, infer_schema_length=None)
         for column, dtype in profiles.schema.items():
             if column in updates.columns:
                 updates = updates.with_columns(pl.col(column).cast(dtype, strict=False))
-        updates = updates.select(*key_columns, *update_columns).unique(
-            subset=list(key_columns),
-            keep="last",
-            maintain_order=True,
-        ).with_columns(pl.lit(True).alias("__project_update_exists"))
+        updates = (
+            updates.select(*key_columns, *update_columns)
+            .unique(
+                subset=list(key_columns),
+                keep="last",
+                maintain_order=True,
+            )
+            .with_columns(pl.lit(True).alias("__project_update_exists"))
+        )
         updates = updates.rename(
             {column: f"__project_{column}" for column in update_columns}
         )
@@ -295,7 +312,10 @@ class InfrastructureSystem(ISystem):
             for column in update_columns
         )
         return merged.drop(
-            ["__project_update_exists", *(f"__project_{column}" for column in update_columns)]
+            [
+                "__project_update_exists",
+                *(f"__project_{column}" for column in update_columns),
+            ]
         )
 
     def _can_refresh_read_models_without_mutable_rows(
@@ -313,11 +333,19 @@ class InfrastructureSystem(ISystem):
             or regions is None
             or projects is None
             or any(
-                isinstance(action, (ActionInvestRegionalInfrastructure, ActionCancelInfrastructureProject))
+                isinstance(
+                    action,
+                    (
+                        ActionInvestRegionalInfrastructure,
+                        ActionCancelInfrastructureProject,
+                    ),
+                )
                 for action in state.current_actions
             )
             or (impacts is not None and not impacts.is_empty())
-            or any(isinstance(event, EventRandomEventTriggered) for event in state.events)
+            or any(
+                isinstance(event, EventRandomEventTriggered) for event in state.events
+            )
             or self._has_due_random_event_effects(state, now)
         ):
             return False
@@ -372,11 +400,11 @@ class InfrastructureSystem(ISystem):
 
         coverage = {
             str(row["category"]): int(row["region_count"])
-            for row in profiles.group_by("category").agg(
-                pl.col("region_id").n_unique().alias("region_count")
-            ).iter_rows(named=True)
+            for row in profiles.group_by("category")
+            .agg(pl.col("region_id").n_unique().alias("region_count"))
+            .iter_rows(named=True)
         }
-        return coverage == {category: regions.height for category in policies}
+        return coverage == dict.fromkeys(policies, regions.height)
 
     @staticmethod
     def _policy_expression(
@@ -386,9 +414,11 @@ class InfrastructureSystem(ISystem):
     ) -> pl.Expr:
         expression = fallback
         for category, policy in policies.items():
-            expression = pl.when(pl.col("category") == category).then(
-                pl.lit(float(getattr(policy, field_name)))
-            ).otherwise(expression)
+            expression = (
+                pl.when(pl.col("category") == category)
+                .then(pl.lit(float(getattr(policy, field_name))))
+                .otherwise(expression)
+            )
         return expression
 
     @staticmethod
@@ -414,42 +444,83 @@ class InfrastructureSystem(ISystem):
             policies, "maintenance_cost_per_level_month", current_maintenance_cost
         )
         raw_level = self._finite_column("level")
-        level = pl.when(raw_level < 0.0).then(pl.lit(0.0)).when(
-            raw_level > maximum
-        ).then(maximum).otherwise(raw_level)
+        level = (
+            pl.when(raw_level < 0.0)
+            .then(pl.lit(0.0))
+            .when(raw_level > maximum)
+            .then(maximum)
+            .otherwise(raw_level)
+        )
         raw_condition = self._finite_column("condition")
-        condition = pl.when(raw_condition < 0.0).then(pl.lit(0.0)).when(
-            raw_condition > 1.0
-        ).then(pl.lit(1.0)).otherwise(raw_condition)
+        condition = (
+            pl.when(raw_condition < 0.0)
+            .then(pl.lit(0.0))
+            .when(raw_condition > 1.0)
+            .then(pl.lit(1.0))
+            .otherwise(raw_condition)
+        )
         raw_maintenance = self._finite_column("maintenance_level")
-        maintenance_level = pl.when(raw_maintenance < 0.0).then(pl.lit(0.0)).when(
-            raw_maintenance > 1.0
-        ).then(pl.lit(1.0)).otherwise(raw_maintenance)
+        maintenance_level = (
+            pl.when(raw_maintenance < 0.0)
+            .then(pl.lit(0.0))
+            .when(raw_maintenance > 1.0)
+            .then(pl.lit(1.0))
+            .otherwise(raw_maintenance)
+        )
         normalized = profiles.with_columns(
-            pl.when(known_category).then(level).otherwise(pl.col("level")).alias("level"),
-            pl.when(known_category).then(condition).otherwise(pl.col("condition")).alias("condition"),
-            pl.when(known_category).then(
+            pl.when(known_category)
+            .then(level)
+            .otherwise(pl.col("level"))
+            .alias("level"),
+            pl.when(known_category)
+            .then(condition)
+            .otherwise(pl.col("condition"))
+            .alias("condition"),
+            pl.when(known_category)
+            .then(
                 pl.when(maximum > 0.0)
                 .then((level / maximum) * condition)
                 .otherwise(0.0)
-            ).otherwise(pl.col("capacity")).alias("capacity"),
-            pl.when(known_category).then(baseline).otherwise(pl.col("baseline")).alias("baseline"),
-            pl.when(known_category).then(maximum).otherwise(pl.col("maximum")).alias("maximum"),
-            pl.when(known_category).then(maintenance_cost).otherwise(
-                pl.col("maintenance_cost_per_level_month")
-            ).alias("maintenance_cost_per_level_month"),
-            pl.when(known_category).then(maintenance_level).otherwise(
-                pl.col("maintenance_level")
-            ).alias("maintenance_level"),
-            pl.when(known_category).then(
-                pl.col("last_change_minute").cast(pl.Int64, strict=False).fill_null(0).clip(lower_bound=0)
-            ).otherwise(pl.col("last_change_minute")).alias("last_change_minute"),
-            pl.when(known_category).then(
-                pl.col("last_source_type").cast(pl.String, strict=False).fill_null("baseline")
-            ).otherwise(pl.col("last_source_type")).alias("last_source_type"),
-            pl.when(known_category).then(
-                pl.col("last_source_id").cast(pl.String, strict=False).fill_null("")
-            ).otherwise(pl.col("last_source_id")).alias("last_source_id"),
+            )
+            .otherwise(pl.col("capacity"))
+            .alias("capacity"),
+            pl.when(known_category)
+            .then(baseline)
+            .otherwise(pl.col("baseline"))
+            .alias("baseline"),
+            pl.when(known_category)
+            .then(maximum)
+            .otherwise(pl.col("maximum"))
+            .alias("maximum"),
+            pl.when(known_category)
+            .then(maintenance_cost)
+            .otherwise(pl.col("maintenance_cost_per_level_month"))
+            .alias("maintenance_cost_per_level_month"),
+            pl.when(known_category)
+            .then(maintenance_level)
+            .otherwise(pl.col("maintenance_level"))
+            .alias("maintenance_level"),
+            pl.when(known_category)
+            .then(
+                pl.col("last_change_minute")
+                .cast(pl.Int64, strict=False)
+                .fill_null(0)
+                .clip(lower_bound=0)
+            )
+            .otherwise(pl.col("last_change_minute"))
+            .alias("last_change_minute"),
+            pl.when(known_category)
+            .then(
+                pl.col("last_source_type")
+                .cast(pl.String, strict=False)
+                .fill_null("baseline")
+            )
+            .otherwise(pl.col("last_source_type"))
+            .alias("last_source_type"),
+            pl.when(known_category)
+            .then(pl.col("last_source_id").cast(pl.String, strict=False).fill_null(""))
+            .otherwise(pl.col("last_source_id"))
+            .alias("last_source_id"),
         )
         state.update_table("regional_infrastructure", normalized)
 
@@ -463,48 +534,133 @@ class InfrastructureSystem(ISystem):
         profiles = state.get_table("regional_infrastructure")
         regions = state.get_table("regions")
         countries = state.get_table("countries")
-        budget_fields = [name for name in ("budget_infra_ratio", "budget_telecom_ratio", "budget_health_ratio") if name in countries.columns]
+        budget_fields = [
+            name
+            for name in (
+                "budget_infra_ratio",
+                "budget_telecom_ratio",
+                "budget_health_ratio",
+            )
+            if name in countries.columns
+        ]
         budgets = countries.select(pl.col("id").alias("_country"), *budget_fields)
-        for name in ("budget_infra_ratio", "budget_telecom_ratio", "budget_health_ratio"):
+        for name in (
+            "budget_infra_ratio",
+            "budget_telecom_ratio",
+            "budget_health_ratio",
+        ):
             if name not in budgets.columns:
-                fallback = "budget_infra_ratio" if name == "budget_health_ratio" else None
-                budgets = budgets.with_columns((pl.col(fallback) if fallback else pl.lit(0.0)).alias(name))
+                fallback = (
+                    "budget_infra_ratio" if name == "budget_health_ratio" else None
+                )
+                budgets = budgets.with_columns(
+                    (pl.col(fallback) if fallback else pl.lit(0.0)).alias(name)
+                )
         region_inputs = regions.select(
-            pl.col("id").alias("region_id"), pl.col("owner").alias("_country"),
-            (self._finite_column("infrastructure_use") if "infrastructure_use" in regions.columns else pl.lit(0.0)).clip(0.0, 2.0).alias("_use"),
+            pl.col("id").alias("region_id"),
+            pl.col("owner").alias("_country"),
+            (
+                self._finite_column("infrastructure_use")
+                if "infrastructure_use" in regions.columns
+                else pl.lit(0.0)
+            )
+            .clip(0.0, 2.0)
+            .alias("_use"),
         ).join(budgets, on="_country", how="left")
         occupations = state.tables.get("occupations")
         occupied = []
-        if occupations is not None and not occupations.is_empty() and "region_id" in occupations.columns:
+        if (
+            occupations is not None
+            and not occupations.is_empty()
+            and "region_id" in occupations.columns
+        ):
             if "occupation_status" in occupations.columns:
                 occupations = occupations.filter(
-                    pl.col("occupation_status").cast(pl.Utf8, strict=False).fill_null("").str.to_lowercase().is_in(["", "active"])
+                    pl.col("occupation_status")
+                    .cast(pl.Utf8, strict=False)
+                    .fill_null("")
+                    .str.to_lowercase()
+                    .is_in(["", "active"])
                 )
-            occupied = occupations.get_column("region_id").cast(pl.Int64, strict=False).fill_null(0).to_list()
-        wear = max(0.0, min(2.0, self._finite(state.globals.get("infrastructure_occupation_use_multiplier", 0.5))))
-        work = profiles.join(region_inputs, on="region_id", how="left", maintain_order="left")
-        maintenance = pl.when(pl.col("category") == "telecom").then(
-            self._finite_column("budget_telecom_ratio")
-        ).when(pl.col("category") == "utilities").then(
-            self._finite_column("budget_health_ratio")
-        ).otherwise(self._finite_column("budget_infra_ratio")).clip(0.0, 1.0)
-        use = (pl.col("_use").fill_null(0.0) + pl.when(pl.col("region_id").is_in(occupied)).then(wear).otherwise(0.0)).clip(0.0, 2.0)
-        rate = self._policy_expression(policies, "annual_depreciation", pl.lit(0.0)).clip(0.0, 1.0)
+            occupied = (
+                occupations.get_column("region_id")
+                .cast(pl.Int64, strict=False)
+                .fill_null(0)
+                .to_list()
+            )
+        wear = max(
+            0.0,
+            min(
+                2.0,
+                self._finite(
+                    state.globals.get("infrastructure_occupation_use_multiplier", 0.5)
+                ),
+            ),
+        )
+        work = profiles.join(
+            region_inputs, on="region_id", how="left", maintain_order="left"
+        )
+        maintenance = (
+            pl.when(pl.col("category") == "telecom")
+            .then(self._finite_column("budget_telecom_ratio"))
+            .when(pl.col("category") == "utilities")
+            .then(self._finite_column("budget_health_ratio"))
+            .otherwise(self._finite_column("budget_infra_ratio"))
+            .clip(0.0, 1.0)
+        )
+        use = (
+            pl.col("_use").fill_null(0.0)
+            + pl.when(pl.col("region_id").is_in(occupied)).then(wear).otherwise(0.0)
+        ).clip(0.0, 2.0)
+        rate = self._policy_expression(
+            policies, "annual_depreciation", pl.lit(0.0)
+        ).clip(0.0, 1.0)
         known = pl.col("category").is_in(list(policies))
         work = work.with_columns(
-            pl.when(known).then(maintenance).otherwise(pl.col("maintenance_level")).alias("maintenance_level"),
-            (pl.col("condition") - rate * (elapsed / MINUTES_PER_YEAR) * (1.0 + use) * (1.0 - maintenance)).clip(lower_bound=0.0).alias("_condition"),
+            pl.when(known)
+            .then(maintenance)
+            .otherwise(pl.col("maintenance_level"))
+            .alias("maintenance_level"),
+            (
+                pl.col("condition")
+                - rate
+                * (elapsed / MINUTES_PER_YEAR)
+                * (1.0 + use)
+                * (1.0 - maintenance)
+            )
+            .clip(lower_bound=0.0)
+            .alias("_condition"),
         )
         changed = known & (pl.col("_condition") != pl.col("condition"))
-        work = work.with_columns(
-            pl.when(changed).then(now).otherwise(pl.col("last_change_minute")).alias("last_change_minute"),
-            pl.when(changed).then(pl.lit("depreciation")).otherwise(pl.col("last_source_type")).alias("last_source_type"),
-            pl.when(changed).then(pl.lit(f"game-minute:{now}")).otherwise(pl.col("last_source_id")).alias("last_source_id"),
-            pl.when(changed).then(pl.col("_condition")).otherwise(pl.col("condition")).alias("condition"),
-        ).with_columns(
-            pl.when(known & (pl.col("maximum") > 0.0)).then((pl.col("level") / pl.col("maximum")) * pl.col("condition"))
-            .when(known).then(0.0).otherwise(pl.col("capacity")).alias("capacity")
-        ).select(profiles.columns)
+        work = (
+            work.with_columns(
+                pl.when(changed)
+                .then(now)
+                .otherwise(pl.col("last_change_minute"))
+                .alias("last_change_minute"),
+                pl.when(changed)
+                .then(pl.lit("depreciation"))
+                .otherwise(pl.col("last_source_type"))
+                .alias("last_source_type"),
+                pl.when(changed)
+                .then(pl.lit(f"game-minute:{now}"))
+                .otherwise(pl.col("last_source_id"))
+                .alias("last_source_id"),
+                pl.when(changed)
+                .then(pl.col("_condition"))
+                .otherwise(pl.col("condition"))
+                .alias("condition"),
+            )
+            .with_columns(
+                pl.when(known & (pl.col("maximum") > 0.0))
+                .then((pl.col("level") / pl.col("maximum")) * pl.col("condition"))
+                .when(known)
+                .then(0.0)
+                .otherwise(pl.col("capacity"))
+                .alias("capacity")
+            )
+            .select(profiles.columns)
+        )
         # Ordinary elapsed-time updates must not materialize every profile and
         # wide regional row in Python; project/damage ticks retain the row path.
         state.update_table("regional_infrastructure", work)
@@ -516,24 +672,41 @@ class InfrastructureSystem(ISystem):
     ) -> None:
         regions = state.get_table("regions")
         category = pl.col("category")
-        profile_projection = profiles.group_by("region_id").agg(
-            pl.col("condition").mean().alias("infrastructure_health"),
-            pl.col("capacity").filter(category == "transport").first().alias("_transport"),
-            pl.col("capacity").filter(category == "utilities").first().alias("_utilities"),
-            pl.col("capacity").filter(category == "industrial").first().alias("_industrial"),
-            pl.col("capacity").filter(category == "telecom").first().alias("_telecom"),
-        ).with_columns(
-            pl.col("region_id").cast(regions.schema["id"], strict=False).alias("id")
-        ).select(
-            "id",
-            pl.col("_transport").fill_null(0.0).alias("transport_access"),
-            pl.col("_utilities").fill_null(0.0).alias("utilities_capacity"),
-            pl.col("_industrial").fill_null(0.0).alias("industrial_access"),
-            pl.col("_telecom").fill_null(0.0).alias("telecom_capacity"),
-            pl.col("_transport").fill_null(0.0).alias("infrastructure"),
-            pl.col("infrastructure_health").fill_null(0.0),
-            pl.col("_telecom").fill_null(0.0).alias("communications"),
-            pl.col("_utilities").fill_null(0.0).alias("health_capacity"),
+        profile_projection = (
+            profiles.group_by("region_id")
+            .agg(
+                pl.col("condition").mean().alias("infrastructure_health"),
+                pl.col("capacity")
+                .filter(category == "transport")
+                .first()
+                .alias("_transport"),
+                pl.col("capacity")
+                .filter(category == "utilities")
+                .first()
+                .alias("_utilities"),
+                pl.col("capacity")
+                .filter(category == "industrial")
+                .first()
+                .alias("_industrial"),
+                pl.col("capacity")
+                .filter(category == "telecom")
+                .first()
+                .alias("_telecom"),
+            )
+            .with_columns(
+                pl.col("region_id").cast(regions.schema["id"], strict=False).alias("id")
+            )
+            .select(
+                "id",
+                pl.col("_transport").fill_null(0.0).alias("transport_access"),
+                pl.col("_utilities").fill_null(0.0).alias("utilities_capacity"),
+                pl.col("_industrial").fill_null(0.0).alias("industrial_access"),
+                pl.col("_telecom").fill_null(0.0).alias("telecom_capacity"),
+                pl.col("_transport").fill_null(0.0).alias("infrastructure"),
+                pl.col("infrastructure_health").fill_null(0.0),
+                pl.col("_telecom").fill_null(0.0).alias("communications"),
+                pl.col("_utilities").fill_null(0.0).alias("health_capacity"),
+            )
         )
         dirty_region_ids = self._changed_row_ids(
             regions, profile_projection, "id", REGION_OUTPUT_COLUMNS
@@ -545,39 +718,61 @@ class InfrastructureSystem(ISystem):
             updated_regions = regions
             for column in REGION_OUTPUT_COLUMNS:
                 if column not in updated_regions.columns:
-                    updated_regions = updated_regions.with_columns(pl.lit(0.0).alias(column))
-            updated_regions = updated_regions.join(
-                changed_projection, on="id", how="left", maintain_order="left"
-            ).with_columns(
-                pl.when(pl.col(f"_new_{column}").is_not_null())
-                .then(pl.col(f"_new_{column}"))
-                .otherwise(pl.col(column))
-                .alias(column)
-                for column in REGION_OUTPUT_COLUMNS
-            ).drop([f"_new_{column}" for column in REGION_OUTPUT_COLUMNS])
+                    updated_regions = updated_regions.with_columns(
+                        pl.lit(0.0).alias(column)
+                    )
+            updated_regions = (
+                updated_regions.join(
+                    changed_projection, on="id", how="left", maintain_order="left"
+                )
+                .with_columns(
+                    pl.when(pl.col(f"_new_{column}").is_not_null())
+                    .then(pl.col(f"_new_{column}"))
+                    .otherwise(pl.col(column))
+                    .alias(column)
+                    for column in REGION_OUTPUT_COLUMNS
+                )
+                .drop([f"_new_{column}" for column in REGION_OUTPUT_COLUMNS])
+            )
             state.update_table("regions", updated_regions)
 
         countries = state.get_table("countries")
         if countries.is_empty() or "id" not in countries.columns:
             return
         region_columns = [
-            pl.col("id").cast(profiles.schema["region_id"], strict=False).alias("region_id"),
-            pl.col("owner").cast(pl.String, strict=False).str.strip_chars().str.to_uppercase().alias("_owner"),
+            pl.col("id")
+            .cast(profiles.schema["region_id"], strict=False)
+            .alias("region_id"),
+            pl.col("owner")
+            .cast(pl.String, strict=False)
+            .str.strip_chars()
+            .str.to_uppercase()
+            .alias("_owner"),
         ]
-        region_columns.append(self._regional_weight_expression(regions).alias("_weight"))
+        region_columns.append(
+            self._regional_weight_expression(regions).alias("_weight")
+        )
         regional_weights = regions.select(region_columns)
-        weighted = profiles.select("region_id", "category", "capacity").join(
-            regional_weights, on="region_id", how="inner"
-        ).filter((pl.col("_owner") != "") & (pl.col("_weight") > 0.0))
+        weighted = (
+            profiles.select("region_id", "category", "capacity")
+            .join(regional_weights, on="region_id", how="inner")
+            .filter((pl.col("_owner") != "") & (pl.col("_weight") > 0.0))
+        )
         weighted_sums = []
         for name in ("transport", "telecom", "utilities", "industrial"):
             is_category = pl.col("category") == name
             weighted_sums.extend(
                 [
-                    pl.when(is_category).then(pl.col("capacity") * pl.col("_weight"))
-                    .otherwise(0.0).sum().alias(f"_{name}_weighted"),
-                    pl.when(is_category).then(pl.col("_weight"))
-                    .otherwise(0.0).sum().alias(f"_{name}_weight"),
+                    pl.when(is_category)
+                    .then(pl.col("capacity") * pl.col("_weight"))
+                    .otherwise(0.0)
+                    .sum()
+                    .alias(f"_{name}_weighted"),
+                    pl.when(is_category)
+                    .then(pl.col("_weight"))
+                    .otherwise(0.0)
+                    .sum()
+                    .alias(f"_{name}_weight"),
                 ]
             )
         aggregates = weighted.group_by("_owner").agg(weighted_sums)
@@ -593,41 +788,60 @@ class InfrastructureSystem(ISystem):
             aggregate_columns.append(
                 pl.when(denominator > 0.0)
                 .then(pl.col(f"_{category_name}_weighted") / denominator)
-                .otherwise(0.0).alias(output_name)
+                .otherwise(0.0)
+                .alias(output_name)
             )
-        aggregates = aggregates.select(aggregate_columns).rename({"_owner": "_infra_owner"})
+        aggregates = aggregates.select(aggregate_columns).rename(
+            {"_owner": "_infra_owner"}
+        )
         index_columns = list(names.values())
         country_base = countries.drop(
             [column for column in index_columns if column in countries.columns]
         ).with_columns(
-            pl.col("id").cast(pl.String, strict=False).str.strip_chars().str.to_uppercase().alias("_infra_owner")
+            pl.col("id")
+            .cast(pl.String, strict=False)
+            .str.strip_chars()
+            .str.to_uppercase()
+            .alias("_infra_owner")
         )
-        country_projection = country_base.join(
-            aggregates, on="_infra_owner", how="left", maintain_order="left"
-        ).with_columns(
-            pl.col(column).fill_null(0.0).clip(0.0, 1.0).alias(column)
-            for column in index_columns
-        ).drop("_infra_owner")
+        country_projection = (
+            country_base.join(
+                aggregates, on="_infra_owner", how="left", maintain_order="left"
+            )
+            .with_columns(
+                pl.col(column).fill_null(0.0).clip(0.0, 1.0).alias(column)
+                for column in index_columns
+            )
+            .drop("_infra_owner")
+        )
         dirty_country_ids = self._changed_row_ids(
             countries, country_projection, "id", index_columns
         )
         if not dirty_country_ids.is_empty():
-            changed_aggregates = country_projection.select("id", *index_columns).join(
-                dirty_country_ids, on="id", how="semi"
-            ).rename({column: f"_new_{column}" for column in index_columns})
+            changed_aggregates = (
+                country_projection.select("id", *index_columns)
+                .join(dirty_country_ids, on="id", how="semi")
+                .rename({column: f"_new_{column}" for column in index_columns})
+            )
             updated_countries = countries
             for column in index_columns:
                 if column not in updated_countries.columns:
-                    updated_countries = updated_countries.with_columns(pl.lit(0.0).alias(column))
-            updated_countries = updated_countries.join(
-                changed_aggregates, on="id", how="left", maintain_order="left"
-            ).with_columns(
-                pl.when(pl.col(f"_new_{column}").is_not_null())
-                .then(pl.col(f"_new_{column}"))
-                .otherwise(pl.col(column))
-                .alias(column)
-                for column in index_columns
-            ).drop([f"_new_{column}" for column in index_columns])
+                    updated_countries = updated_countries.with_columns(
+                        pl.lit(0.0).alias(column)
+                    )
+            updated_countries = (
+                updated_countries.join(
+                    changed_aggregates, on="id", how="left", maintain_order="left"
+                )
+                .with_columns(
+                    pl.when(pl.col(f"_new_{column}").is_not_null())
+                    .then(pl.col(f"_new_{column}"))
+                    .otherwise(pl.col(column))
+                    .alias(column)
+                    for column in index_columns
+                )
+                .drop([f"_new_{column}" for column in index_columns])
+            )
             state.update_table("countries", updated_countries)
 
     @staticmethod
@@ -648,7 +862,10 @@ class InfrastructureSystem(ISystem):
             for column in value_columns
         ]
         new_values = [
-            pl.col(column).cast(pl.Float64, strict=False).fill_null(0.0).alias(f"_new_{column}")
+            pl.col(column)
+            .cast(pl.Float64, strict=False)
+            .fill_null(0.0)
+            .alias(f"_new_{column}")
             for column in value_columns
         ]
         comparison = current.select(pl.col(id_column), *old_values).join(
@@ -658,14 +875,12 @@ class InfrastructureSystem(ISystem):
         )
         differences = [
             (~pl.col(f"_old_{column}").is_finite())
-            | (
-                pl.col(f"_old_{column}") - pl.col(f"_new_{column}")
-            ).abs().gt(1e-9)
+            | (pl.col(f"_old_{column}") - pl.col(f"_new_{column}")).abs().gt(1e-9)
             for column in value_columns
         ]
-        return comparison.filter(
-            pl.any_horizontal(differences).fill_null(True)
-        ).select(id_column)
+        return comparison.filter(pl.any_horizontal(differences).fill_null(True)).select(
+            id_column
+        )
 
     def _seed_profiles(
         self,
@@ -716,7 +931,9 @@ class InfrastructureSystem(ISystem):
         policies: dict[str, InfrastructureCategoryPolicy],
         regions_by_id: dict[int, dict[str, Any]] | None = None,
     ) -> bool:
-        regions = regions_by_id if regions_by_id is not None else self._region_rows(state)
+        regions = (
+            regions_by_id if regions_by_id is not None else self._region_rows(state)
+        )
         profiles_by_key = {
             (int(row.get("region_id") or 0), str(row.get("category") or "")): row
             for row in profiles
@@ -761,16 +978,12 @@ class InfrastructureSystem(ISystem):
                 continue
             self._complete_project(profile, project)
             if str(project.get("project_type") or "upgrade") == "repair":
-                capacity = self._finite(profile.get("capacity"))
-                for record in damage_records:
-                    if (
-                        int(record.get("region_id") or 0) == region_id
-                        and str(record.get("category") or "") == str(project.get("category") or "")
-                        and capacity >= self._finite(record.get("restoration_ceiling")) - 1e-9
-                    ):
-                        if record.get("recovered") is not True:
-                            record["recovered"] = True
-                            damage_records_changed = True
+                damage_records_changed = (
+                    self._mark_recovered_damage_records(
+                        project, profile, region_id, damage_records
+                    )
+                    or damage_records_changed
+                )
             project.update(
                 status="completed",
                 progress=1.0,
@@ -779,6 +992,27 @@ class InfrastructureSystem(ISystem):
                 reason="Construction completed.",
             )
         return damage_records_changed
+
+    def _mark_recovered_damage_records(
+        self,
+        project: dict[str, Any],
+        profile: dict[str, Any],
+        region_id: int,
+        damage_records: list[dict[str, Any]],
+    ) -> bool:
+        capacity = self._finite(profile.get("capacity"))
+        category = str(project.get("category") or "")
+        changed = False
+        for record in damage_records:
+            if (
+                int(record.get("region_id") or 0) == region_id
+                and str(record.get("category") or "") == category
+                and capacity >= self._finite(record.get("restoration_ceiling")) - 1e-9
+                and record.get("recovered") is not True
+            ):
+                record["recovered"] = True
+                changed = True
+        return changed
 
     @staticmethod
     def _project_progress_after_update(project: dict[str, Any], now: int) -> float:
@@ -803,8 +1037,12 @@ class InfrastructureSystem(ISystem):
             if policy is None:
                 continue
             maximum = policy.maximum
-            level = max(0.0, min(maximum, InfrastructureSystem._finite(profile.get("level"))))
-            condition = max(0.0, min(1.0, InfrastructureSystem._finite(profile.get("condition"))))
+            level = max(
+                0.0, min(maximum, InfrastructureSystem._finite(profile.get("level")))
+            )
+            condition = max(
+                0.0, min(1.0, InfrastructureSystem._finite(profile.get("condition")))
+            )
             profile.update(
                 level=level,
                 condition=condition,
@@ -812,7 +1050,13 @@ class InfrastructureSystem(ISystem):
                 baseline=policy.baseline,
                 maximum=maximum,
                 maintenance_cost_per_level_month=policy.maintenance_cost_per_level_month,
-                maintenance_level=max(0.0, min(1.0, InfrastructureSystem._finite(profile.get("maintenance_level")))),
+                maintenance_level=max(
+                    0.0,
+                    min(
+                        1.0,
+                        InfrastructureSystem._finite(profile.get("maintenance_level")),
+                    ),
+                ),
                 last_change_minute=max(0, int(profile.get("last_change_minute") or 0)),
                 last_source_type=str(profile.get("last_source_type") or "baseline"),
                 last_source_id=str(profile.get("last_source_id") or ""),
@@ -838,7 +1082,10 @@ class InfrastructureSystem(ISystem):
         else:
             profile["level"] = min(
                 maximum,
-                max(float(profile.get("level") or 0.0), float(project.get("target_level") or 0.0)),
+                max(
+                    float(profile.get("level") or 0.0),
+                    float(project.get("target_level") or 0.0),
+                ),
             )
         profile["capacity"] = calculate_infrastructure_capacity(
             profile.get("level", 0.0), profile.get("condition", 1.0), maximum
@@ -901,13 +1148,23 @@ class InfrastructureSystem(ISystem):
         country = countries.get(country_id)
         policy = policies.get(category)
         if profile is None or region is None or country is None or policy is None:
-            self._reject(state, action, "The selected country, region, or category is unavailable.")
+            self._reject(
+                state,
+                action,
+                "The selected country, region, or category is unavailable.",
+            )
             return
         if not player_controls_country(state, action.player_id, country_id):
-            self._reject(state, action, "The player cannot control the funding country.")
+            self._reject(
+                state, action, "The player cannot control the funding country."
+            )
             return
         if self._tag(region.get("owner")) != country_id:
-            self._reject(state, action, "Only the current regional owner may fund a domestic project.")
+            self._reject(
+                state,
+                action,
+                "Only the current regional owner may fund a domestic project.",
+            )
             return
         if any(
             int(project.get("region_id") or 0) == region_id
@@ -915,56 +1172,51 @@ class InfrastructureSystem(ISystem):
             and str(project.get("status") or "") in ACTIVE_PROJECT_STATUSES
             for project in projects
         ):
-            self._reject(state, action, "An active project already targets this regional category.")
+            self._reject(
+                state,
+                action,
+                "An active project already targets this regional category.",
+            )
             return
 
         try:
             target = float(action.target_level)
-            current_level = float(profile.get("level") or 0.0)
-            current_capacity = float(profile.get("capacity") or 0.0)
-            maximum = min(policy.maximum, float(profile.get("maximum") or policy.maximum))
-            region_scale = self._regional_scale(region)
-            if target > current_level:
-                if target > maximum:
-                    raise ValueError("Target level exceeds the stored regional category maximum.")
-                project_type = "upgrade"
-                start_level = current_level
-                quote = quote_infrastructure_cost(
-                    category, current_level, target, regional_scale=region_scale, policies=policies
+            project_type, start_level, quote, duration, restoration_ceiling = (
+                self._quote_investment(
+                    state,
+                    region_id,
+                    category,
+                    target,
+                    profile,
+                    region,
+                    policy,
+                    policies,
                 )
-                duration = quote_infrastructure_duration(
-                    category, current_level, target, regional_scale=region_scale, policies=policies
-                )
-                restoration_ceiling = 0.0
-            else:
-                project_type = "repair"
-                ceiling = self._restoration_ceiling(
-                    state, region_id, category, current_capacity, current_level, maximum
-                )
-                if not current_capacity < target <= min(ceiling, current_level / maximum):
-                    raise ValueError("Repair target must exceed damaged capacity without crossing its restoration ceiling.")
-                start_level = current_capacity
-                quote = quote_infrastructure_cost(
-                    category, current_capacity, target, regional_scale=region_scale, policies=policies
-                )
-                duration = quote_infrastructure_duration(
-                    category, current_capacity, target, regional_scale=region_scale, policies=policies
-                )
-                restoration_ceiling = ceiling
+            )
         except (TypeError, ValueError, OverflowError) as exc:
             self._reject(state, action, str(exc) or "The target level is invalid.")
             return
 
         budget_ratio = self._budget_ratio(country, category)
         if budget_ratio <= 0.0:
-            self._reject(state, action, "The country has no eligible infrastructure budget allocation.")
+            self._reject(
+                state,
+                action,
+                "The country has no eligible infrastructure budget allocation.",
+            )
             return
         reserves = self._finite(country.get("money_reserves"))
         if quote <= 0.0 or reserves < quote:
-            self._reject(state, action, "The country has insufficient available treasury reserves.")
+            self._reject(
+                state,
+                action,
+                "The country has insufficient available treasury reserves.",
+            )
             return
 
-        project_id = self._next_project_id(projects, country_id, region_id, category, now)
+        project_id = self._next_project_id(
+            projects, country_id, region_id, category, now
+        )
         country["money_reserves"] = reserves - quote
         projects.append(
             {
@@ -990,6 +1242,65 @@ class InfrastructureSystem(ISystem):
         )
         self._record_result(state, action, "applied", "Project funded and scheduled.")
 
+    def _quote_investment(
+        self,
+        state: GameState,
+        region_id: int,
+        category: str,
+        target: float,
+        profile: dict[str, Any],
+        region: dict[str, Any],
+        policy: InfrastructureCategoryPolicy,
+        policies: dict[str, InfrastructureCategoryPolicy],
+    ) -> tuple[str, float, float, int, float]:
+        current_level = float(profile.get("level") or 0.0)
+        current_capacity = float(profile.get("capacity") or 0.0)
+        maximum = min(policy.maximum, float(profile.get("maximum") or policy.maximum))
+        region_scale = self._regional_scale(region)
+        if target > current_level:
+            if target > maximum:
+                raise ValueError(
+                    "Target level exceeds the stored regional category maximum."
+                )
+            quote = quote_infrastructure_cost(
+                category,
+                current_level,
+                target,
+                regional_scale=region_scale,
+                policies=policies,
+            )
+            duration = quote_infrastructure_duration(
+                category,
+                current_level,
+                target,
+                regional_scale=region_scale,
+                policies=policies,
+            )
+            return "upgrade", current_level, quote, duration, 0.0
+
+        ceiling = self._restoration_ceiling(
+            state, region_id, category, current_capacity, current_level, maximum
+        )
+        if not current_capacity < target <= min(ceiling, current_level / maximum):
+            raise ValueError(
+                "Repair target must exceed damaged capacity without crossing its restoration ceiling."
+            )
+        quote = quote_infrastructure_cost(
+            category,
+            current_capacity,
+            target,
+            regional_scale=region_scale,
+            policies=policies,
+        )
+        duration = quote_infrastructure_duration(
+            category,
+            current_capacity,
+            target,
+            regional_scale=region_scale,
+            policies=policies,
+        )
+        return "repair", current_capacity, quote, duration, ceiling
+
     def _cancel(
         self,
         state: GameState,
@@ -999,21 +1310,36 @@ class InfrastructureSystem(ISystem):
         now: int,
     ) -> None:
         project = next(
-            (row for row in projects if str(row.get("id") or "") == str(action.project_id)),
+            (
+                row
+                for row in projects
+                if str(row.get("id") or "") == str(action.project_id)
+            ),
             None,
         )
-        if project is None or str(project.get("status") or "") not in ACTIVE_PROJECT_STATUSES:
-            self._reject(state, action, "The infrastructure project is missing or no longer cancellable.")
+        if (
+            project is None
+            or str(project.get("status") or "") not in ACTIVE_PROJECT_STATUSES
+        ):
+            self._reject(
+                state,
+                action,
+                "The infrastructure project is missing or no longer cancellable.",
+            )
             return
         if str(project.get("player_id") or "") != str(action.player_id):
-            self._reject(state, action, "Only the player who owns the project may cancel it.")
+            self._reject(
+                state, action, "Only the player who owns the project may cancel it."
+            )
             return
 
         progress = max(0.0, min(1.0, self._finite(project.get("progress"))))
         refund = max(0.0, self._finite(project.get("cost_total")) * (1.0 - progress))
         country = countries.get(self._tag(project.get("country_id")))
         if country is not None:
-            country["money_reserves"] = self._finite(country.get("money_reserves")) + refund
+            country["money_reserves"] = (
+                self._finite(country.get("money_reserves")) + refund
+            )
         project.update(
             status="cancelled",
             updated_at_minute=now,
@@ -1034,101 +1360,187 @@ class InfrastructureSystem(ISystem):
             for row in profiles
         }
         existing_ids = {str(row.get("id") or "") for row in damage_records}
-        sources: list[tuple[str, str, int, str, float]] = []
-        effect_id_by_source: dict[str, str] = {}
         consumed_effect_ids: set[str] = set()
-        impacts = state.tables.get("strategic_impacts")
-        if impacts is not None:
-            for impact in impacts.iter_rows(named=True):
-                region_id = int(impact.get("region_id") or 0)
-                source_id = str(impact.get("id") or "")
-                severity = max(0.0, min(1.0, self._finite(impact.get("severity"))))
-                impact_category = str(impact.get("category") or "")
-                target_category = {
-                    "infrastructure": "transport",
-                    "communications": "telecom",
-                    "collateral_infrastructure": "transport",
-                }.get(impact_category)
-                target_categories = {target_category} if target_category else set()
-                target_categories.update(
-                    category
-                    for category, policy in policies.items()
-                    if impact_category in policy.damage_response
-                    or "strategic" in policy.damage_response
-                )
-                for category in sorted(target_categories):
-                    policy = policies.get(category)
-                    if policy is None:
-                        continue
-                    response_factor = policy.damage_response.get(
-                        impact_category,
-                        policy.damage_response.get("strategic", 1.0),
-                    )
-                    sources.append(
-                        (source_id, "strategic", region_id, category, severity * response_factor)
-                    )
 
-        event_effects = state.tables.get("random_event_effects")
-        typed_event_ids: set[str] = set()
-        mitigation_rows: list[dict[str, Any]] = []
-        if event_effects is not None and not event_effects.is_empty():
-            infrastructure_effects = event_effects.filter(
-                pl.col("category").is_in(list(EVENT_INFRASTRUCTURE_CATEGORIES))
+        sources = self._collect_strategic_damage_sources(state, policies)
+        (
+            effect_sources,
+            effect_id_by_source,
+            typed_event_ids,
+            mitigation_rows,
+        ) = self._collect_random_event_effect_damage(state, now, policies)
+        sources.extend(effect_sources)
+        sources.extend(
+            self._collect_untyped_event_damage_sources(state, typed_event_ids, policies)
+        )
+
+        # Stable order keeps attributed stacking reproducible across save/load and replay.
+        sources.sort(key=lambda item: (item[0], item[2], item[3], item[1]))
+        self._apply_damage_sources(
+            sources,
+            profile_by_key,
+            damage_records,
+            existing_ids,
+            effect_id_by_source,
+            consumed_effect_ids,
+            now,
+        )
+        self._apply_event_mitigations(
+            mitigation_rows, damage_records, profile_by_key, consumed_effect_ids, now
+        )
+        self._mark_consumed_event_effects(
+            state, state.tables.get("random_event_effects"), consumed_effect_ids, now
+        )
+        damage_records.sort(key=lambda row: str(row.get("id") or ""))
+        return profiles, damage_records
+
+    def _collect_strategic_damage_sources(
+        self,
+        state: GameState,
+        policies: dict[str, InfrastructureCategoryPolicy],
+    ) -> list[tuple[str, str, int, str, float]]:
+        impacts = state.tables.get("strategic_impacts")
+        if impacts is None:
+            return []
+        sources: list[tuple[str, str, int, str, float]] = []
+        default_targets = {
+            "infrastructure": "transport",
+            "communications": "telecom",
+            "collateral_infrastructure": "transport",
+        }
+        for impact in impacts.iter_rows(named=True):
+            region_id = int(impact.get("region_id") or 0)
+            source_id = str(impact.get("id") or "")
+            severity = max(0.0, min(1.0, self._finite(impact.get("severity"))))
+            impact_category = str(impact.get("category") or "")
+            target_category = default_targets.get(impact_category)
+            target_categories = {target_category} if target_category else set()
+            target_categories.update(
+                category
+                for category, policy in policies.items()
+                if impact_category in policy.damage_response
+                or "strategic" in policy.damage_response
             )
-            typed_event_ids = {
-                str(value)
-                for value in infrastructure_effects.get_column("event_id").to_list()
-                if value
-            }
-            instances = state.tables.get("random_event_instances")
-            event_types = {}
-            if instances is not None and not instances.is_empty():
-                event_types = {
-                    str(row["id"]): str(row["event_type"])
-                    for row in instances.select("id", "event_type").iter_rows(named=True)
-                }
-            due_effects = infrastructure_effects.filter(
-                (pl.col("subject_type") == "region")
-                & (pl.col("status") == "pending")
-                & (pl.col("starts_at_minute") <= now)
-                & (pl.col("expires_at_minute") > now)
-            )
-            for effect in due_effects.iter_rows(named=True):
-                event_id = str(effect.get("event_id") or "")
-                category = EVENT_INFRASTRUCTURE_CATEGORIES.get(str(effect.get("category") or ""))
-                if not event_id or category is None:
-                    continue
-                region_id = self._integer(effect.get("subject_id"), 0)
+            for category in sorted(target_categories):
                 policy = policies.get(category)
                 if policy is None:
                     continue
-                event_type = event_types.get(event_id, "")
                 response_factor = policy.damage_response.get(
-                    event_type,
-                    policy.damage_response.get("disaster", 1.0),
+                    impact_category,
+                    policy.damage_response.get("strategic", 1.0),
                 )
-                severity = max(
-                    0.0,
-                    min(1.0, self._finite(effect.get("magnitude")) * response_factor),
+                sources.append(
+                    (
+                        source_id,
+                        "strategic",
+                        region_id,
+                        category,
+                        severity * response_factor,
+                    )
                 )
-                stable_id = f"disaster:{event_id}:{region_id}:{category}"
-                effect_id_by_source[stable_id] = str(effect["id"])
-                sources.append((event_id, "disaster", region_id, category, severity))
-            mitigation_rows = infrastructure_effects.filter(
-                pl.col("mitigation_pending")
-                & pl.col("status").is_in(["pending", "active"])
-            ).to_dicts()
+        return sources
 
+    def _collect_random_event_effect_damage(
+        self,
+        state: GameState,
+        now: int,
+        policies: dict[str, InfrastructureCategoryPolicy],
+    ) -> tuple[
+        list[tuple[str, str, int, str, float]],
+        dict[str, str],
+        set[str],
+        list[dict[str, Any]],
+    ]:
+        event_effects = state.tables.get("random_event_effects")
+        if event_effects is None or event_effects.is_empty():
+            return [], {}, set(), []
+
+        infrastructure_effects = event_effects.filter(
+            pl.col("category").is_in(list(EVENT_INFRASTRUCTURE_CATEGORIES))
+        )
+        typed_event_ids = {
+            str(value)
+            for value in infrastructure_effects.get_column("event_id").to_list()
+            if value
+        }
+        instances = state.tables.get("random_event_instances")
+        event_types = (
+            {
+                str(row["id"]): str(row["event_type"])
+                for row in instances.select("id", "event_type").iter_rows(named=True)
+            }
+            if instances is not None and not instances.is_empty()
+            else {}
+        )
+        due_effects = infrastructure_effects.filter(
+            (pl.col("subject_type") == "region")
+            & (pl.col("status") == "pending")
+            & (pl.col("starts_at_minute") <= now)
+            & (pl.col("expires_at_minute") > now)
+        )
+        sources: list[tuple[str, str, int, str, float]] = []
+        effect_id_by_source: dict[str, str] = {}
+        for effect in due_effects.iter_rows(named=True):
+            event_id = str(effect.get("event_id") or "")
+            category = EVENT_INFRASTRUCTURE_CATEGORIES.get(
+                str(effect.get("category") or "")
+            )
+            if not event_id or category is None:
+                continue
+            policy = policies.get(category)
+            if policy is None:
+                continue
+            region_id = self._integer(effect.get("subject_id"), 0)
+            event_type = event_types.get(event_id, "")
+            response_factor = policy.damage_response.get(
+                event_type,
+                policy.damage_response.get("disaster", 1.0),
+            )
+            severity = max(
+                0.0,
+                min(1.0, self._finite(effect.get("magnitude")) * response_factor),
+            )
+            stable_id = f"disaster:{event_id}:{region_id}:{category}"
+            effect_id_by_source[stable_id] = str(effect["id"])
+            sources.append((event_id, "disaster", region_id, category, severity))
+
+        mitigation_rows = infrastructure_effects.filter(
+            pl.col("mitigation_pending") & pl.col("status").is_in(["pending", "active"])
+        ).to_dicts()
+        return sources, effect_id_by_source, typed_event_ids, mitigation_rows
+
+    def _collect_untyped_event_damage_sources(
+        self,
+        state: GameState,
+        typed_event_ids: set[str],
+        policies: dict[str, InfrastructureCategoryPolicy],
+    ) -> list[tuple[str, str, int, str, float]]:
         event_damage = {
-            "earthquake": (("transport", 0.16), ("utilities", 0.18), ("industrial", 0.08), ("telecom", 0.10)),
+            "earthquake": (
+                ("transport", 0.16),
+                ("utilities", 0.18),
+                ("industrial", 0.08),
+                ("telecom", 0.10),
+            ),
             "flood": (("transport", 0.14), ("utilities", 0.16), ("industrial", 0.08)),
             "wildfire": (("utilities", 0.10), ("industrial", 0.14), ("telecom", 0.05)),
             "tornado": (("transport", 0.12), ("utilities", 0.12), ("telecom", 0.06)),
-            "volcanic_eruption": (("transport", 0.12), ("utilities", 0.14), ("industrial", 0.10), ("telecom", 0.10)),
+            "volcanic_eruption": (
+                ("transport", 0.12),
+                ("utilities", 0.14),
+                ("industrial", 0.10),
+                ("telecom", 0.10),
+            ),
             "drought": (("utilities", 0.10), ("industrial", 0.06)),
             "epidemic": (("utilities", 0.06), ("telecom", 0.04)),
-            "tsunami": (("transport", 0.16), ("utilities", 0.15), ("industrial", 0.06), ("telecom", 0.12)),
+            "tsunami": (
+                ("transport", 0.16),
+                ("utilities", 0.15),
+                ("industrial", 0.06),
+                ("telecom", 0.12),
+            ),
         }
+        sources: list[tuple[str, str, int, str, float]] = []
         for event in state.events:
             if not isinstance(event, EventRandomEventTriggered):
                 continue
@@ -1139,7 +1551,9 @@ class InfrastructureSystem(ISystem):
             for category, policy in policies.items():
                 damage_factor = policy.damage_response.get(
                     event_type,
-                    policy.damage_response.get("disaster", default_factors.get(category, 0.0)),
+                    policy.damage_response.get(
+                        "disaster", default_factors.get(category, 0.0)
+                    ),
                 )
                 if damage_factor <= 0.0:
                     continue
@@ -1149,12 +1563,23 @@ class InfrastructureSystem(ISystem):
                         "disaster",
                         int(event.region_id),
                         category,
-                        max(0.0, min(1.0, self._finite(event.severity) * damage_factor)),
+                        max(
+                            0.0, min(1.0, self._finite(event.severity) * damage_factor)
+                        ),
                     )
                 )
+        return sources
 
-        # Stable order keeps attributed stacking reproducible across save/load and replay.
-        sources.sort(key=lambda item: (item[0], item[2], item[3], item[1]))
+    @staticmethod
+    def _apply_damage_sources(
+        sources: list[tuple[str, str, int, str, float]],
+        profile_by_key: dict[tuple[int, str], dict[str, Any]],
+        damage_records: list[dict[str, Any]],
+        existing_ids: set[str],
+        effect_id_by_source: dict[str, str],
+        consumed_effect_ids: set[str],
+        now: int,
+    ) -> None:
         for source_id, source_type, region_id, category, severity in sources:
             profile = profile_by_key.get((region_id, category))
             if profile is None or severity <= 0.0:
@@ -1190,10 +1615,20 @@ class InfrastructureSystem(ISystem):
             if effect_id:
                 consumed_effect_ids.add(effect_id)
 
+    def _apply_event_mitigations(
+        self,
+        mitigation_rows: list[dict[str, Any]],
+        damage_records: list[dict[str, Any]],
+        profile_by_key: dict[tuple[int, str], dict[str, Any]],
+        consumed_effect_ids: set[str],
+        now: int,
+    ) -> None:
         damage_by_id = {str(row.get("id") or ""): row for row in damage_records}
         for effect in mitigation_rows:
             event_id = str(effect.get("event_id") or "")
-            category = EVENT_INFRASTRUCTURE_CATEGORIES.get(str(effect.get("category") or ""))
+            category = EVENT_INFRASTRUCTURE_CATEGORIES.get(
+                str(effect.get("category") or "")
+            )
             if not event_id or category is None:
                 continue
             region_id = self._integer(effect.get("subject_id"), 0)
@@ -1222,27 +1657,33 @@ class InfrastructureSystem(ISystem):
                 record["severity"] = new_severity
             consumed_effect_ids.add(str(effect["id"]))
 
-        if consumed_effect_ids and event_effects is not None:
-            effect_ids = sorted(consumed_effect_ids)
-            state.update_table(
-                "random_event_effects",
-                event_effects.with_columns(
-                    pl.when(pl.col("id").is_in(effect_ids))
-                    .then(pl.lit("active"))
-                    .otherwise(pl.col("status"))
-                    .alias("status"),
-                    pl.when(pl.col("id").is_in(effect_ids))
-                    .then(pl.lit(now, dtype=pl.Int64))
-                    .otherwise(pl.col("last_applied_at_minute"))
-                    .alias("last_applied_at_minute"),
-                    pl.when(pl.col("id").is_in(effect_ids))
-                    .then(pl.lit(False))
-                    .otherwise(pl.col("mitigation_pending"))
-                    .alias("mitigation_pending"),
-                ),
-            )
-        damage_records.sort(key=lambda row: str(row.get("id") or ""))
-        return profiles, damage_records
+    @staticmethod
+    def _mark_consumed_event_effects(
+        state: GameState,
+        event_effects: pl.DataFrame | None,
+        consumed_effect_ids: set[str],
+        now: int,
+    ) -> None:
+        if not consumed_effect_ids or event_effects is None:
+            return
+        effect_ids = sorted(consumed_effect_ids)
+        state.update_table(
+            "random_event_effects",
+            event_effects.with_columns(
+                pl.when(pl.col("id").is_in(effect_ids))
+                .then(pl.lit("active"))
+                .otherwise(pl.col("status"))
+                .alias("status"),
+                pl.when(pl.col("id").is_in(effect_ids))
+                .then(pl.lit(now, dtype=pl.Int64))
+                .otherwise(pl.col("last_applied_at_minute"))
+                .alias("last_applied_at_minute"),
+                pl.when(pl.col("id").is_in(effect_ids))
+                .then(pl.lit(False))
+                .otherwise(pl.col("mitigation_pending"))
+                .alias("mitigation_pending"),
+            ),
+        )
 
     def _apply_depreciation(
         self,
@@ -1259,8 +1700,7 @@ class InfrastructureSystem(ISystem):
             return
 
         countries = {
-            self._tag(row.get("id")): row
-            for row in self._country_rows(state).values()
+            self._tag(row.get("id")): row for row in self._country_rows(state).values()
         }
         regions = self._region_rows(state)
         occupations = state.tables.get("occupations")
@@ -1273,7 +1713,12 @@ class InfrastructureSystem(ISystem):
             }
         occupation_wear = max(
             0.0,
-            min(2.0, self._finite(state.globals.get("infrastructure_occupation_use_multiplier", 0.5))),
+            min(
+                2.0,
+                self._finite(
+                    state.globals.get("infrastructure_occupation_use_multiplier", 0.5)
+                ),
+            ),
         )
         for profile in profiles:
             category = str(profile.get("category") or "")
@@ -1283,7 +1728,9 @@ class InfrastructureSystem(ISystem):
                 continue
             country = countries.get(self._tag(region.get("owner")), {})
             maintenance = self._budget_ratio(country, category)
-            use_factor = max(0.0, min(2.0, self._finite(region.get("infrastructure_use"))))
+            use_factor = max(
+                0.0, min(2.0, self._finite(region.get("infrastructure_use")))
+            )
             if int(profile.get("region_id") or 0) in occupied_regions:
                 use_factor = min(2.0, use_factor + occupation_wear)
             old_condition = float(profile.get("condition") or 0.0)
@@ -1320,7 +1767,9 @@ class InfrastructureSystem(ISystem):
             ] = profile
 
         ids: list[Any] = []
-        outputs: dict[str, list[float]] = {column: [] for column in REGION_OUTPUT_COLUMNS}
+        outputs: dict[str, list[float]] = {
+            column: [] for column in REGION_OUTPUT_COLUMNS
+        }
         region_aggregation_context: dict[int, tuple[str, float]] = {}
         for region in regions.iter_rows(named=True):
             region_id = int(region.get("id") or 0)
@@ -1334,8 +1783,7 @@ class InfrastructureSystem(ISystem):
             industrial = category_rows.get("industrial", {})
             telecom = category_rows.get("telecom", {})
             conditions = [
-                float(row.get("condition") or 0.0)
-                for row in category_rows.values()
+                float(row.get("condition") or 0.0) for row in category_rows.values()
             ]
             capacity = {
                 "transport_access": float(transport.get("capacity") or 0.0),
@@ -1343,7 +1791,9 @@ class InfrastructureSystem(ISystem):
                 "industrial_access": float(industrial.get("capacity") or 0.0),
                 "telecom_capacity": float(telecom.get("capacity") or 0.0),
                 "infrastructure": float(transport.get("capacity") or 0.0),
-                "infrastructure_health": sum(conditions) / len(conditions) if conditions else 0.0,
+                "infrastructure_health": sum(conditions) / len(conditions)
+                if conditions
+                else 0.0,
                 "communications": float(telecom.get("capacity") or 0.0),
                 "health_capacity": float(utilities.get("capacity") or 0.0),
             }
@@ -1357,18 +1807,24 @@ class InfrastructureSystem(ISystem):
         # Legacy region tables can contain duplicate IDs; a duplicated projection
         # key would multiply those rows again on every read-model refresh.
         projection = projection.unique(subset=["id"], keep="first", maintain_order=True)
-        base = regions.drop([column for column in REGION_OUTPUT_COLUMNS if column in regions.columns])
-        state.update_table("regions", base.join(projection, on="id", how="left", maintain_order="left"))
+        base = regions.drop(
+            [column for column in REGION_OUTPUT_COLUMNS if column in regions.columns]
+        )
+        state.update_table(
+            "regions", base.join(projection, on="id", how="left", maintain_order="left")
+        )
 
         country_frame = state.tables.get("countries")
-        if country_frame is None or country_frame.is_empty() or "id" not in country_frame.columns:
+        if (
+            country_frame is None
+            or country_frame.is_empty()
+            or "id" not in country_frame.columns
+        ):
             return
         country_rows = country_frame.to_dicts()
         aggregate_totals: dict[str, dict[str, list[float]]] = {}
         for profile in profiles:
-            context = region_aggregation_context.get(
-                int(profile.get("region_id") or 0)
-            )
+            context = region_aggregation_context.get(int(profile.get("region_id") or 0))
             if context is None:
                 continue
             owner, weight = context
@@ -1378,14 +1834,17 @@ class InfrastructureSystem(ISystem):
             buckets = aggregate_totals.setdefault(owner, {})
             weighted_sum, total_weight = buckets.setdefault(category, [0.0, 0.0])
             buckets[category] = [
-                weighted_sum + max(0.0, min(1.0, self._finite(profile.get("capacity")))) * weight,
+                weighted_sum
+                + max(0.0, min(1.0, self._finite(profile.get("capacity")))) * weight,
                 total_weight + weight,
             ]
         for country in country_rows:
             owner = self._tag(country.get("id"))
             aggregates = {
                 category: weighted_sum / total_weight if total_weight > 0.0 else 0.0
-                for category, (weighted_sum, total_weight) in aggregate_totals.get(owner, {}).items()
+                for category, (weighted_sum, total_weight) in aggregate_totals.get(
+                    owner, {}
+                ).items()
             }
             country.update(
                 infrastructure_index=aggregates.get("transport", 0.0),
@@ -1412,7 +1871,10 @@ class InfrastructureSystem(ISystem):
             and str(row.get("category") or "") == category
         ]
         natural_ceiling = current_level / max(maximum, 0.000001)
-        return max(current_capacity, min(natural_ceiling, max(ceilings, default=natural_ceiling)))
+        return max(
+            current_capacity,
+            min(natural_ceiling, max(ceilings, default=natural_ceiling)),
+        )
 
     @staticmethod
     def _regional_scale(region: dict[str, Any]) -> float:
@@ -1447,22 +1909,32 @@ class InfrastructureSystem(ISystem):
     def _regional_weight_expression(regions: pl.DataFrame) -> pl.Expr:
         cohort_columns = ("pop_14", "pop_15_64", "pop_65")
         if all(column in regions.columns for column in cohort_columns):
-            return pl.sum_horizontal([
-                InfrastructureSystem._finite_column(column).clip(lower_bound=0.0)
-                for column in cohort_columns
-            ])
+            return pl.sum_horizontal(
+                [
+                    InfrastructureSystem._finite_column(column).clip(lower_bound=0.0)
+                    for column in cohort_columns
+                ]
+            )
 
         candidates = [
             InfrastructureSystem._finite_column(column)
             for column in ("population", "total_population")
             if column in regions.columns
         ]
-        partial_cohorts = [column for column in cohort_columns if column in regions.columns]
+        partial_cohorts = [
+            column for column in cohort_columns if column in regions.columns
+        ]
         if partial_cohorts:
-            candidates.append(pl.sum_horizontal([
-                InfrastructureSystem._finite_column(column).clip(lower_bound=0.0)
-                for column in partial_cohorts
-            ]))
+            candidates.append(
+                pl.sum_horizontal(
+                    [
+                        InfrastructureSystem._finite_column(column).clip(
+                            lower_bound=0.0
+                        )
+                        for column in partial_cohorts
+                    ]
+                )
+            )
         weight = (
             InfrastructureSystem._finite_column("area_km2").clip(lower_bound=0.0)
             if "area_km2" in regions.columns
@@ -1474,7 +1946,9 @@ class InfrastructureSystem(ISystem):
 
     @staticmethod
     def _budget_ratio(country: dict[str, Any], category: str) -> float:
-        column = "budget_telecom_ratio" if category == "telecom" else "budget_infra_ratio"
+        column = (
+            "budget_telecom_ratio" if category == "telecom" else "budget_infra_ratio"
+        )
         if category == "utilities" and "budget_health_ratio" in country:
             column = "budget_health_ratio"
         value = InfrastructureSystem._finite(country.get(column))
@@ -1482,7 +1956,11 @@ class InfrastructureSystem(ISystem):
 
     @staticmethod
     def _next_project_id(
-        projects: list[dict[str, Any]], country: str, region: int, category: str, now: int
+        projects: list[dict[str, Any]],
+        country: str,
+        region: int,
+        category: str,
+        now: int,
     ) -> str:
         base = f"infrastructure-{country}-{region}-{category}-{now}"
         used = {str(project.get("id") or "") for project in projects}
@@ -1530,7 +2008,9 @@ class InfrastructureSystem(ISystem):
         return number if math.isfinite(number) else 0.0
 
     @staticmethod
-    def _write_rows(state: GameState, table_name: str, rows: list[dict[str, Any]]) -> None:
+    def _write_rows(
+        state: GameState, table_name: str, rows: list[dict[str, Any]]
+    ) -> None:
         original = state.tables.get(table_name)
         if original is None:
             return

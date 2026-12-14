@@ -53,33 +53,78 @@ _RESOURCE_LEDGER_METADATA = pl.DataFrame(
     ]
 )
 _CONSUMPTION_CALC_ORDER = (
-    "health_services", "recreational_services", "construction_services",
-    "fossil_fuels", "minerals", "precious_stones", "appliances", "vehicles",
-    "commodities", "luxury_commodities", "dairy", "meat_and_fish",
-    "vegetables_and_fruits", "tobacco", "drugs_and_raw_plants", "business_services",
-    "pharmaceuticals", "transport_services", "wood_and_paper", "industrial_services",
-    "machinery_and_instruments", "iron_and_steel", "plastics_and_rubber",
-    "fabrics_and_leather", "cereals", "chemicals", "electricity",
-    "education_services", "government_services", "financial_services",
-    "it_and_telecom_services", "tourism_services", "arms_and_ammunition",
-    "other_food_and_beverages", "non_ferrous_metals", "construction_materials",
+    "health_services",
+    "recreational_services",
+    "construction_services",
+    "fossil_fuels",
+    "minerals",
+    "precious_stones",
+    "appliances",
+    "vehicles",
+    "commodities",
+    "luxury_commodities",
+    "dairy",
+    "meat_and_fish",
+    "vegetables_and_fruits",
+    "tobacco",
+    "drugs_and_raw_plants",
+    "business_services",
+    "pharmaceuticals",
+    "transport_services",
+    "wood_and_paper",
+    "industrial_services",
+    "machinery_and_instruments",
+    "iron_and_steel",
+    "plastics_and_rubber",
+    "fabrics_and_leather",
+    "cereals",
+    "chemicals",
+    "electricity",
+    "education_services",
+    "government_services",
+    "financial_services",
+    "it_and_telecom_services",
+    "tourism_services",
+    "arms_and_ammunition",
+    "other_food_and_beverages",
+    "non_ferrous_metals",
+    "construction_materials",
 )
 
 
 class InternalEconomySystem(ISystem):
     """
-    Handles internal macroeconomic simulation, including domestic production value 
+    Handles internal macroeconomic simulation, including domestic production value
     generation, base internal taxation, and calculating national demand (consumption).
     Now features Dynamic Wealth Anchoring, Propensity to Consume, and Income Elasticity.
     """
 
     access = SystemAccess(
-        reads=frozenset({'countries', 'domestic_production', 'regional_production', 'regions', 'units', 'random_event_effects', 'political_effects'}),
-        writes=frozenset({'countries', 'domestic_production', 'regional_production', 'resource_ledger'}),
-        handles=frozenset({ActionIncreaseResourceProduction, ActionUpdateResourcePolicy}),
+        reads=frozenset(
+            {
+                "countries",
+                "domestic_production",
+                "regional_production",
+                "regions",
+                "units",
+                "random_event_effects",
+                "political_effects",
+            }
+        ),
+        writes=frozenset(
+            {
+                "countries",
+                "domestic_production",
+                "regional_production",
+                "resource_ledger",
+            }
+        ),
+        handles=frozenset(
+            {ActionIncreaseResourceProduction, ActionUpdateResourcePolicy}
+        ),
         phase=SystemPhase.ECONOMY,
     )
-    
+
     runtime_state_contract = {
         "_missing_columns": SYSTEM_STATE_CACHE,
         "_population_cache_source": SYSTEM_STATE_CACHE,
@@ -109,71 +154,306 @@ class InternalEconomySystem(ISystem):
         return ["base.time", "base.trade"]
 
     QUALITY_SENSITIVE_GOODS = [
-        "appliances", "vehicles", "machinery_and_instruments",
-        "pharmaceuticals", "luxury_commodities", "transport_services", 
-        "construction_services", "business_services", "recreational_services", 
-        "health_services", "industrial_services"
+        "appliances",
+        "vehicles",
+        "machinery_and_instruments",
+        "pharmaceuticals",
+        "luxury_commodities",
+        "transport_services",
+        "construction_services",
+        "business_services",
+        "recreational_services",
+        "health_services",
+        "industrial_services",
     ]
 
     # TOTAL BASELINE BASKET = 1,000 POINTS (100%). 10 points = 1% of the consumer's baseline budget.
     # Pattern: C = ((SolventPopulation * solvent_base * (WI^Elasticity)) + Population * general_base) * multiplier + deps
     CONSUMPTION_FORMULAS = {
         # --- FOOD & AGRO (Target: ~120 points / 12% of the economy) ---
-        "cereals": {"solvent_base_consumption": 5.0, "general_base_consumption": 15.0, "resource_dependencies": {"dairy": 0.01, "meat_and_fish": 0.05}, "output_multiplier": 0.94, "income_elasticity": 0.2}, # 2% (mostly general)
-        "vegetables_and_fruits": {"solvent_base_consumption": 15.0, "general_base_consumption": 10.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 0.4}, # 2.5%
-        "meat_and_fish": {"solvent_base_consumption": 20.0, "general_base_consumption": 10.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 0.6}, # 3%
-        "dairy": {"solvent_base_consumption": 15.0, "general_base_consumption": 10.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 0.5}, # 2.5%
-        "tobacco": {"solvent_base_consumption": 6.0, "general_base_consumption": 4.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 0.5}, # 1%
-        "drugs_and_raw_plants": {"solvent_base_consumption": 3.0, "general_base_consumption": 2.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 0.5}, # 0.5%
-        "other_food_and_beverages": {"solvent_base_consumption": 20.0, "general_base_consumption": 15.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 0.7}, # 3.5%
-
+        "cereals": {
+            "solvent_base_consumption": 5.0,
+            "general_base_consumption": 15.0,
+            "resource_dependencies": {"dairy": 0.01, "meat_and_fish": 0.05},
+            "output_multiplier": 0.94,
+            "income_elasticity": 0.2,
+        },  # 2% (mostly general)
+        "vegetables_and_fruits": {
+            "solvent_base_consumption": 15.0,
+            "general_base_consumption": 10.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 0.4,
+        },  # 2.5%
+        "meat_and_fish": {
+            "solvent_base_consumption": 20.0,
+            "general_base_consumption": 10.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 0.6,
+        },  # 3%
+        "dairy": {
+            "solvent_base_consumption": 15.0,
+            "general_base_consumption": 10.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 0.5,
+        },  # 2.5%
+        "tobacco": {
+            "solvent_base_consumption": 6.0,
+            "general_base_consumption": 4.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 0.5,
+        },  # 1%
+        "drugs_and_raw_plants": {
+            "solvent_base_consumption": 3.0,
+            "general_base_consumption": 2.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 0.5,
+        },  # 0.5%
+        "other_food_and_beverages": {
+            "solvent_base_consumption": 20.0,
+            "general_base_consumption": 15.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 0.7,
+        },  # 3.5%
         # --- ENERGY (Target: ~80 points / 8% of the economy) ---
         "electricity": {
-            "solvent_base_consumption": 20.0, "general_base_consumption": 20.0, "output_multiplier": 0.78, "income_elasticity": 1.0, # 4%
+            "solvent_base_consumption": 20.0,
+            "general_base_consumption": 20.0,
+            "output_multiplier": 0.78,
+            "income_elasticity": 1.0,  # 4%
             "resource_dependencies": {
-                "wood_and_paper": 0.02, "plastics_and_rubber": 0.04, "fabrics_and_leather": 0.02,
-                "chemicals": 0.01, "pharmaceuticals": 0.02, "appliances": 0.04,
-                "vehicles": 0.02, "machinery_and_instruments": 0.02, "commodities": 0.01,
-                "luxury_commodities": 0.02
-            }
+                "wood_and_paper": 0.02,
+                "plastics_and_rubber": 0.04,
+                "fabrics_and_leather": 0.02,
+                "chemicals": 0.01,
+                "pharmaceuticals": 0.02,
+                "appliances": 0.04,
+                "vehicles": 0.02,
+                "machinery_and_instruments": 0.02,
+                "commodities": 0.01,
+                "luxury_commodities": 0.02,
+            },
         },
-        "fossil_fuels": {"solvent_base_consumption": 25.0, "general_base_consumption": 15.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 0.8}, # 4%
-
+        "fossil_fuels": {
+            "solvent_base_consumption": 25.0,
+            "general_base_consumption": 15.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 0.8,
+        },  # 4%
         # --- READY-MADE GOODS (Target: ~180 points / 18% of the economy) ---
-        "vehicles": {"solvent_base_consumption": 35.0, "general_base_consumption": 5.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.5}, # 4%
-        "commodities": {"solvent_base_consumption": 30.0, "general_base_consumption": 20.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.0}, # 5% (clothing, household items)
-        "appliances": {"solvent_base_consumption": 20.0, "general_base_consumption": 5.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.2}, # 2.5%
-        "pharmaceuticals": {"solvent_base_consumption": 20.0, "general_base_consumption": 10.0, "resource_dependencies": {"health_services": 0.04}, "output_multiplier": 0.96, "income_elasticity": 0.8}, # 3%
+        "vehicles": {
+            "solvent_base_consumption": 35.0,
+            "general_base_consumption": 5.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.5,
+        },  # 4%
+        "commodities": {
+            "solvent_base_consumption": 30.0,
+            "general_base_consumption": 20.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.0,
+        },  # 5% (clothing, household items)
+        "appliances": {
+            "solvent_base_consumption": 20.0,
+            "general_base_consumption": 5.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.2,
+        },  # 2.5%
+        "pharmaceuticals": {
+            "solvent_base_consumption": 20.0,
+            "general_base_consumption": 10.0,
+            "resource_dependencies": {"health_services": 0.04},
+            "output_multiplier": 0.96,
+            "income_elasticity": 0.8,
+        },  # 3%
         "machinery_and_instruments": {
-            "solvent_base_consumption": 15.0, "general_base_consumption": 2.0, "output_multiplier": 0.84, "income_elasticity": 1.2, # 1.7%
-            "resource_dependencies": {"construction_services": 0.05, "fossil_fuels": 0.03, "wood_and_paper": 0.02, "minerals": 0.05, "precious_stones": 0.01}
+            "solvent_base_consumption": 15.0,
+            "general_base_consumption": 2.0,
+            "output_multiplier": 0.84,
+            "income_elasticity": 1.2,  # 1.7%
+            "resource_dependencies": {
+                "construction_services": 0.05,
+                "fossil_fuels": 0.03,
+                "wood_and_paper": 0.02,
+                "minerals": 0.05,
+                "precious_stones": 0.01,
+            },
         },
-        "luxury_commodities": {"solvent_base_consumption": 15.0, "general_base_consumption": 0.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 2.0}, # 1.5% (only solvent)
-        "arms_and_ammunition": {"solvent_base_consumption": 2.0, "general_base_consumption": 1.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.0}, # 0.3%
-
+        "luxury_commodities": {
+            "solvent_base_consumption": 15.0,
+            "general_base_consumption": 0.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 2.0,
+        },  # 1.5% (only solvent)
+        "arms_and_ammunition": {
+            "solvent_base_consumption": 2.0,
+            "general_base_consumption": 1.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.0,
+        },  # 0.3%
         # --- SERVICES (Target: ~600 points / 60% of the economy) ---
-        "health_services": {"solvent_base_consumption": 80.0, "general_base_consumption": 40.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.1}, # 12%
-        "government_services": {"solvent_base_consumption": 50.0, "general_base_consumption": 50.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.0}, # 10%
-        "construction_services": {"solvent_base_consumption": 60.0, "general_base_consumption": 20.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.1}, # 8%
-        "financial_services": {"solvent_base_consumption": 50.0, "general_base_consumption": 10.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.5}, # 6%
-        "education_services": {"solvent_base_consumption": 35.0, "general_base_consumption": 25.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.0}, # 6%
-        "business_services": {"solvent_base_consumption": 40.0, "general_base_consumption": 10.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.2}, # 5%
-        "it_and_telecom_services": {"solvent_base_consumption": 35.0, "general_base_consumption": 5.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.4}, # 4%
-        "recreational_services": {"solvent_base_consumption": 25.0, "general_base_consumption": 5.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.8}, # 3%
-        "tourism_services": {"solvent_base_consumption": 25.0, "general_base_consumption": 0.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 2.0}, # 2.5%
-        "industrial_services": {"solvent_base_consumption": 20.0, "general_base_consumption": 5.0, "resource_dependencies": {"construction_services": 0.02}, "output_multiplier": 0.98, "income_elasticity": 1.0}, # 2.5%
-        "transport_services": {"solvent_base_consumption": 5.0, "general_base_consumption": 5.0, "resource_dependencies": {"recreational_services": 0.02}, "output_multiplier": 0.98, "income_elasticity": 1.0}, # 1%
-
+        "health_services": {
+            "solvent_base_consumption": 80.0,
+            "general_base_consumption": 40.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.1,
+        },  # 12%
+        "government_services": {
+            "solvent_base_consumption": 50.0,
+            "general_base_consumption": 50.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.0,
+        },  # 10%
+        "construction_services": {
+            "solvent_base_consumption": 60.0,
+            "general_base_consumption": 20.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.1,
+        },  # 8%
+        "financial_services": {
+            "solvent_base_consumption": 50.0,
+            "general_base_consumption": 10.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.5,
+        },  # 6%
+        "education_services": {
+            "solvent_base_consumption": 35.0,
+            "general_base_consumption": 25.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.0,
+        },  # 6%
+        "business_services": {
+            "solvent_base_consumption": 40.0,
+            "general_base_consumption": 10.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.2,
+        },  # 5%
+        "it_and_telecom_services": {
+            "solvent_base_consumption": 35.0,
+            "general_base_consumption": 5.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.4,
+        },  # 4%
+        "recreational_services": {
+            "solvent_base_consumption": 25.0,
+            "general_base_consumption": 5.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.8,
+        },  # 3%
+        "tourism_services": {
+            "solvent_base_consumption": 25.0,
+            "general_base_consumption": 0.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 2.0,
+        },  # 2.5%
+        "industrial_services": {
+            "solvent_base_consumption": 20.0,
+            "general_base_consumption": 5.0,
+            "resource_dependencies": {"construction_services": 0.02},
+            "output_multiplier": 0.98,
+            "income_elasticity": 1.0,
+        },  # 2.5%
+        "transport_services": {
+            "solvent_base_consumption": 5.0,
+            "general_base_consumption": 5.0,
+            "resource_dependencies": {"recreational_services": 0.02},
+            "output_multiplier": 0.98,
+            "income_elasticity": 1.0,
+        },  # 1%
         # --- RAW MATERIALS & MATERIALS (Target: ~20 points / 2% of DIRECT consumption, the rest through factories) ---
-        "construction_materials": {"solvent_base_consumption": 8.0, "general_base_consumption": 2.0, "resource_dependencies": {"construction_services": 0.08}, "output_multiplier": 1.0, "income_elasticity": 1.1}, # 1%
-        "chemicals": {"solvent_base_consumption": 3.0, "general_base_consumption": 2.0, "resource_dependencies": {"luxury_commodities": 0.01, "commodities": 0.02, "plastics_and_rubber": 0.01, "pharmaceuticals": 0.01}, "output_multiplier": 0.95, "income_elasticity": 1.0}, # 0.5%
-        "fabrics_and_leather": {"solvent_base_consumption": 2.0, "general_base_consumption": 1.0, "resource_dependencies": {"commodities": 0.01, "luxury_commodities": 0.05}, "output_multiplier": 0.94, "income_elasticity": 1.0}, # 0.3%
-        "iron_and_steel": {"solvent_base_consumption": 1.0, "general_base_consumption": 1.0, "resource_dependencies": {"appliances": 0.04, "vehicles": 0.04, "machinery_and_instruments": 0.04, "construction_services": 0.06}, "output_multiplier": 0.82, "income_elasticity": 1.0}, # 0.2%
-        "plastics_and_rubber": {"solvent_base_consumption": 1.0, "general_base_consumption": 1.0, "resource_dependencies": {"luxury_commodities": 0.01, "commodities": 0.02}, "output_multiplier": 0.97, "income_elasticity": 1.0}, # 0.2%
-        "wood_and_paper": {"solvent_base_consumption": 1.0, "general_base_consumption": 1.0, "resource_dependencies": {"construction_services": 0.04}, "output_multiplier": 0.96, "income_elasticity": 0.9}, # 0.2%
-        "minerals": {"solvent_base_consumption": 1.0, "general_base_consumption": 1.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.0}, # 0.2%
-        "non_ferrous_metals": {"solvent_base_consumption": 1.0, "general_base_consumption": 0.0, "resource_dependencies": {"machinery_and_instruments": 0.02}, "output_multiplier": 1.0, "income_elasticity": 1.0}, # 0.1%
-        "precious_stones": {"solvent_base_consumption": 1.0, "general_base_consumption": 0.0, "resource_dependencies": {}, "output_multiplier": 1.0, "income_elasticity": 1.8}, # 0.1%
+        "construction_materials": {
+            "solvent_base_consumption": 8.0,
+            "general_base_consumption": 2.0,
+            "resource_dependencies": {"construction_services": 0.08},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.1,
+        },  # 1%
+        "chemicals": {
+            "solvent_base_consumption": 3.0,
+            "general_base_consumption": 2.0,
+            "resource_dependencies": {
+                "luxury_commodities": 0.01,
+                "commodities": 0.02,
+                "plastics_and_rubber": 0.01,
+                "pharmaceuticals": 0.01,
+            },
+            "output_multiplier": 0.95,
+            "income_elasticity": 1.0,
+        },  # 0.5%
+        "fabrics_and_leather": {
+            "solvent_base_consumption": 2.0,
+            "general_base_consumption": 1.0,
+            "resource_dependencies": {"commodities": 0.01, "luxury_commodities": 0.05},
+            "output_multiplier": 0.94,
+            "income_elasticity": 1.0,
+        },  # 0.3%
+        "iron_and_steel": {
+            "solvent_base_consumption": 1.0,
+            "general_base_consumption": 1.0,
+            "resource_dependencies": {
+                "appliances": 0.04,
+                "vehicles": 0.04,
+                "machinery_and_instruments": 0.04,
+                "construction_services": 0.06,
+            },
+            "output_multiplier": 0.82,
+            "income_elasticity": 1.0,
+        },  # 0.2%
+        "plastics_and_rubber": {
+            "solvent_base_consumption": 1.0,
+            "general_base_consumption": 1.0,
+            "resource_dependencies": {"luxury_commodities": 0.01, "commodities": 0.02},
+            "output_multiplier": 0.97,
+            "income_elasticity": 1.0,
+        },  # 0.2%
+        "wood_and_paper": {
+            "solvent_base_consumption": 1.0,
+            "general_base_consumption": 1.0,
+            "resource_dependencies": {"construction_services": 0.04},
+            "output_multiplier": 0.96,
+            "income_elasticity": 0.9,
+        },  # 0.2%
+        "minerals": {
+            "solvent_base_consumption": 1.0,
+            "general_base_consumption": 1.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.0,
+        },  # 0.2%
+        "non_ferrous_metals": {
+            "solvent_base_consumption": 1.0,
+            "general_base_consumption": 0.0,
+            "resource_dependencies": {"machinery_and_instruments": 0.02},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.0,
+        },  # 0.1%
+        "precious_stones": {
+            "solvent_base_consumption": 1.0,
+            "general_base_consumption": 0.0,
+            "resource_dependencies": {},
+            "output_multiplier": 1.0,
+            "income_elasticity": 1.8,
+        },  # 0.1%
     }
 
     def update(self, state: GameState, delta_time: float) -> None:
@@ -183,27 +463,33 @@ class InternalEconomySystem(ISystem):
             if isinstance(action, ActionUpdateResourcePolicy):
                 self._handle_update_resource_policy(state, action)
             elif isinstance(action, ActionIncreaseResourceProduction):
-                rebuild_ledger |= self._handle_increase_resource_production(state, action)
+                rebuild_ledger |= self._handle_increase_resource_production(
+                    state, action
+                )
 
-        if "resource_ledger" not in state.tables and "domestic_production" in state.tables and "trade_network" in state.tables:
+        if (
+            "resource_ledger" not in state.tables
+            and "domestic_production" in state.tables
+            and "trade_network" in state.tables
+        ):
             rebuild_ledger = True
 
         real_sec_events = [e for e in state.events if isinstance(e, EventRealSecond)]
         population = self._get_population(state) if "regions" in state.tables else None
-        
+
         for event in real_sec_events:
             if event.is_paused or event.game_seconds_passed <= 0:
                 continue
-            
+
             fraction_of_year = event.game_seconds_passed / (365.25 * 24 * 3600)
             previous_production = state.tables.get("domestic_production")
             self._process_economy(state, fraction_of_year, population)
             if previous_production is not None:
                 apply_national_production_changes(state, previous_production)
-            
+
             if "domestic_production" in state.tables:
                 rebuild_ledger = True
-                
+
         if rebuild_ledger:
             self._build_resource_ledger(state, population)
 
@@ -214,24 +500,53 @@ class InternalEconomySystem(ISystem):
     ) -> bool:
         country = str(action.country_tag or "").strip().upper()
         resource = str(action.resource_id or "").strip().lower()
-        reason = self._validate_production_increase_action(state, action, country, resource)
+        reason = self._validate_production_increase_action(
+            state, action, country, resource
+        )
         if reason:
-            self._record_production_increase_result(state, action, "rejected", reason, country, resource)
+            self._record_production_increase_result(
+                state, action, "rejected", reason, country, resource
+            )
             return False
 
         basis = production_increase_basis(state, country, resource)
-        cost = estimate_production_increase_cost(basis.annual_value_usd, action.increase_percent)
+        if basis is None:
+            return False
+        cost = estimate_production_increase_cost(
+            basis.annual_value_usd, action.increase_percent
+        )
         increase_ratio = action.increase_percent / 100.0
         production = state.get_table("domestic_production")
         current_production = float(
             production.filter(
-                (pl.col("country_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
-                & (pl.col("game_resource_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_lowercase() == resource)
+                (
+                    pl.col("country_id")
+                    .cast(pl.Utf8, strict=False)
+                    .str.strip_chars()
+                    .str.to_uppercase()
+                    == country
+                )
+                & (
+                    pl.col("game_resource_id")
+                    .cast(pl.Utf8, strict=False)
+                    .str.strip_chars()
+                    .str.to_lowercase()
+                    == resource
+                )
             )["domestic_production"][0]
         )
         production_match = (
-            (pl.col("country_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
-            & (pl.col("game_resource_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_lowercase() == resource)
+            pl.col("country_id")
+            .cast(pl.Utf8, strict=False)
+            .str.strip_chars()
+            .str.to_uppercase()
+            == country
+        ) & (
+            pl.col("game_resource_id")
+            .cast(pl.Utf8, strict=False)
+            .str.strip_chars()
+            .str.to_lowercase()
+            == resource
         )
         updated_production = production.with_columns(
             pl.when(production_match)
@@ -243,9 +558,23 @@ class InternalEconomySystem(ISystem):
         if basis.source == "regional":
             regional = state.get_table("regional_production")
             regional_match = (
-                pl.col("id").cast(pl.Utf8, strict=False).is_in(list(basis.regional_row_ids))
-                & (pl.col("country_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
-                & (pl.col("game_resource_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_lowercase() == resource)
+                pl.col("id")
+                .cast(pl.Utf8, strict=False)
+                .is_in(list(basis.regional_row_ids))
+                & (
+                    pl.col("country_id")
+                    .cast(pl.Utf8, strict=False)
+                    .str.strip_chars()
+                    .str.to_uppercase()
+                    == country
+                )
+                & (
+                    pl.col("game_resource_id")
+                    .cast(pl.Utf8, strict=False)
+                    .str.strip_chars()
+                    .str.to_lowercase()
+                    == resource
+                )
             )
             state.update_table(
                 "regional_production",
@@ -259,7 +588,13 @@ class InternalEconomySystem(ISystem):
 
         countries = state.get_table("countries")
         updated_countries = countries.with_columns(
-            pl.when(pl.col("id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
+            pl.when(
+                pl.col("id")
+                .cast(pl.Utf8, strict=False)
+                .str.strip_chars()
+                .str.to_uppercase()
+                == country
+            )
             .then(pl.col("money_reserves") - pl.lit(cost))
             .otherwise(pl.col("money_reserves"))
             .alias("money_reserves")
@@ -291,46 +626,77 @@ class InternalEconomySystem(ISystem):
         return True
 
     @staticmethod
-    def _validate_production_increase_action(
+    def _resolve_country_reserves(
         state: GameState,
-        action: ActionIncreaseResourceProduction,
+        player_id: str | None,
         country: str,
-        resource: str,
-    ) -> str:
+    ) -> tuple[float | None, str]:
         if not country:
-            return "Select a country before increasing resource production."
+            return None, "Select a country before increasing resource production."
         countries = state.tables.get("countries")
-        if countries is None or not {"id", "money_reserves"}.issubset(countries.columns):
-            return "Country treasury data is unavailable."
+        if countries is None or not {"id", "money_reserves"}.issubset(
+            countries.columns
+        ):
+            return None, "Country treasury data is unavailable."
         country_rows = countries.filter(
-            pl.col("id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country
+            pl.col("id")
+            .cast(pl.Utf8, strict=False)
+            .str.strip_chars()
+            .str.to_uppercase()
+            == country
         )
         if country_rows.height != 1:
-            return "The selected country is unavailable or ambiguous."
-        if not player_controls_country(state, action.player_id, country):
-            return "The issuer does not control this country's production."
-        if resource not in RESOURCE_MAPPING:
-            return "The selected resource is unavailable."
-        if type(action.increase_percent) is not int or action.increase_percent not in PRODUCTION_INCREASE_PERCENTAGES:
-            return "Select a supported production increase percentage."
+            return None, "The selected country is unavailable or ambiguous."
+        if not player_controls_country(state, player_id, country):
+            return None, "The issuer does not control this country's production."
         try:
             reserves = float(country_rows["money_reserves"][0])
         except (TypeError, ValueError, OverflowError):
-            return "Country treasury data is unavailable."
+            return None, "Country treasury data is unavailable."
         if not math.isfinite(reserves):
-            return "Country treasury data is unavailable."
+            return None, "Country treasury data is unavailable."
+        return reserves, ""
+
+    @staticmethod
+    def _validate_production_increase_row(
+        state: GameState,
+        country: str,
+        resource: str,
+        increase_percent: int,
+        reserves: float,
+    ) -> str:
         production = state.tables.get("domestic_production")
-        if production is None or not {"country_id", "game_resource_id", "domestic_production"}.issubset(production.columns):
+        if production is None or not {
+            "country_id",
+            "game_resource_id",
+            "domestic_production",
+        }.issubset(production.columns):
             return "Domestic production data is unavailable."
         production_rows = production.filter(
-            (pl.col("country_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
-            & (pl.col("game_resource_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_lowercase() == resource)
+            (
+                pl.col("country_id")
+                .cast(pl.Utf8, strict=False)
+                .str.strip_chars()
+                .str.to_uppercase()
+                == country
+            )
+            & (
+                pl.col("game_resource_id")
+                .cast(pl.Utf8, strict=False)
+                .str.strip_chars()
+                .str.to_lowercase()
+                == resource
+            )
         )
         if production_rows.height != 1:
             return "The domestic production row is missing or ambiguous."
         basis = production_increase_basis(state, country, resource)
-        cost = None if basis is None else estimate_production_increase_cost(
-            basis.annual_value_usd, action.increase_percent
+        cost = (
+            None
+            if basis is None
+            else estimate_production_increase_cost(
+                basis.annual_value_usd, increase_percent
+            )
         )
         if cost is None:
             return "No positive production value is available in this country for the selected resource."
@@ -338,6 +704,36 @@ class InternalEconomySystem(ISystem):
         if reserves < cost:
             return "The country lacks funds for this production increase."
         return ""
+
+    @classmethod
+    def _validate_production_increase_action(
+        cls,
+        state: GameState,
+        action: ActionIncreaseResourceProduction,
+        country: str,
+        resource: str,
+    ) -> str:
+        reserves, country_error = cls._resolve_country_reserves(
+            state, action.player_id, country
+        )
+        if country_error:
+            return country_error
+        if resource not in RESOURCE_MAPPING:
+            return "The selected resource is unavailable."
+        if (
+            type(action.increase_percent) is not int
+            or action.increase_percent not in PRODUCTION_INCREASE_PERCENTAGES
+        ):
+            return "Select a supported production increase percentage."
+        if reserves is None:
+            return "Country treasury data is unavailable."
+        return cls._validate_production_increase_row(
+            state,
+            country,
+            resource,
+            action.increase_percent,
+            reserves,
+        )
 
     @staticmethod
     def _record_production_increase_result(
@@ -366,67 +762,110 @@ class InternalEconomySystem(ISystem):
             }
         )
 
-    def _handle_update_resource_policy(self, state: GameState, action: ActionUpdateResourcePolicy) -> None:
+    @staticmethod
+    def _ensure_resource_policy_columns(df: pl.DataFrame) -> pl.DataFrame:
+        defaults: dict[str, bool | float] = {
+            "is_gov_controlled": False,
+            "is_legal": True,
+            "tax_rate": 0.0,
+            "desired_trade_usd": 0.0,
+            "meet_consumption": True,
+        }
+        expressions = [
+            pl.lit(default).alias(col)
+            for col, default in defaults.items()
+            if col not in df.columns
+        ]
+        return df.with_columns(expressions) if expressions else df
+
+    @staticmethod
+    def _apply_global_tax_modifier(
+        state: GameState, country: str, global_tax_modifier: float | None
+    ) -> None:
+        if global_tax_modifier is None:
+            return
+        countries = state.get_table("countries")
+        if "global_resource_tax_modifier" not in countries.columns:
+            countries = countries.with_columns(
+                pl.lit(0.02).alias("global_resource_tax_modifier")
+            )
+        state.update_table(
+            "countries",
+            countries.with_columns(
+                pl.when(
+                    pl.col("id").cast(pl.Utf8).str.strip_chars().str.to_uppercase()
+                    == country
+                )
+                .then(float(global_tax_modifier))
+                .otherwise(pl.col("global_resource_tax_modifier"))
+                .alias("global_resource_tax_modifier"),
+            ),
+        )
+
+    def _handle_update_resource_policy(
+        self, state: GameState, action: ActionUpdateResourcePolicy
+    ) -> None:
         country = str(action.country_tag or "").strip().upper()
         resource = str(action.resource_id or "").strip().lower()
         reason = self._validate_resource_policy_action(state, action, country, resource)
         if reason:
-            self._record_resource_policy_result(state, action, "rejected", reason, country, resource)
+            self._record_resource_policy_result(
+                state, action, "rejected", reason, country, resource
+            )
             return
 
-        df = state.get_table("domestic_production")
-        expressions = []
-        if "is_gov_controlled" not in df.columns:
-            expressions.append(pl.lit(False).alias("is_gov_controlled"))
-        if "is_legal" not in df.columns:
-            expressions.append(pl.lit(True).alias("is_legal"))
-        if "tax_rate" not in df.columns:
-            expressions.append(pl.lit(0.0).alias("tax_rate"))
-        if "desired_trade_usd" not in df.columns:
-            expressions.append(pl.lit(0.0).alias("desired_trade_usd"))
-        if "meet_consumption" not in df.columns:
-            expressions.append(pl.lit(True).alias("meet_consumption"))
-        if expressions:
-            df = df.with_columns(expressions)
-
+        df = self._ensure_resource_policy_columns(
+            state.get_table("domestic_production")
+        )
         tax_rate = float(action.tax_rate)
         # Match policy rows without allowing caller-supplied casing to create a second key.
         target = (
-            (pl.col("country_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
-            & (pl.col("game_resource_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_lowercase() == resource)
+            pl.col("country_id")
+            .cast(pl.Utf8, strict=False)
+            .str.strip_chars()
+            .str.to_uppercase()
+            == country
+        ) & (
+            pl.col("game_resource_id")
+            .cast(pl.Utf8, strict=False)
+            .str.strip_chars()
+            .str.to_lowercase()
+            == resource
         )
 
-        updated = df.with_columns([
-            pl.when(target)
-            .then(pl.lit(bool(action.is_gov_controlled)))
-            .otherwise(pl.col("is_gov_controlled"))
-            .alias("is_gov_controlled"),
-            pl.when(target)
-            .then(pl.lit(bool(action.is_legal)))
-            .otherwise(pl.col("is_legal"))
-            .alias("is_legal"),
-            pl.when(target)
-            .then(pl.lit(tax_rate))
-            .otherwise(pl.col("tax_rate"))
-            .alias("tax_rate"),
-        ])
+        updated = df.with_columns(
+            [
+                pl.when(target)
+                .then(pl.lit(bool(action.is_gov_controlled)))
+                .otherwise(pl.col("is_gov_controlled"))
+                .alias("is_gov_controlled"),
+                pl.when(target)
+                .then(pl.lit(bool(action.is_legal)))
+                .otherwise(pl.col("is_legal"))
+                .alias("is_legal"),
+                pl.when(target)
+                .then(pl.lit(tax_rate))
+                .otherwise(pl.col("tax_rate"))
+                .alias("tax_rate"),
+            ]
+        )
         state.update_table("domestic_production", updated)
         policy_updates = []
         for column in ("desired_trade_usd", "meet_consumption"):
             value = getattr(action, column)
             if value is not None:
                 value = float(value) if column == "desired_trade_usd" else value
-                policy_updates.append(pl.when(target).then(pl.lit(value)).otherwise(pl.col(column)).alias(column))
+                policy_updates.append(
+                    pl.when(target)
+                    .then(pl.lit(value))
+                    .otherwise(pl.col(column))
+                    .alias(column)
+                )
         if policy_updates:
-            state.update_table("domestic_production", updated.with_columns(policy_updates))
-        if action.global_tax_modifier is not None:
-            countries = state.get_table("countries")
-            if "global_resource_tax_modifier" not in countries.columns:
-                countries = countries.with_columns(pl.lit(0.02).alias("global_resource_tax_modifier"))
-            state.update_table("countries", countries.with_columns(
-                pl.when(pl.col("id").cast(pl.Utf8).str.strip_chars().str.to_uppercase() == country).then(float(action.global_tax_modifier))
-                .otherwise(pl.col("global_resource_tax_modifier")).alias("global_resource_tax_modifier"),
-            ))
+            state.update_table(
+                "domestic_production", updated.with_columns(policy_updates)
+            )
+        self._apply_global_tax_modifier(state, country, action.global_tax_modifier)
         self._record_resource_policy_result(
             state,
             action,
@@ -437,7 +876,23 @@ class InternalEconomySystem(ISystem):
         )
 
     @staticmethod
+    def _validate_resource_policy_values(action: ActionUpdateResourcePolicy) -> str:
+        if (
+            type(action.is_gov_controlled) is not bool
+            or type(action.is_legal) is not bool
+        ):
+            return "Resource management and legal status must be boolean values."
+        try:
+            tax_rate = float(action.tax_rate)
+        except (TypeError, ValueError, OverflowError):
+            return "Resource tax must be a finite ratio from 0 to 1."
+        if not math.isfinite(tax_rate) or not 0.0 <= tax_rate <= 1.0:
+            return "Resource tax must be a finite ratio from 0 to 1."
+        return validate_market_policy_update(action)
+
+    @classmethod
     def _validate_resource_policy_action(
+        cls,
         state: GameState,
         action: ActionUpdateResourcePolicy,
         country: str,
@@ -446,32 +901,43 @@ class InternalEconomySystem(ISystem):
         if not country:
             return "Select a country before changing its resource policy."
         countries = state.tables.get("countries")
-        if countries is None or "id" not in countries.columns or not any(
-            str(value or "").strip().upper() == country for value in countries["id"].to_list()
+        if (
+            countries is None
+            or "id" not in countries.columns
+            or not any(
+                str(value or "").strip().upper() == country
+                for value in countries["id"].to_list()
+            )
         ):
             return "The selected country is unavailable."
         if not player_controls_country(state, action.player_id, country):
             return "The issuer does not control this country's resource policy."
         if resource not in RESOURCE_MAPPING:
             return "The selected resource is unavailable."
-        if type(action.is_gov_controlled) is not bool or type(action.is_legal) is not bool:
-            return "Resource management and legal status must be boolean values."
-        try:
-            tax_rate = float(action.tax_rate)
-        except (TypeError, ValueError, OverflowError):
-            return "Resource tax must be a finite ratio from 0 to 1."
-        if not math.isfinite(tax_rate) or not 0.0 <= tax_rate <= 1.0:
-            return "Resource tax must be a finite ratio from 0 to 1."
-        market_reason = validate_market_policy_update(action)
-        if market_reason:
-            return market_reason
+        value_reason = cls._validate_resource_policy_values(action)
+        if value_reason:
+            return value_reason
 
         production = state.tables.get("domestic_production")
-        if production is None or not {"country_id", "game_resource_id"}.issubset(production.columns):
+        if production is None or not {"country_id", "game_resource_id"}.issubset(
+            production.columns
+        ):
             return "Domestic production policy data is unavailable."
         row_count = production.filter(
-            (pl.col("country_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
-            & (pl.col("game_resource_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_lowercase() == resource)
+            (
+                pl.col("country_id")
+                .cast(pl.Utf8, strict=False)
+                .str.strip_chars()
+                .str.to_uppercase()
+                == country
+            )
+            & (
+                pl.col("game_resource_id")
+                .cast(pl.Utf8, strict=False)
+                .str.strip_chars()
+                .str.to_lowercase()
+                == resource
+            )
         ).height
         if row_count != 1:
             return "The domestic production policy row is missing or ambiguous."
@@ -510,23 +976,124 @@ class InternalEconomySystem(ISystem):
             and self._population_cache is not None
         ):
             return self._population_cache
-        
+
         # Ensure core population columns exist
         required = ["pop_14", "pop_15_64", "pop_65"]
         for col in required:
             if col not in regions.columns:
                 if col not in self._missing_columns:
-                    print(f"[{self.id}] Column '{col}' not found in 'regions'. Defaulting to 0.")
+                    print(
+                        f"[{self.id}] Column '{col}' not found in 'regions'. Defaulting to 0."
+                    )
                     self._missing_columns.add(col)
                 regions = regions.with_columns(pl.lit(0).alias(col))
 
-        population = regions.group_by("owner").agg(
-            (pl.col("pop_14").fill_null(0) + pl.col("pop_15_64").fill_null(0) + pl.col("pop_65").fill_null(0)).sum().alias("population")
-        ).rename({"owner": "country_id"})
+        population = (
+            regions.group_by("owner")
+            .agg(
+                (
+                    pl.col("pop_14").fill_null(0)
+                    + pl.col("pop_15_64").fill_null(0)
+                    + pl.col("pop_65").fill_null(0)
+                )
+                .sum()
+                .alias("population")
+            )
+            .rename({"owner": "country_id"})
+        )
         self._population_cache_source = state.get_table("regions")
         self._population_cache_revision = revision
         self._population_cache = population
         return population
+
+    def _collect_missing_country_defaults(
+        self,
+        country_columns: set[str],
+        required_metrics: dict[str, float],
+    ) -> list[pl.Expr]:
+        default_expressions: list[pl.Expr] = []
+        for col, default in required_metrics.items():
+            if col not in country_columns:
+                if col not in self._missing_columns:
+                    print(
+                        f"[{self.id}] Column '{col}' not found in 'countries'. Defaulting to {default}."
+                    )
+                self._missing_columns.add(col)
+                default_expressions.append(pl.lit(default).alias(col))
+        return default_expressions
+
+    @staticmethod
+    def _attach_demand_event_modifiers(
+        state: GameState, data_lf: pl.LazyFrame
+    ) -> pl.LazyFrame:
+        demand_effects = aggregate_active_effects(
+            state.tables.get("random_event_effects"),
+            int(state.time.total_minutes),
+            categories={"demand"},
+            subject_type="country",
+        )
+        if not demand_effects:
+            return data_lf.with_columns(pl.lit(0.0).alias("_event_demand_modifier"))
+        demand_rows = [
+            {
+                "country_id": subject_id,
+                "_event_demand_modifier": max(-0.5, min(0.5, magnitude)),
+            }
+            for (_, subject_id, _), magnitude in demand_effects.items()
+        ]
+        return data_lf.join(
+            pl.DataFrame(demand_rows).lazy(), on="country_id", how="left"
+        ).with_columns(pl.col("_event_demand_modifier").fill_null(0.0))
+
+    def _apply_raw_demand_formulas(
+        self,
+        data_lf: pl.LazyFrame,
+        calc_order: list[str],
+        initial_columns: set[str],
+    ) -> pl.LazyFrame:
+        res_dfs = data_lf
+        pending = list(calc_order)
+        computed: set[str] = set()
+        while pending:
+            ready = [
+                res_id
+                for res_id in pending
+                if all(
+                    dependency in computed
+                    or dependency in initial_columns
+                    or dependency not in self.CONSUMPTION_FORMULAS
+                    for dependency in self.CONSUMPTION_FORMULAS[res_id].get(
+                        "resource_dependencies", {}
+                    )
+                )
+            ]
+            if not ready:
+                unresolved = ", ".join(pending)
+                raise ValueError(f"Cyclic resource demand dependencies: {unresolved}")
+
+            expressions = []
+            for res_id in ready:
+                formula = self.CONSUMPTION_FORMULAS[res_id]
+                elasticity = formula.get("income_elasticity", 1.0)
+                # Elasticity changes only the solvent population's demand.
+                expression = (
+                    pl.col("solvent_population")
+                    * formula["solvent_base_consumption"]
+                    * (pl.col("wealth_index") ** elasticity)
+                    + pl.col("population") * formula["general_base_consumption"]
+                ) * formula["output_multiplier"]
+                for dependency, coefficient in formula.get(
+                    "resource_dependencies", {}
+                ).items():
+                    if dependency in computed or dependency in initial_columns:
+                        expression = expression + pl.col(dependency) * coefficient
+                expressions.append(expression.alias(res_id))
+
+            # The lazy plan keeps dependency stages but materializes the full demand matrix once.
+            res_dfs = res_dfs.with_columns(expressions)
+            computed.update(ready)
+            pending = [res_id for res_id in pending if res_id not in computed]
+        return res_dfs
 
     def _calculate_formulaic_consumption(
         self,
@@ -540,7 +1107,9 @@ class InternalEconomySystem(ISystem):
         """
         countries = state.get_table("countries")
         country_columns = set(countries.columns)
-        population_data = population if population is not None else self._get_population(state)
+        population_data = (
+            population if population is not None else self._get_population(state)
+        )
 
         required_metrics = {
             "poverty_rate": 0.0,
@@ -549,14 +1118,9 @@ class InternalEconomySystem(ISystem):
             "real_income_index": 1.0,
             "economic_trade_modifier": 1.0,
         }
-        
-        default_expressions = []
-        for col, default in required_metrics.items():
-            if col not in country_columns:
-                if col not in self._missing_columns:
-                    print(f"[{self.id}] Column '{col}' not found in 'countries'. Defaulting to {default}.")
-                self._missing_columns.add(col)
-                default_expressions.append(pl.lit(default).alias(col))
+        default_expressions = self._collect_missing_country_defaults(
+            country_columns, required_metrics
+        )
 
         random_event_effects = state.tables.get("random_event_effects")
         if random_event_effects is None or random_event_effects.is_empty():
@@ -607,35 +1171,17 @@ class InternalEconomySystem(ISystem):
             metric_expressions.append(pl.col("gdp").cast(pl.Float64, strict=False))
         metrics_lf = countries_lf.select(*metric_expressions)
 
-        data_lf = population_data.lazy().join(metrics_lf, on="country_id", how="inner")
-
-        demand_effects = aggregate_active_effects(
-            state.tables.get("random_event_effects"),
-            int(state.time.total_minutes),
-            categories={"demand"},
-            subject_type="country",
+        data_lf = self._attach_demand_event_modifiers(
+            state,
+            population_data.lazy().join(metrics_lf, on="country_id", how="inner"),
         )
-        if demand_effects:
-            demand_rows = [
-                {
-                    "country_id": subject_id,
-                    "_event_demand_modifier": max(-0.5, min(0.5, magnitude)),
-                }
-                for (_, subject_id, _), magnitude in demand_effects.items()
-            ]
-            data_lf = data_lf.join(pl.DataFrame(demand_rows).lazy(), on="country_id", how="left").with_columns(
-                pl.col("_event_demand_modifier").fill_null(0.0)
-            )
-        else:
-            data_lf = data_lf.with_columns(pl.lit(0.0).alias("_event_demand_modifier"))
-        
+
         # --- 1. DYNAMIC ANCHOR & CONSUMPTION POOL ---
-        # Calculate total GDP to find the global average
         # Keep budgets anchored to authoritative national GDP; legacy states may only carry GDP per capita.
         total_gdp = (
-            pl.col("gdp").cast(pl.Float64, strict=False).fill_null(
-                pl.col("gdp_per_capita") * pl.col("population")
-            )
+            pl.col("gdp")
+            .cast(pl.Float64, strict=False)
+            .fill_null(pl.col("gdp_per_capita") * pl.col("population"))
             if "gdp" in country_columns
             else pl.col("gdp_per_capita") * pl.col("population")
         )
@@ -653,11 +1199,17 @@ class InternalEconomySystem(ISystem):
 
         # Calculate Wealth Index (WI) and Propensity to Consume.
         data_lf = data_lf.with_columns(
-            (pl.col("gdp_per_capita") / global_avg_gdp_pc).clip(0.05, 10.0).alias("wealth_index")
+            (pl.col("gdp_per_capita") / global_avg_gdp_pc)
+            .clip(0.05, 10.0)
+            .alias("wealth_index")
         )
-        
+
         data_lf = data_lf.with_columns(
-            (pl.col("population") * (1.0 - pl.col("poverty_rate")) * pl.col("human_dev")).alias("solvent_population"),
+            (
+                pl.col("population")
+                * (1.0 - pl.col("poverty_rate"))
+                * pl.col("human_dev")
+            ).alias("solvent_population"),
             # Propensity formula: Poor countries spend ~90% GDP on consumption, rich ~55%
             (
                 pl.col("total_gdp")
@@ -665,17 +1217,10 @@ class InternalEconomySystem(ISystem):
                 * pl.col("real_income_index")
                 * pl.col("economic_trade_modifier")
                 * (1.0 + pl.col("_event_demand_modifier").clip(-0.5, 0.5))
-            ).alias("total_consumption_pool")
+            ).alias("total_consumption_pool"),
         )
-        
-        calc_order = list(_CONSUMPTION_CALC_ORDER)
-        
-        res_dfs = data_lf
-        raw_demand_cols = list(calc_order)
 
-        # --- 2. RAW DEMAND CALCULATION WITH ELASTICITY ---
-        pending = list(calc_order)
-        computed: set[str] = set()
+        raw_demand_cols: list[str] = list(_CONSUMPTION_CALC_ORDER)
         initial_columns = (
             set(population_data.columns)
             | set(required_metrics)
@@ -688,55 +1233,16 @@ class InternalEconomySystem(ISystem):
                 "total_consumption_pool",
             }
         )
-        while pending:
-            ready = [
-                res_id
-                for res_id in pending
-                if all(
-                    dependency in computed
-                    or dependency in initial_columns
-                    or dependency not in self.CONSUMPTION_FORMULAS
-                    for dependency in self.CONSUMPTION_FORMULAS[res_id]
-                    .get("resource_dependencies", {})
-                )
-            ]
-            if not ready:
-                unresolved = ", ".join(pending)
-                raise ValueError(
-                    f"Cyclic resource demand dependencies: {unresolved}"
-                )
+        res_dfs = self._apply_raw_demand_formulas(
+            data_lf, raw_demand_cols, initial_columns
+        )
 
-            expressions = []
-            for res_id in ready:
-                formula = self.CONSUMPTION_FORMULAS[res_id]
-                elasticity = formula.get("income_elasticity", 1.0)
-
-                # Elasticity changes only the solvent population's demand.
-                expression = (
-                    pl.col("solvent_population")
-                    * formula["solvent_base_consumption"]
-                    * (pl.col("wealth_index") ** elasticity)
-                    + pl.col("population") * formula["general_base_consumption"]
-                ) * formula["output_multiplier"]
-
-                for dependency, coefficient in formula.get(
-                    "resource_dependencies", {}
-                ).items():
-                    if dependency in computed or dependency in initial_columns:
-                        expression = expression + pl.col(dependency) * coefficient
-                expressions.append(expression.alias(res_id))
-
-            # The lazy plan keeps dependency stages but materializes the full demand matrix once.
-            res_dfs = res_dfs.with_columns(expressions)
-            computed.update(ready)
-            pending = [res_id for res_id in pending if res_id not in computed]
-            
         # --- 3. NORMALIZATION TO FIT THE POOL ---
         # Sum all raw demands to find what the population "wants"
         res_dfs = res_dfs.with_columns(
             pl.sum_horizontal(raw_demand_cols).alias("total_raw_demand")
         )
-        
+
         # Create a compression ratio: what they can afford / what they want
         res_dfs = res_dfs.with_columns(
             pl.when(pl.col("total_raw_demand") > 0)
@@ -744,7 +1250,7 @@ class InternalEconomySystem(ISystem):
             .otherwise(0.0)
             .alias("normalization_factor")
         )
-        
+
         # Compress (or expand) all requests to perfectly match their real economic capacity
         res_dfs = res_dfs.with_columns(
             [
@@ -752,14 +1258,18 @@ class InternalEconomySystem(ISystem):
                 for res_id in raw_demand_cols
             ]
         )
-            
+
         # Format output
-        return res_dfs.select(["country_id"] + raw_demand_cols).unpivot(
-            index="country_id",
-            on=raw_demand_cols,
-            variable_name="game_resource_id",
-            value_name="consumption_usd",
-        ).collect()
+        return (
+            res_dfs.select(["country_id"] + raw_demand_cols)
+            .unpivot(
+                index="country_id",
+                on=raw_demand_cols,
+                variable_name="game_resource_id",
+                value_name="consumption_usd",
+            )
+            .collect()
+        )
 
     def _build_resource_ledger(
         self,
@@ -787,7 +1297,7 @@ class InternalEconomySystem(ISystem):
             "domestic_production",
             "production_usd",
         )
-        
+
         # Aggregate real trade flows generated by TradeSystem in the previous phase
         if "trade_network" in state.tables:
             trade_table = state.get_table("trade_network")
@@ -865,15 +1375,20 @@ class InternalEconomySystem(ISystem):
             )
         )
 
-        cols_to_drop = ["avg_price", "base_price", "quality_index", "export_usd", "import_usd"]
+        cols_to_drop = [
+            "avg_price",
+            "base_price",
+            "quality_index",
+            "export_usd",
+            "import_usd",
+        ]
         ledger = ledger.drop(cols_to_drop, strict=False)
-        
-        ledger = (
-            ledger.join(_RESOURCE_LEDGER_METADATA.lazy(), on="game_resource_id", how="left")
-            .with_columns(
-                pl.col("category").fill_null("Unclassified"),
-                pl.col("unit_str").fill_null("units"),
-            )
+
+        ledger = ledger.join(
+            _RESOURCE_LEDGER_METADATA.lazy(), on="game_resource_id", how="left"
+        ).with_columns(
+            pl.col("category").fill_null("Unclassified"),
+            pl.col("unit_str").fill_null("units"),
         )
 
         state.update_table(
@@ -960,18 +1475,22 @@ class InternalEconomySystem(ISystem):
             .cast(pl.Float64, strict=False)
             .fill_null(0.0)
         )
-        ledger = pl.DataFrame(
-            {
-                "country_id": production.get_column("country_id"),
-                "game_resource_id": production.get_column("game_resource_id"),
-                "production_usd": production_values,
-                "trade_usd": pl.Series("trade_usd", [0.0] * production.height),
-                "consumption_usd": consumption_values,
-                "balance_usd": production_values - consumption_values,
-            }
-        ).join(_RESOURCE_LEDGER_METADATA, on="game_resource_id", how="left").with_columns(
-            pl.col("category").fill_null("Unclassified"),
-            pl.col("unit_str").fill_null("units"),
+        ledger = (
+            pl.DataFrame(
+                {
+                    "country_id": production.get_column("country_id"),
+                    "game_resource_id": production.get_column("game_resource_id"),
+                    "production_usd": production_values,
+                    "trade_usd": pl.Series("trade_usd", [0.0] * production.height),
+                    "consumption_usd": consumption_values,
+                    "balance_usd": production_values - consumption_values,
+                }
+            )
+            .join(_RESOURCE_LEDGER_METADATA, on="game_resource_id", how="left")
+            .with_columns(
+                pl.col("category").fill_null("Unclassified"),
+                pl.col("unit_str").fill_null("units"),
+            )
         )
         return ensure_sorted(ledger, keys)
 
@@ -998,7 +1517,9 @@ class InternalEconomySystem(ISystem):
 
         # Ensure macro metrics exist for TradeSystem (Economic Health).
         if "economic_health" not in country_schema:
-            countries_lf = countries_lf.with_columns(pl.lit(1.0).alias("economic_health"))
+            countries_lf = countries_lf.with_columns(
+                pl.lit(1.0).alias("economic_health")
+            )
 
         production_basis_lf = self._production_basis_builder.build(
             state,
@@ -1048,11 +1569,15 @@ class InternalEconomySystem(ISystem):
             },
         ).rename({"country_id": "id"})
 
-        pop_data = (population if population is not None else self._get_population(state)).rename(
-            {"country_id": "id"}
-        )
-        prod_val_lf = prod_val.lazy().join(pop_data.lazy(), on="id", how="left").with_columns(
-            pl.col(["production_income", "gdp", "population"]).fill_null(0)
+        pop_data = (
+            population if population is not None else self._get_population(state)
+        ).rename({"country_id": "id"})
+        prod_val_lf = (
+            prod_val.lazy()
+            .join(pop_data.lazy(), on="id", how="left")
+            .with_columns(
+                pl.col(["production_income", "gdp", "population"]).fill_null(0)
+            )
         )
         prod_val_lf = prod_val_lf.with_columns(
             pl.when(pl.col("population") > 0)
@@ -1063,41 +1588,64 @@ class InternalEconomySystem(ISystem):
 
         if "internal_tax_rate" not in country_schema:
             if "internal_tax_rate" not in self._missing_columns:
-                print(f"[{self.id}] Column 'internal_tax_rate' not found in 'countries'. Defaulting to 0.20.")
+                print(
+                    f"[{self.id}] Column 'internal_tax_rate' not found in 'countries'. Defaulting to 0.20."
+                )
                 self._missing_columns.add("internal_tax_rate")
-            countries_lf = countries_lf.with_columns(pl.lit(0.20).alias("internal_tax_rate"))
+            countries_lf = countries_lf.with_columns(
+                pl.lit(0.20).alias("internal_tax_rate")
+            )
         if "industrial_growth_rate" not in country_schema:
             if "industrial_growth_rate" not in self._missing_columns:
-                print(f"[{self.id}] Column 'industrial_growth_rate' not found in 'countries'. Defaulting to 0.025.")
+                print(
+                    f"[{self.id}] Column 'industrial_growth_rate' not found in 'countries'. Defaulting to 0.025."
+                )
                 self._missing_columns.add("industrial_growth_rate")
-            countries_lf = countries_lf.with_columns(pl.lit(0.025).alias("industrial_growth_rate"))
+            countries_lf = countries_lf.with_columns(
+                pl.lit(0.025).alias("industrial_growth_rate")
+            )
 
-        updated_countries_lf = countries_lf.drop(["gdp", "gdp_per_capita"], strict=False).join(
-            prod_val_lf.select("id", "production_income", "gdp", "gdp_per_capita"),
-            on="id",
-            how="left",
-        ).with_columns(
-            pl.col(["production_income", "gdp", "gdp_per_capita"]).fill_null(0)
+        updated_countries_lf = (
+            countries_lf.drop(["gdp", "gdp_per_capita"], strict=False)
+            .join(
+                prod_val_lf.select("id", "production_income", "gdp", "gdp_per_capita"),
+                on="id",
+                how="left",
+            )
+            .with_columns(
+                pl.col(["production_income", "gdp", "gdp_per_capita"]).fill_null(0)
+            )
         )
-        updated_countries = updated_countries_lf.with_columns(
-            (
-                pl.col("money_reserves")
-                + pl.col("production_income") * pl.col("internal_tax_rate").fill_null(0.20)
-            ).alias("money_reserves")
-        ).drop("production_income").sort("id").collect()
+        updated_countries = (
+            updated_countries_lf.with_columns(
+                (
+                    pl.col("money_reserves")
+                    + pl.col("production_income")
+                    * pl.col("internal_tax_rate").fill_null(0.20)
+                ).alias("money_reserves")
+            )
+            .drop("production_income")
+            .sort("id")
+            .collect()
+        )
         state.update_table("countries", updated_countries)
 
         # Base organic industrial growth over time.
-        prod_table_lf = prod_table.lazy().join(
-            updated_countries.lazy().select("id", "industrial_growth_rate"),
-            left_on="country_id",
-            right_on="id",
-            how="left",
-        ).with_columns(
-            pl.col("industrial_growth_rate").fill_null(0.025)
+        prod_table_lf = (
+            prod_table.lazy()
+            .join(
+                updated_countries.lazy().select("id", "industrial_growth_rate"),
+                left_on="country_id",
+                right_on="id",
+                how="left",
+            )
+            .with_columns(pl.col("industrial_growth_rate").fill_null(0.025))
         )
         prod_table_lf = prod_table_lf.with_columns(
-            (pl.col("domestic_production") * (1.0 + (pl.col("industrial_growth_rate") * fraction))).alias("domestic_production")
+            (
+                pl.col("domestic_production")
+                * (1.0 + (pl.col("industrial_growth_rate") * fraction))
+            ).alias("domestic_production")
         )
         state.update_table(
             "domestic_production",

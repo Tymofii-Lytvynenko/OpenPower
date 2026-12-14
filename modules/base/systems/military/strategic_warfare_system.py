@@ -742,7 +742,7 @@ class StrategicWarfareSystem(ISystem):
 
     def _prepare_launch(self, state, weapons, orders, action, countries, indexes=None):
         error = self._validate_launch_preconditions(
-            state, weapons, action, countries, indexes
+            state, weapons, orders, action, countries, indexes
         )
         if error:
             return self._reject(state, action, error)
@@ -812,7 +812,7 @@ class StrategicWarfareSystem(ISystem):
         return launch_order
 
     def _validate_launch_preconditions(
-        self, state, weapons, action, countries, indexes
+        self, state, weapons, orders, action, countries, indexes
     ):
         owner = self._tag(action.country_tag)
         region = self._region_by_id(state, int(action.target_region_id), indexes)
@@ -832,7 +832,7 @@ class StrategicWarfareSystem(ISystem):
 
         weapon = self._find_launch_weapon(weapons, owner, action)
         error = self._validate_weapon_readiness(
-            state, weapons, action, owner, weapon, indexes
+            state, orders, action, owner, weapon, indexes
         )
         if error:
             return error
@@ -840,9 +840,13 @@ class StrategicWarfareSystem(ISystem):
             state, owner, target_id, action, weapon, countries, indexes
         )
 
-    def _validate_weapon_readiness(
-        self, state, weapons, action, owner, weapon, indexes
-    ):
+    def _has_pending_launch_order(self, orders, weapon) -> bool:
+        return any(
+            row.get("status") == "pending" and row.get("weapon_id") == weapon.get("id")
+            for row in orders
+        )
+
+    def _validate_weapon_readiness(self, state, orders, action, owner, weapon, indexes):
         if weapon is None:
             return "No matching strategic weapon is owned by the launching country."
         if (
@@ -853,6 +857,8 @@ class StrategicWarfareSystem(ISystem):
             return "The selected weapon is destroyed, unavailable, or not ready."
         if not self._research_permits(state, owner, weapon, indexes):
             return "Required strategic program and weapon research are incomplete."
+        if self._has_pending_launch_order(orders, weapon):
+            return "This weapon already has a pending launch order."
         target_mode = str(action.target_mode or "military").strip().lower()
         if target_mode not in {"military", "civilian"}:
             return "The selected target mode is unsupported."
@@ -872,19 +878,15 @@ class StrategicWarfareSystem(ISystem):
         if level not in PAYLOAD_PROFILES or level > max_payload:
             return "The payload level exceeds the weapon's researched design."
         return self._validate_launch_range(
-            state, weapons, action, owner, weapon, region, indexes
+            state, action, owner, weapon, region, indexes
         )
 
-    def _validate_launch_range(
-        self, state, weapons, action, owner, weapon, region, indexes
-    ):
-        if not self._validate_launch_origin_region(
-            state, weapons, action, owner, indexes
-        ):
-            return "The requested weapon origin region does not exist or is invalid."
-        origin = self._resolve_launch_origin(state, weapons, action, owner, indexes)
-        if origin is None:
-            return "The weapon has no valid origin region."
+    def _validate_launch_range(self, state, action, owner, weapon, region, indexes):
+        origin, error = self._validate_launch_origin(
+            state, weapon, action, owner, indexes
+        )
+        if error or origin is None:
+            return error or "The weapon has no valid origin region."
         distance = self._distance_km(origin, region)
         if distance > max(0.0, self._finite(weapon.get("range_km"))):
             return "The target is outside this weapon's operational range."
@@ -939,14 +941,31 @@ class StrategicWarfareSystem(ISystem):
             == int(region.get("id") or 0)
         )
 
-    def _validate_launch_origin_region(self, state, weapons, action, owner, indexes):
-        asset_origin_id = int(weapons[0].get("origin_region_id") or 0) if weapons else 0
+    def _validate_launch_origin(
+        self, state, weapon, action, owner, indexes
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        asset_origin_id = int(weapon.get("origin_region_id") or 0)
         requested_origin_id = int(action.origin_region_id or 0)
-        if requested_origin_id:
-            origin = self._region_by_id(state, requested_origin_id, indexes)
-            if origin is None or self._tag(origin.get("owner")) != owner:
-                return False
-        return True
+        if (
+            requested_origin_id
+            and asset_origin_id
+            and requested_origin_id != asset_origin_id
+        ):
+            return (
+                None,
+                "The requested origin does not match the selected weapon's registered origin.",
+            )
+        origin_id = requested_origin_id or asset_origin_id
+        origin = self._region_by_id(state, origin_id, indexes)
+        if requested_origin_id and origin is None:
+            return None, "The requested weapon origin region does not exist."
+        if origin is not None and self._tag(origin.get("owner")) != owner:
+            return None, "The weapon's origin region is not controlled by its owner."
+        if origin is None:
+            origin = self._home_region(state, owner, indexes)
+        if origin is None:
+            return None, "The weapon has no valid origin region."
+        return origin, None
 
     def _resolve_launch_origin(self, state, weapons, action, owner, indexes):
         weapon = self._find_launch_weapon(weapons, owner, action)

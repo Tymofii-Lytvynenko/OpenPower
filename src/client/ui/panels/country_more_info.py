@@ -169,13 +169,22 @@ class CountryMoreInfoPresenter:
         region_ids = self._region_ids(country_regions)
         population_bands = self._population_bands(country_regions)
         population_total = sum(band.value for band in population_bands)
-        land_column = "land_area_km2" if "land_area_km2" in country_regions.columns else "area_km2"
+        land_column = (
+            "land_area_km2"
+            if "land_area_km2" in country_regions.columns
+            else "area_km2"
+        )
         land_area = self._sum_column(country_regions, land_column)
-        world_area = self._sum_column(getattr(state, "tables", {}).get("regions"), land_column)
+        world_area = self._sum_column(
+            getattr(state, "tables", {}).get("regions"), land_column
+        )
         regional_areas = {}
         for column in (
-            "arable_area_km2", "forest_area_km2", "protected_area_km2",
-            "other_land_area_km2", "inland_water_area_km2",
+            "arable_area_km2",
+            "forest_area_km2",
+            "protected_area_km2",
+            "other_land_area_km2",
+            "inland_water_area_km2",
         ):
             available = f"{column}_available"
             if (
@@ -195,7 +204,11 @@ class CountryMoreInfoPresenter:
         countries = getattr(state, "tables", {}).get("countries")
         world_hdi = None
         if countries is not None and "human_dev" in countries.columns:
-            values = countries.get_column("human_dev").cast(pl.Float64, strict=False).drop_nulls()
+            values = (
+                countries.get_column("human_dev")
+                .cast(pl.Float64, strict=False)
+                .drop_nulls()
+            )
             valid = [value for value in values if isfinite(value) and 0 <= value <= 1]
             if valid:
                 world_hdi = sum(valid) / len(valid) * 100.0
@@ -212,8 +225,11 @@ class CountryMoreInfoPresenter:
             population_total=population_total,
             population_bands=population_bands,
             population_available=population_available,
-            birth_rate_per_1000=self._population_weighted_rate(country_regions, "birth_rate_per_1000")
-            if population_available else None,
+            birth_rate_per_1000=self._population_weighted_rate(
+                country_regions, "birth_rate_per_1000"
+            )
+            if population_available
+            else None,
             death_rate_per_1000=country_row.get("death_rate_per_1000"),
             density_per_km2=(population_total / land_area) if land_area > 0 else 0.0,
             human_dev_pct=as_percent(country_row["human_dev"])
@@ -276,7 +292,14 @@ class CountryMoreInfoPresenter:
                     for row in table.to_dicts()
                     if str(row.get("country_id") or "").strip().upper() == tag
                 ]
-            except Exception:
+            except (
+                pl.exceptions.PolarsError,
+                RuntimeError,
+                TypeError,
+                ValueError,
+                KeyError,
+                AttributeError,
+            ):
                 return []
 
         raw_entries = rows_for_country(party_table)
@@ -361,7 +384,14 @@ class CountryMoreInfoPresenter:
                 for row in table.to_dicts()
                 if str(row.get("country_id") or "").strip().upper() == tag
             ]
-        except Exception:
+        except (
+            pl.exceptions.PolarsError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ):
             return ()
 
         grouped: dict[str, dict] = {}
@@ -440,7 +470,14 @@ class CountryMoreInfoPresenter:
 
         try:
             return regions.filter(pl.col(authority_col) == tag)
-        except Exception:
+        except (
+            pl.exceptions.PolarsError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ):
             return pl.DataFrame()
 
     def _region_ids(self, regions: pl.DataFrame) -> tuple[int, ...]:
@@ -452,15 +489,18 @@ class CountryMoreInfoPresenter:
             if int(value) > 0
         )
 
-    def _population_weighted_rate(self, regions: pl.DataFrame, column: str) -> float | None:
+    def _population_weighted_rate(
+        self, regions: pl.DataFrame, column: str
+    ) -> float | None:
         if column not in regions.columns:
             return None
         population = pl.sum_horizontal("pop_14", "pop_15_64", "pop_65")
         populated = regions.filter(population > 0)
         rate = pl.col(column)
-        if populated.is_empty() or not populated.select(
-            rate.is_finite().fill_null(False).all()
-        ).item():
+        if (
+            populated.is_empty()
+            or not populated.select(rate.is_finite().fill_null(False).all()).item()
+        ):
             return None
         return populated.select((rate * population).sum() / population.sum()).item()
 
@@ -509,7 +549,14 @@ class CountryMoreInfoPresenter:
                     .sort("count", descending=True)
                 )
                 total = float(grouped["count"].sum() or 0.0)
-        except Exception:
+        except (
+            pl.exceptions.PolarsError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ):
             return ()
 
         colors = (
@@ -547,7 +594,14 @@ class CountryMoreInfoPresenter:
                 .agg(pl.col("domestic_production").sum().alias("value"))
                 .sort("value", descending=True)
             )
-        except Exception:
+        except (
+            pl.exceptions.PolarsError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ):
             return ()
 
         total = float(grouped["value"].sum() or 0.0) if not grouped.is_empty() else 0.0
@@ -594,7 +648,14 @@ class CountryMoreInfoPresenter:
             return 0.0
         try:
             return safe_float(df.select(pl.col(column).sum()).item())
-        except Exception:
+        except (
+            pl.exceptions.PolarsError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ):
             return 0.0
 
     def _format_money(self, value: float) -> str:
@@ -680,6 +741,44 @@ class CountryMoreInfoPanel:
 
     def _render_party_roster_content(self, model: CountryMoreInfoModel) -> None:
         roster = model.party_roster_2001
+        self._render_party_roster_header(model, roster)
+
+        viewport = imgui.get_io().display_size
+        dialog_height = max(280.0, min(640.0, float(viewport.y) - 48.0))
+        child_height = max(100.0, dialog_height - 170.0)
+        list_open = imgui.begin_child(
+            "CountryPartyRosterRows",
+            (0.0, child_height),
+            True,
+            test_id="country.info.party_roster.list",
+        )
+        try:
+            if list_open:
+                if roster.entries:
+                    self._render_factbook_party_entries(roster)
+                if roster.supplemental_entries:
+                    self._render_supplemental_party_entries(roster.supplemental_entries)
+                elif not roster.entries:
+                    imgui.text_disabled(
+                        "No source-backed party records are available for this country.",
+                        test_id="country.info.party_roster.empty",
+                    )
+                if model.election_results_2001:
+                    self._render_election_results(model.election_results_2001)
+        finally:
+            imgui.end_child()
+
+        if imgui.button(
+            "CLOSE",
+            test_id="country.info.party_roster.close",
+        ):
+            self._party_roster_open = False
+
+    def _render_party_roster_header(
+        self,
+        model: CountryMoreInfoModel,
+        roster: PartyRosterContext2001,
+    ) -> None:
         imgui.text_wrapped(
             f"{model.name} ({model.tag}) — read-only historical party and election records. "
             "Supplemental election sources are separated from the CIA Factbook. No gameplay "
@@ -717,63 +816,35 @@ class CountryMoreInfoPanel:
                 test_id="country.info.party_roster.source_note",
             )
 
-        viewport = imgui.get_io().display_size
-        dialog_height = max(280.0, min(640.0, float(viewport.y) - 48.0))
-        child_height = max(100.0, dialog_height - 170.0)
-        list_open = imgui.begin_child(
-            "CountryPartyRosterRows",
-            (0.0, child_height),
-            True,
-            test_id="country.info.party_roster.list",
-        )
-        try:
-            if list_open:
-                if roster.entries:
-                    for index, entry in enumerate(roster.entries):
-                        imgui.text_wrapped(
-                            entry.source_entry or entry.display_name,
-                            test_id=f"country.info.party_roster.entry.{index}",
-                        )
-                        if entry.leader_status == "reported":
-                            imgui.text_wrapped(
-                                f"Leaders: {entry.leaders_text}",
-                                test_id=f"country.info.party_roster.leaders.{index}",
-                            )
-                        elif entry.leader_status == "not_reported":
-                            imgui.text_disabled(
-                                "Leader not reported in the source entry.",
-                                test_id=f"country.info.party_roster.leaders.{index}",
-                            )
-                        else:
-                            imgui.text_disabled(
-                                "No leader was listed in the source entry.",
-                                test_id=f"country.info.party_roster.leaders.{index}",
-                            )
-                    if roster.source_notes:
-                        imgui.separator_text("Additional Factbook notes")
-                        for index, note in enumerate(roster.source_notes):
-                            imgui.text_wrapped(
-                                note,
-                                test_id=f"country.info.party_roster.note.{index}",
-                            )
-                if roster.supplemental_entries:
-                    self._render_supplemental_party_entries(roster.supplemental_entries)
-                else:
-                    if not roster.entries:
-                        imgui.text_disabled(
-                            "No source-backed party records are available for this country.",
-                            test_id="country.info.party_roster.empty",
-                        )
-                if model.election_results_2001:
-                    self._render_election_results(model.election_results_2001)
-        finally:
-            imgui.end_child()
-
-        if imgui.button(
-            "CLOSE",
-            test_id="country.info.party_roster.close",
-        ):
-            self._party_roster_open = False
+    @staticmethod
+    def _render_factbook_party_entries(roster: PartyRosterContext2001) -> None:
+        for index, entry in enumerate(roster.entries):
+            imgui.text_wrapped(
+                entry.source_entry or entry.display_name,
+                test_id=f"country.info.party_roster.entry.{index}",
+            )
+            if entry.leader_status == "reported":
+                imgui.text_wrapped(
+                    f"Leaders: {entry.leaders_text}",
+                    test_id=f"country.info.party_roster.leaders.{index}",
+                )
+            elif entry.leader_status == "not_reported":
+                imgui.text_disabled(
+                    "Leader not reported in the source entry.",
+                    test_id=f"country.info.party_roster.leaders.{index}",
+                )
+            else:
+                imgui.text_disabled(
+                    "No leader was listed in the source entry.",
+                    test_id=f"country.info.party_roster.leaders.{index}",
+                )
+        if roster.source_notes:
+            imgui.separator_text("Additional Factbook notes")
+            for index, note in enumerate(roster.source_notes):
+                imgui.text_wrapped(
+                    note,
+                    test_id=f"country.info.party_roster.note.{index}",
+                )
 
     @staticmethod
     def _render_supplemental_party_entries(
@@ -831,53 +902,9 @@ class CountryMoreInfoPanel:
     def _render_election_results(events: tuple[ElectionResultEvent2001, ...]) -> None:
         imgui.separator_text("Historical election results — read-only")
         for event_index, event in enumerate(events):
-            date_text = event.election_date or "date unavailable"
-            if event.additional_election_date:
-                date_text += f" (additional polling: {event.additional_election_date})"
-            if event.result_date:
-                date_text += f"; result date {event.result_date}"
-            imgui.separator_text(f"{event.geography} — {date_text}")
-            imgui.text_wrapped(
-                f"{len(event.results)} reported result rows. {event.result_scope}",
-                test_id=f"country.info.election_results.scope.{event_index}",
-            )
-            if event.source_name:
-                imgui.text_wrapped(
-                    f"Source organization: {event.source_name}",
-                    test_id=f"country.info.election_results.source.{event_index}",
-                )
-            if event.source_reference:
-                imgui.text_wrapped(
-                    f"Source: {event.source_reference}",
-                    test_id=f"country.info.election_results.reference.{event_index}",
-                )
-            if event.source_url:
-                imgui.text_wrapped(
-                    event.source_url,
-                    test_id=f"country.info.election_results.url.{event_index}",
-                )
-            if event.source_note:
-                imgui.text_wrapped(
-                    event.source_note,
-                    test_id=f"country.info.election_results.note.{event_index}",
-                )
+            CountryMoreInfoPanel._render_election_event_header(event_index, event)
             for result_index, result in enumerate(event.results):
-                values = []
-                if result.votes is not None:
-                    values.append(f"{result.votes:,} votes")
-                if result.vote_share_pct is not None:
-                    values.append(f"{result.vote_share_pct:.2f}%")
-                if result.seats is not None:
-                    seat_text = f"{result.seats} seats"
-                    if result.general_seats is not None or result.special_seats is not None:
-                        seat_parts = []
-                        if result.general_seats is not None:
-                            seat_parts.append(f"{result.general_seats} general")
-                        if result.special_seats is not None:
-                            seat_parts.append(f"{result.special_seats} special")
-                        seat_text += f" ({', '.join(seat_parts)})"
-                    values.append(seat_text)
-                detail = ", ".join(values) if values else "no numeric result reported"
+                detail = CountryMoreInfoPanel._format_election_result_detail(result)
                 imgui.text_wrapped(
                     f"{result.result_label} — {detail}",
                     test_id=(
@@ -885,6 +912,61 @@ class CountryMoreInfoPanel:
                         f"{result_index}"
                     ),
                 )
+
+    @staticmethod
+    def _render_election_event_header(
+        event_index: int,
+        event: ElectionResultEvent2001,
+    ) -> None:
+        date_text = event.election_date or "date unavailable"
+        if event.additional_election_date:
+            date_text += f" (additional polling: {event.additional_election_date})"
+        if event.result_date:
+            date_text += f"; result date {event.result_date}"
+        imgui.separator_text(f"{event.geography} — {date_text}")
+        imgui.text_wrapped(
+            f"{len(event.results)} reported result rows. {event.result_scope}",
+            test_id=f"country.info.election_results.scope.{event_index}",
+        )
+        if event.source_name:
+            imgui.text_wrapped(
+                f"Source organization: {event.source_name}",
+                test_id=f"country.info.election_results.source.{event_index}",
+            )
+        if event.source_reference:
+            imgui.text_wrapped(
+                f"Source: {event.source_reference}",
+                test_id=f"country.info.election_results.reference.{event_index}",
+            )
+        if event.source_url:
+            imgui.text_wrapped(
+                event.source_url,
+                test_id=f"country.info.election_results.url.{event_index}",
+            )
+        if event.source_note:
+            imgui.text_wrapped(
+                event.source_note,
+                test_id=f"country.info.election_results.note.{event_index}",
+            )
+
+    @staticmethod
+    def _format_election_result_detail(result: ElectionResultEntry2001) -> str:
+        values = []
+        if result.votes is not None:
+            values.append(f"{result.votes:,} votes")
+        if result.vote_share_pct is not None:
+            values.append(f"{result.vote_share_pct:.2f}%")
+        if result.seats is not None:
+            seat_text = f"{result.seats} seats"
+            seat_parts = []
+            if result.general_seats is not None:
+                seat_parts.append(f"{result.general_seats} general")
+            if result.special_seats is not None:
+                seat_parts.append(f"{result.special_seats} special")
+            if seat_parts:
+                seat_text += f" ({', '.join(seat_parts)})"
+            values.append(seat_text)
+        return ", ".join(values) if values else "no numeric result reported"
 
     @staticmethod
     def _party_roster_status_message(
@@ -934,19 +1016,51 @@ class CountryMoreInfoPanel:
             lambda width, height: self._draw_region_map(model, width, height),
         )
         for label_slot, meter_slot, value_slot, label, column in (
-            ("lblArableLand", "frmArableLand", "txtArableLand", "Arable land", "arable_area_km2"),
+            (
+                "lblArableLand",
+                "frmArableLand",
+                "txtArableLand",
+                "Arable land",
+                "arable_area_km2",
+            ),
             ("lblForests", "frmForests", "txtForests", "Forests", "forest_area_km2"),
-            ("lblNationalParks", "frmNationalParks", "txtNationalParks", "Protected areas", "protected_area_km2"),
-            ("lblUnusable", "frmUnusable", "txtUnusable", "Other land", "other_land_area_km2"),
+            (
+                "lblNationalParks",
+                "frmNationalParks",
+                "txtNationalParks",
+                "Protected areas",
+                "protected_area_km2",
+            ),
+            (
+                "lblUnusable",
+                "frmUnusable",
+                "txtUnusable",
+                "Other land",
+                "other_land_area_km2",
+            ),
         ):
             area = model.land_use_areas_km2.get(column)
-            share = area / model.land_area_km2 if area is not None and model.land_area_km2 > 0 else None
-            ui.text(f"frmLand/{label_slot}", label, test_id=f"country.info.land_cover.label.{value_slot}")
-            ui.meter(f"frmLand/{meter_slot}", share if share is not None else 0.0, GAMETHEME.colors.info)
+            share = (
+                area / model.land_area_km2
+                if area is not None and model.land_area_km2 > 0
+                else None
+            )
             ui.text(
-                f"frmLand/{value_slot}", self._format_percent(share * 100) if share is not None else "—",
+                f"frmLand/{label_slot}",
+                label,
+                test_id=f"country.info.land_cover.label.{value_slot}",
+            )
+            ui.meter(
+                f"frmLand/{meter_slot}",
+                share if share is not None else 0.0,
+                GAMETHEME.colors.info,
+            )
+            ui.text(
+                f"frmLand/{value_slot}",
+                self._format_percent(share * 100) if share is not None else "—",
                 tooltip="Share of the land in currently controlled regions."
-                if share is not None else "Current land-use data is incomplete.",
+                if share is not None
+                else "Current land-use data is incomplete.",
                 test_id=f"country.info.land_cover.{value_slot}",
             )
 
@@ -957,7 +1071,9 @@ class CountryMoreInfoPanel:
             "frmHumanDevelopment/lblTitle",
             "HUMAN DEVELOPMENT",
         )
-        country_hdi = model.human_dev_pct / 100.0 if model.human_dev_pct is not None else None
+        country_hdi = (
+            model.human_dev_pct / 100.0 if model.human_dev_pct is not None else None
+        )
         country_value = (
             self._format_percent(country_hdi * 100.0)
             if country_hdi is not None
@@ -1054,7 +1170,8 @@ class CountryMoreInfoPanel:
                 f"{rate:.1f} ‰" if rate is not None else "—",
                 tooltip=(
                     f"Modeled {event} per year per 1,000 residents."
-                    if rate is not None else f"Current {label.lower()} data is unavailable."
+                    if rate is not None
+                    else f"Current {label.lower()} data is unavailable."
                 ),
                 test_id=f"country.info.{label.lower().replace(' ', '_')}.value",
             )
@@ -1079,7 +1196,9 @@ class CountryMoreInfoPanel:
         ui.text("frmTerrain/lblWaterArea", "Water area (km²)")
         ui.text(
             "frmTerrain/txtWaterArea",
-            self._format_int(model.inland_water_area_km2) if model.inland_water_area_km2 is not None else "—",
+            self._format_int(model.inland_water_area_km2)
+            if model.inland_water_area_km2 is not None
+            else "—",
             tooltip="Inland water across currently controlled regions.",
             test_id="country.info.water_area.value",
         )
@@ -1087,7 +1206,8 @@ class CountryMoreInfoPanel:
         ui.text(
             "frmTerrain/txtTotalArea",
             self._format_int(model.land_area_km2 + model.inland_water_area_km2)
-            if model.land_area_available and model.inland_water_area_km2 is not None else "—",
+            if model.land_area_available and model.inland_water_area_km2 is not None
+            else "—",
             tooltip="Land and inland water across currently controlled regions.",
             test_id="country.info.total_area.value",
         )
@@ -1185,7 +1305,11 @@ class CountryMoreInfoPanel:
             except (TypeError, ValueError):
                 return None
             value = estimates.get(key) if isinstance(estimates, dict) else None
-            if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value):
+            if (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and isfinite(value)
+            ):
                 return float(value)
             return None
         value = row.get(key)
@@ -1249,12 +1373,8 @@ class CountryMoreInfoPanel:
                     row.get("scenario_other_land_2001_scope"),
                     "country scope unavailable",
                 )
-                note = safe_text(
-                    row.get("scenario_other_land_2001_source_note"), ""
-                )
-                urls = safe_text(
-                    row.get("scenario_other_land_2001_source_urls"), ""
-                )
+                note = safe_text(row.get("scenario_other_land_2001_source_note"), "")
+                urls = safe_text(row.get("scenario_other_land_2001_source_urls"), "")
                 lines.append(
                     f"Low-confidence Other land scenario estimate for 2001: "
                     f"{area} ha; {estimate:.4f}% of the source land-area denominator. "
@@ -1309,12 +1429,8 @@ class CountryMoreInfoPanel:
             }:
                 continue
             value = safe_float(row.get(value_key), 0.0)
-            precision = safe_text(
-                row.get(f"{value_key}_precision"), "reported"
-            )
-            period = safe_text(
-                row.get(f"{value_key}_reported_period"), year
-            )
+            precision = safe_text(row.get(f"{value_key}_precision"), "reported")
+            period = safe_text(row.get(f"{value_key}_reported_period"), year)
             source_name = safe_text(
                 row.get(f"{value_key}_source_name"),
                 "Palestinian Central Bureau of Statistics",
@@ -1323,15 +1439,11 @@ class CountryMoreInfoPanel:
             source_location = safe_text(
                 row.get(f"{value_key}_source_location"), "source table unavailable"
             )
-            scope = safe_text(
-                row.get(f"{value_key}_geographic_scope"), "West Bank"
-            )
+            scope = safe_text(row.get(f"{value_key}_geographic_scope"), "West Bank")
             coverage_limit = safe_text(
                 row.get(f"{value_key}_coverage_limit"), "coverage is incomplete"
             )
-            handling_note = safe_text(
-                row.get(f"{value_key}_handling_note"), ""
-            )
+            handling_note = safe_text(row.get(f"{value_key}_handling_note"), "")
             approximate = "about " if precision == "approximate" else ""
             observations.append(
                 f"Separate PNA-controlled natural-reserves context, {year}: "
@@ -1390,7 +1502,9 @@ class CountryMoreInfoPanel:
                     else []
                 )
             )
-        if protected_area is not None and row.get("terrestrial_protected_area_pct_2000_available") in (False, "False", "false", 0):
+        if protected_area is not None and row.get(
+            "terrestrial_protected_area_pct_2000_available"
+        ) in (False, "False", "false", 0):
             result = f"Terrestrial protected area: {protected_area:.1f}%."
             if safe_text(row.get("id"), "").upper() == "PSE":
                 result += " " + " ".join(
@@ -1552,84 +1666,101 @@ class CountryMoreInfoPanel:
             value = self._historical_value(model, key)
             if value is not None:
                 details.append(f"{label}: {value:.2f} {units}")
+        details.extend(self._historical_poverty_details(model))
+        details.extend(self._national_poverty_supplement_details(model))
+        details.extend(self._pip_poverty_details(model))
+        details.extend(self._gameplay_poverty_model_details(model))
+        prefix = "Birth/death rates are per 1,000 residents; sourced observations are dated 2001."
+        return f"{prefix} " + (
+            "; ".join(details)
+            if details
+            else "Additional historical demographic observations unavailable."
+        )
+
+    def _historical_poverty_details(self, model: CountryMoreInfoModel) -> list[str]:
         poverty = self._historical_value(model, "historical_poverty_rate_pct")
+        if poverty is None:
+            return []
         poverty_year = self._historical_value(model, "historical_poverty_rate_year")
-        if poverty is not None:
-            provenance = self._historical_provenance(
-                model, "historical_poverty_rate_pct"
+        provenance = self._historical_provenance(model, "historical_poverty_rate_pct")
+        observation_year = provenance.get("observation_year") or poverty_year
+        estimate_year = (
+            int(observation_year) if observation_year else "year unspecified"
+        )
+        source = safe_text(provenance.get("source"), "source unspecified")
+        source_year = provenance.get("source_year")
+        if source == "SI.POV.NAHC":
+            source_label = "World Bank WDI SI.POV.NAHC"
+        else:
+            source_label = (
+                f"{source}, source year {source_year}" if source_year else source
             )
-            observation_year = provenance.get("observation_year") or poverty_year
-            estimate_year = (
-                int(observation_year) if observation_year else "year unspecified"
-            )
-            source = safe_text(provenance.get("source"), "source unspecified")
-            source_year = provenance.get("source_year")
-            if source == "SI.POV.NAHC":
-                source_label = "World Bank WDI SI.POV.NAHC"
-            else:
-                source_label = (
-                    f"{source}, source year {source_year}" if source_year else source
-                )
+        details = [
+            f"poverty estimate: {poverty:.1f}% (observation year {estimate_year}; {source_label})"
+        ]
+        if source == "SI.POV.NAHC":
             details.append(
-                f"poverty estimate: {poverty:.1f}% (observation year {estimate_year}; {source_label})"
+                "national poverty-line values are country-specific and not cross-country comparable"
             )
-            if source == "SI.POV.NAHC":
-                details.append(
-                    "national poverty-line values are country-specific and not cross-country comparable"
-                )
+        return details
+
+    def _national_poverty_supplement_details(
+        self, model: CountryMoreInfoModel
+    ) -> list[str]:
         national_poverty = self._historical_value(
             model, "historical_national_poverty_supplement_pct"
         )
         national_poverty_available = model.historical_metrics.get(
             "historical_national_poverty_supplement_available"
         )
-        if national_poverty is not None and national_poverty_available is not False:
-            row = model.historical_metrics
-            observation_year = safe_text(
-                row.get("historical_national_poverty_supplement_reference_year"),
-                "year unspecified",
-            )
-            survey_period = safe_text(
-                row.get("historical_national_poverty_supplement_survey_period"),
-                "survey period unspecified",
-            )
-            line = safe_text(
-                row.get("historical_national_poverty_supplement_line_definition"),
-                "national poverty line definition unavailable",
-            )
-            welfare = safe_text(
-                row.get("historical_national_poverty_supplement_welfare_measure"),
-                "welfare measure unavailable",
-            )
-            scope = safe_text(
-                row.get("historical_national_poverty_supplement_scope"),
-                "population scope unavailable",
-            )
-            method = safe_text(
-                row.get("historical_national_poverty_supplement_method"), ""
-            )
-            source = safe_text(
-                row.get("historical_national_poverty_supplement_source"),
-                "source unspecified",
-            )
-            source_url = safe_text(
-                row.get("historical_national_poverty_supplement_source_url"), ""
-            )
-            source_note = safe_text(
-                row.get("historical_national_poverty_supplement_source_note"), ""
-            )
-            detail = (
-                f"National poverty-line alternative: {national_poverty:.1f}% "
-                f"(observation year {observation_year}; survey period {survey_period}; "
-                f"{source}). {line} Welfare: {welfare}. Scope: {scope}."
-            )
-            if method:
-                detail += f" Method: {method}."
-            if source_note:
-                detail += f" {source_note}"
-            if source_url:
-                detail += f" Source: {source_url}"
-            details.append(detail)
+        if national_poverty is None or national_poverty_available is False:
+            return []
+        row = model.historical_metrics
+        observation_year = safe_text(
+            row.get("historical_national_poverty_supplement_reference_year"),
+            "year unspecified",
+        )
+        survey_period = safe_text(
+            row.get("historical_national_poverty_supplement_survey_period"),
+            "survey period unspecified",
+        )
+        line = safe_text(
+            row.get("historical_national_poverty_supplement_line_definition"),
+            "national poverty line definition unavailable",
+        )
+        welfare = safe_text(
+            row.get("historical_national_poverty_supplement_welfare_measure"),
+            "welfare measure unavailable",
+        )
+        scope = safe_text(
+            row.get("historical_national_poverty_supplement_scope"),
+            "population scope unavailable",
+        )
+        method = safe_text(row.get("historical_national_poverty_supplement_method"), "")
+        source = safe_text(
+            row.get("historical_national_poverty_supplement_source"),
+            "source unspecified",
+        )
+        source_url = safe_text(
+            row.get("historical_national_poverty_supplement_source_url"), ""
+        )
+        source_note = safe_text(
+            row.get("historical_national_poverty_supplement_source_note"), ""
+        )
+        detail = (
+            f"National poverty-line alternative: {national_poverty:.1f}% "
+            f"(observation year {observation_year}; survey period {survey_period}; "
+            f"{source}). {line} Welfare: {welfare}. Scope: {scope}."
+        )
+        if method:
+            detail += f" Method: {method}."
+        if source_note:
+            detail += f" {source_note}"
+        if source_url:
+            detail += f" Source: {source_url}"
+        return [detail]
+
+    def _pip_poverty_details(self, model: CountryMoreInfoModel) -> list[str]:
         pip_headcount = self._historical_value(
             model, "historical_poverty_global_3usd_2021_ppp_pct"
         )
@@ -1640,59 +1771,61 @@ class CountryMoreInfoPanel:
                 ),
                 "no exact-year national survey record available",
             )
-            details.append(
+            return [
                 "PIP $3/day (2021 PPP) poverty headcount: unavailable "
                 f"({unavailable_note})"
-            )
-        else:
-            row = model.historical_metrics
-            pip_survey_year = self._historical_value(
-                model,
-                "historical_poverty_global_3usd_2021_ppp_pct_survey_year",
-            )
-            survey_year = (
-                f"{pip_survey_year:.2f}" if pip_survey_year is not None else "2001"
-            )
-            welfare_type = safe_text(
-                row.get("historical_poverty_global_3usd_2021_ppp_pct_welfare_type"),
-                "income or consumption",
-            )
-            survey = safe_text(
-                row.get("historical_poverty_global_3usd_2021_ppp_pct_survey_acronym"),
-                "survey name unavailable",
-            )
-            population_scope = safe_text(
-                row.get("historical_poverty_global_3usd_2021_ppp_pct_population_scope"),
-                "population age scope unavailable",
+            ]
+        row = model.historical_metrics
+        pip_survey_year = self._historical_value(
+            model,
+            "historical_poverty_global_3usd_2021_ppp_pct_survey_year",
+        )
+        survey_year = (
+            f"{pip_survey_year:.2f}" if pip_survey_year is not None else "2001"
+        )
+        welfare_type = safe_text(
+            row.get("historical_poverty_global_3usd_2021_ppp_pct_welfare_type"),
+            "income or consumption",
+        )
+        survey = safe_text(
+            row.get("historical_poverty_global_3usd_2021_ppp_pct_survey_acronym"),
+            "survey name unavailable",
+        )
+        population_scope = safe_text(
+            row.get("historical_poverty_global_3usd_2021_ppp_pct_population_scope"),
+            "population age scope unavailable",
+        )
+        details = [
+            f"PIP $3/day (2021 PPP) poverty headcount: {pip_headcount:.2f}% "
+            f"(survey year {survey_year}; {welfare_type}; {survey}; "
+            f"{population_scope})"
+        ]
+        alternate = self._historical_value(
+            model,
+            "historical_poverty_global_3usd_2021_ppp_pct_alternate",
+        )
+        if alternate is not None:
+            alternate_welfare = safe_text(
+                row.get(
+                    "historical_poverty_global_3usd_2021_ppp_pct_alternate_welfare_type"
+                ),
+                "alternate welfare measure",
             )
             details.append(
-                f"PIP $3/day (2021 PPP) poverty headcount: {pip_headcount:.2f}% "
-                f"(survey year {survey_year}; {welfare_type}; {survey}; "
-                f"{population_scope})"
+                f"PIP also reports {alternate:.2f}% from the same survey using {alternate_welfare}"
             )
-            alternate = self._historical_value(
-                model,
-                "historical_poverty_global_3usd_2021_ppp_pct_alternate",
+        pip_url = safe_text(
+            row.get("historical_poverty_global_3usd_2021_ppp_pct_source_url"),
+            "",
+        )
+        if pip_url:
+            details.append(
+                "Retrospective PIP estimate using a 2021 PPP line; it is separate from the country-specific national poverty line and was not published as a $3 line in 2001. "
+                f"Source: {pip_url}"
             )
-            if alternate is not None:
-                alternate_welfare = safe_text(
-                    row.get(
-                        "historical_poverty_global_3usd_2021_ppp_pct_alternate_welfare_type"
-                    ),
-                    "alternate welfare measure",
-                )
-                details.append(
-                    f"PIP also reports {alternate:.2f}% from the same survey using {alternate_welfare}"
-                )
-            pip_url = safe_text(
-                row.get("historical_poverty_global_3usd_2021_ppp_pct_source_url"),
-                "",
-            )
-            if pip_url:
-                details.append(
-                    "Retrospective PIP estimate using a 2021 PPP line; it is separate from the country-specific national poverty line and was not published as a $3 line in 2001. "
-                    f"Source: {pip_url}"
-                )
+        return details
+
+    def _gameplay_poverty_model_details(self, model: CountryMoreInfoModel) -> list[str]:
         model_value_key = "gameplay_poverty_estimate_3usd_2021_ppp_pct"
         model_estimate = self._historical_value(model, model_value_key)
         model_type = safe_text(
@@ -1735,14 +1868,12 @@ class CountryMoreInfoPanel:
                 ),
                 "unavailable",
             )
-            details.append(
+            details = [
                 "OpenPower gameplay estimate for the PIP $3/day (2021 PPP) international line: "
-                f"{model_estimate:.2f}% (confidence {confidence}; not a survey result or national-line estimate)."
-            )
-            details.append(
+                f"{model_estimate:.2f}% (confidence {confidence}; not a survey result or national-line estimate).",
                 f"Model: {method} Training observations: {training_count}; nearest source records: {nearest_ids}; "
-                f"2001 HDI input: {hdi_input} ({hdi_quality}); 2001 GNI per capita PPP input: {gni_input}."
-            )
+                f"2001 HDI input: {hdi_input} ({hdi_quality}); 2001 GNI per capita PPP input: {gni_input}.",
+            ]
             model_note = safe_text(
                 row.get("gameplay_poverty_estimate_3usd_2021_ppp_source_note"), ""
             )
@@ -1753,23 +1884,19 @@ class CountryMoreInfoPanel:
             )
             if model_sources:
                 details.append(f"Model input sources: {model_sources}")
-        elif model_type == "not_estimated":
+            return details
+        if model_type == "not_estimated":
             model_note = safe_text(
                 model.historical_metrics.get(
                     "gameplay_poverty_estimate_3usd_2021_ppp_source_note"
                 ),
                 "no usable historical HDI input was available",
             )
-            details.append(
+            return [
                 "OpenPower gameplay estimate for the PIP $3/day (2021 PPP) line: unavailable "
                 f"({model_note})"
-            )
-        prefix = "Birth/death rates are per 1,000 residents; sourced observations are dated 2001."
-        return f"{prefix} " + (
-            "; ".join(details)
-            if details
-            else "Additional historical demographic observations unavailable."
-        )
+            ]
+        return []
 
     @staticmethod
     def _development_supplement_tooltip(model: CountryMoreInfoModel) -> str:
@@ -1853,7 +1980,10 @@ class CountryMoreInfoPanel:
         }:
             return f"Historical HDI proxy, not a comparable UNDP 2001 country observation. {method} Source: {source}. {source_url}"
         if status in {"not_applicable", "not_reported"}:
-            if CountryMoreInfoPanel._historical_value(model, "reference_human_dev") is not None:
+            if (
+                CountryMoreInfoPanel._historical_value(model, "reference_human_dev")
+                is not None
+            ):
                 return "Human development index for 2001."
             return f"No historical country HDI is available. {method} The simulation uses a neutral 0.50 fallback, which is not displayed as an HDI."
         return "No historical HDI value or source classification is available."

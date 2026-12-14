@@ -241,7 +241,11 @@ class CampaignSystem(ISystem):
         self._evaluate_campaign_outcomes(state)
         self._refresh_recommendations(state)
         self._publish_active_rules(state)
-        if (campaigns is None or campaigns.is_empty()) and scenarios is not None and not scenarios.is_empty():
+        if (
+            (campaigns is None or campaigns.is_empty())
+            and scenarios is not None
+            and not scenarios.is_empty()
+        ):
             self._idle_campaign_key = (
                 id(state),
                 int(state.table_revisions.get("campaigns", 0)),
@@ -275,103 +279,23 @@ class CampaignSystem(ISystem):
 
     def _start_campaign(self, state: GameState, action: ActionStartCampaign) -> None:
         actor = self._tag(action.country_tag)
-        player_tag = self._tag(state.globals.get("player_tag"))
-        if player_tag and actor != player_tag:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "The selected country is not assigned to this player.",
-            )
-            return
-
-        scenarios = state.tables.get("campaign_scenarios")
-        scenario = next(
-            (
-                row
-                for row in self._rows(scenarios)
-                if row.get("id") == action.scenario_id
-                and bool(row.get("enabled", True))
-            ),
-            None,
+        campaigns = self._rows(state.tables.get("campaigns"))
+        scenario, player_party_id = self._validate_start_campaign_prerequisites(
+            state, action, actor, campaigns
         )
         if scenario is None:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "The selected scenario is unavailable or disabled.",
-            )
-            return
-        if not self._country_exists(state, actor):
-            self._result(
-                state,
-                action,
-                "rejected",
-                "The selected country has no current country record.",
-            )
-            return
-        player_party_id = str(action.player_party_id or "").strip()
-        if player_party_id and not any(
-            self._tag(row.get("country_id")) == actor
-            and str(row.get("party_id") or "").strip().casefold()
-            == player_party_id.casefold()
-            for row in self._rows(state.tables.get("political_parties"))
-        ):
-            self._result(
-                state,
-                action,
-                "rejected",
-                "The selected political party is unavailable for this country.",
-            )
-            return
-        try:
-            selectable = self._json_list(
-                scenario.get("selectable_country_ids_json") or "[]",
-                "selectable countries",
-            )
-        except (TypeError, ValueError, json.JSONDecodeError) as exc:
-            self._result(state, action, "rejected", str(exc))
-            return
-        if selectable and actor not in {self._tag(value) for value in selectable}:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "The selected country is not available in this scenario.",
-            )
-            return
-        campaigns = self._rows(state.tables.get("campaigns"))
-        if any(
-            str(row.get("scenario_id")) == str(action.scenario_id)
-            and self._tag(row.get("actor_country_id")) == actor
-            for row in campaigns
-        ):
-            self._result(
-                state,
-                action,
-                "rejected",
-                "This country has already started this scenario in the current game.",
-            )
             return
 
         try:
-            objective_definitions = self._objective_definitions(scenario)
-            prepared_setup, provenance = self._prepare_setup(
-                state, scenario.get("starting_setup_json") or "{}"
-            )
-            actor_scope = self._validate_actor_scope(
-                state, scenario, actor, prepared_setup
-            )
-            enabled_rules = self._json_object(
-                scenario.get("enabled_rules_json") or "{}", "enabled rules"
-            )
-            win_rules = self._json_object(
-                scenario.get("win_conditions_json") or "{}", "win conditions"
-            )
-            loss_rules = self._json_object(
-                scenario.get("loss_conditions_json") or "{}", "loss conditions"
-            )
+            (
+                objective_definitions,
+                prepared_setup,
+                provenance,
+                actor_scope,
+                enabled_rules,
+                win_rules,
+                loss_rules,
+            ) = self._parse_scenario_config(state, scenario, actor)
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             self._result(state, action, "rejected", str(exc))
             return
@@ -379,21 +303,14 @@ class CampaignSystem(ISystem):
         has_required_objectives = any(
             bool(item.get("required", True)) for item in objective_definitions
         )
-        is_open_sandbox = (
+        no_outcome_rules = (
             not has_required_objectives
             and not win_rules
             and not loss_rules
             and int(scenario.get("max_duration_minutes") or 0) <= 0
-            and bool(scenario.get("sandbox_allowed", True))
         )
-        invalid_no_outcome = (
-            not has_required_objectives
-            and not win_rules
-            and not loss_rules
-            and int(scenario.get("max_duration_minutes") or 0) <= 0
-            and not bool(scenario.get("sandbox_allowed", True))
-        )
-        if invalid_no_outcome:
+        sandbox_allowed = bool(scenario.get("sandbox_allowed", True))
+        if no_outcome_rules and not sandbox_allowed:
             self._result(
                 state,
                 action,
@@ -402,6 +319,7 @@ class CampaignSystem(ISystem):
             )
             return
 
+        is_open_sandbox = no_outcome_rules and sandbox_allowed
         now = int(state.time.total_minutes)
         campaign_id = f"campaign:{scenario['id']}:{actor}:{int(state.globals.get('tick', 0))}:{len(campaigns) + 1}"
         for table_name, frame in prepared_setup.items():
@@ -439,7 +357,7 @@ class CampaignSystem(ISystem):
                 if is_open_sandbox
                 else "",
                 "outcome_at_minute": now if is_open_sandbox else -1,
-                "sandbox_continuation": bool(scenario.get("sandbox_allowed", True)),
+                "sandbox_continuation": sandbox_allowed,
             }
         )
         state.update_table(
@@ -452,71 +370,193 @@ class CampaignSystem(ISystem):
             "Scenario setup was applied once and campaign objectives were initialized.",
         )
 
+    def _validate_start_campaign_prerequisites(
+        self,
+        state: GameState,
+        action: ActionStartCampaign,
+        actor: str,
+        campaigns: list[dict[str, Any]],
+    ) -> tuple[dict[str, Any] | None, str]:
+        player_tag = self._tag(state.globals.get("player_tag"))
+        if player_tag and actor != player_tag:
+            self._result(
+                state,
+                action,
+                "rejected",
+                "The selected country is not assigned to this player.",
+            )
+            return None, ""
+
+        scenarios = state.tables.get("campaign_scenarios")
+        scenario = next(
+            (
+                row
+                for row in self._rows(scenarios)
+                if row.get("id") == action.scenario_id
+                and bool(row.get("enabled", True))
+            ),
+            None,
+        )
+        if scenario is None:
+            self._result(
+                state,
+                action,
+                "rejected",
+                "The selected scenario is unavailable or disabled.",
+            )
+            return None, ""
+        if not self._country_exists(state, actor):
+            self._result(
+                state,
+                action,
+                "rejected",
+                "The selected country has no current country record.",
+            )
+            return None, ""
+        player_party_id = str(action.player_party_id or "").strip()
+        if player_party_id and not any(
+            self._tag(row.get("country_id")) == actor
+            and str(row.get("party_id") or "").strip().casefold()
+            == player_party_id.casefold()
+            for row in self._rows(state.tables.get("political_parties"))
+        ):
+            self._result(
+                state,
+                action,
+                "rejected",
+                "The selected political party is unavailable for this country.",
+            )
+            return None, ""
+        try:
+            selectable = self._json_list(
+                scenario.get("selectable_country_ids_json") or "[]",
+                "selectable countries",
+            )
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            self._result(state, action, "rejected", str(exc))
+            return None, ""
+        if selectable and actor not in {self._tag(value) for value in selectable}:
+            self._result(
+                state,
+                action,
+                "rejected",
+                "The selected country is not available in this scenario.",
+            )
+            return None, ""
+        if any(
+            str(row.get("scenario_id")) == str(action.scenario_id)
+            and self._tag(row.get("actor_country_id")) == actor
+            for row in campaigns
+        ):
+            self._result(
+                state,
+                action,
+                "rejected",
+                "This country has already started this scenario in the current game.",
+            )
+            return None, ""
+        return scenario, player_party_id
+
+    def _parse_scenario_config(
+        self, state: GameState, scenario: dict[str, Any], actor: str
+    ) -> tuple[
+        list[dict[str, Any]],
+        dict[str, pl.DataFrame],
+        list[dict[str, Any]],
+        str,
+        dict[str, Any],
+        dict[str, Any],
+        dict[str, Any],
+    ]:
+        objective_definitions = self._objective_definitions(scenario)
+        prepared_setup, provenance = self._prepare_setup(
+            state, scenario.get("starting_setup_json") or "{}"
+        )
+        actor_scope = self._validate_actor_scope(state, scenario, actor, prepared_setup)
+        enabled_rules = self._json_object(
+            scenario.get("enabled_rules_json") or "{}", "enabled rules"
+        )
+        win_rules = self._json_object(
+            scenario.get("win_conditions_json") or "{}", "win conditions"
+        )
+        loss_rules = self._json_object(
+            scenario.get("loss_conditions_json") or "{}", "loss conditions"
+        )
+        return (
+            objective_definitions,
+            prepared_setup,
+            provenance,
+            actor_scope,
+            enabled_rules,
+            win_rules,
+            loss_rules,
+        )
+
     def _objective_definitions(self, scenario: dict[str, Any]) -> list[dict[str, Any]]:
         definitions = self._json_list(
             scenario.get("objectives_json") or "[]", "scenario objectives"
         )
         seen: set[str] = set()
         for definition in definitions:
-            if not isinstance(definition, dict):
-                raise ValueError("Each objective definition must be an object.")
-            objective_type = str(definition.get("objective_type", "")).strip().lower()
-            if objective_type not in _SUPPORTED_OBJECTIVES:
-                raise ValueError(f"Unsupported objective type '{objective_type}'.")
-            objective_id = str(
-                definition.get("id") or definition.get("title") or ""
-            ).strip()
-            if objective_id and objective_id in seen:
-                raise ValueError(f"Duplicate objective id '{objective_id}'.")
-            if objective_id:
-                seen.add(objective_id)
-            target_value = float(definition.get("target_value", 1.0))
-            if not math.isfinite(target_value):
-                raise ValueError("Objective target_value must be finite.")
-            hold = int(definition.get("hold_duration_minutes", 0))
-            if hold < 0:
-                raise ValueError("Objective hold_duration_minutes cannot be negative.")
-            comparison = str(definition.get("comparison", "at_least")).lower()
-            if comparison not in {"at_least", "at_most", "equals"}:
-                raise ValueError(f"Unsupported objective comparison '{comparison}'.")
-            if str(definition.get("progress_rule", "reset")).lower() not in {
-                "reset",
-                "decay",
-            }:
-                raise ValueError("Objective progress_rule must be 'reset' or 'decay'.")
-            failure_conditions = definition.get("failure_conditions", [])
-            if not isinstance(failure_conditions, list):
-                raise ValueError("Objective failure_conditions must be a list.")
-            for condition in failure_conditions:
-                if not isinstance(condition, dict):
-                    raise ValueError(
-                        "Each objective failure condition must be an object."
-                    )
-                condition_type = (
-                    str(condition.get("objective_type") or "").strip().lower()
-                )
-                if condition_type not in _SUPPORTED_OBJECTIVES:
-                    raise ValueError(
-                        f"Unsupported objective failure condition '{condition_type}'."
-                    )
-                condition_comparison = str(
-                    condition.get("comparison", "at_least")
-                ).lower()
-                if condition_comparison not in {"at_least", "at_most", "equals"}:
-                    raise ValueError(
-                        f"Unsupported failure condition comparison '{condition_comparison}'."
-                    )
-                try:
-                    condition_target = float(condition.get("target_value", 1.0))
-                except (TypeError, ValueError, OverflowError) as exc:
-                    raise ValueError(
-                        "Objective failure condition target_value must be finite."
-                    ) from exc
-                if not math.isfinite(condition_target):
-                    raise ValueError(
-                        "Objective failure condition target_value must be finite."
-                    )
+            self._validate_objective_definition(definition, seen)
         return definitions
+
+    def _validate_objective_definition(self, definition: Any, seen: set[str]) -> None:
+        if not isinstance(definition, dict):
+            raise ValueError("Each objective definition must be an object.")
+        objective_type = str(definition.get("objective_type", "")).strip().lower()
+        if objective_type not in _SUPPORTED_OBJECTIVES:
+            raise ValueError(f"Unsupported objective type '{objective_type}'.")
+        objective_id = str(
+            definition.get("id") or definition.get("title") or ""
+        ).strip()
+        if objective_id and objective_id in seen:
+            raise ValueError(f"Duplicate objective id '{objective_id}'.")
+        if objective_id:
+            seen.add(objective_id)
+        target_value = float(definition.get("target_value", 1.0))
+        if not math.isfinite(target_value):
+            raise ValueError("Objective target_value must be finite.")
+        hold = int(definition.get("hold_duration_minutes", 0))
+        if hold < 0:
+            raise ValueError("Objective hold_duration_minutes cannot be negative.")
+        comparison = str(definition.get("comparison", "at_least")).lower()
+        if comparison not in {"at_least", "at_most", "equals"}:
+            raise ValueError(f"Unsupported objective comparison '{comparison}'.")
+        if str(definition.get("progress_rule", "reset")).lower() not in {
+            "reset",
+            "decay",
+        }:
+            raise ValueError("Objective progress_rule must be 'reset' or 'decay'.")
+        self._validate_failure_conditions(definition.get("failure_conditions", []))
+
+    def _validate_failure_conditions(self, failure_conditions: Any) -> None:
+        if not isinstance(failure_conditions, list):
+            raise ValueError("Objective failure_conditions must be a list.")
+        for condition in failure_conditions:
+            self._validate_failure_condition(condition)
+
+    def _validate_failure_condition(self, condition: Any) -> None:
+        if not isinstance(condition, dict):
+            raise ValueError("Each objective failure condition must be an object.")
+        condition_type = str(condition.get("objective_type") or "").strip().lower()
+        if condition_type not in _SUPPORTED_OBJECTIVES:
+            raise ValueError(
+                f"Unsupported objective failure condition '{condition_type}'."
+            )
+        condition_comparison = str(condition.get("comparison", "at_least")).lower()
+        if condition_comparison not in {"at_least", "at_most", "equals"}:
+            raise ValueError(
+                f"Unsupported failure condition comparison '{condition_comparison}'."
+            )
+        try:
+            condition_target = float(condition.get("target_value", 1.0))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(
+                "Objective failure condition target_value must be finite."
+            ) from exc
+        if not math.isfinite(condition_target):
+            raise ValueError("Objective failure condition target_value must be finite.")
 
     def _build_objective(
         self,
@@ -593,95 +633,112 @@ class CampaignSystem(ISystem):
         prepared: dict[str, list[dict[str, Any]]] = {}
         provenance: list[dict[str, Any]] = []
         for update in updates:
-            if not isinstance(update, dict):
-                raise ValueError("Each starting setup update must be an object.")
-            unexpected_update_keys = set(update) - {"table", "key", "values"}
-            if unexpected_update_keys:
-                raise ValueError(
-                    f"Starting setup update contains unsupported keys {sorted(unexpected_update_keys)}."
-                )
-            table_name = str(update.get("table") or "")
-            if table_name not in _SETUP_FIELDS:
-                raise ValueError(
-                    f"Table '{table_name}' is not permitted for scenario setup."
-                )
-            frame = state.tables.get(table_name)
-            if frame is None:
-                raise ValueError(
-                    f"Scenario setup source table '{table_name}' is unavailable."
-                )
-            keys = _SETUP_KEYS[table_name]
-            raw_key = update.get("key")
-            key_values = (
-                raw_key
-                if isinstance(raw_key, dict)
-                else ({keys[0]: raw_key} if len(keys) == 1 else {})
+            self._apply_setup_update(state, update, prepared, provenance)
+        validated_frames = {
+            table_name: self._validate_setup_table(state, table_name, rows)
+            for table_name, rows in prepared.items()
+        }
+        return validated_frames, provenance
+
+    def _apply_setup_update(
+        self,
+        state: GameState,
+        update: Any,
+        prepared: dict[str, list[dict[str, Any]]],
+        provenance: list[dict[str, Any]],
+    ) -> None:
+        if not isinstance(update, dict):
+            raise ValueError("Each starting setup update must be an object.")
+        unexpected_update_keys = set(update) - {"table", "key", "values"}
+        if unexpected_update_keys:
+            raise ValueError(
+                f"Starting setup update contains unsupported keys {sorted(unexpected_update_keys)}."
             )
-            if set(key_values) != set(keys):
+        table_name = str(update.get("table") or "")
+        if table_name not in _SETUP_FIELDS:
+            raise ValueError(
+                f"Table '{table_name}' is not permitted for scenario setup."
+            )
+        frame = state.tables.get(table_name)
+        if frame is None:
+            raise ValueError(
+                f"Scenario setup source table '{table_name}' is unavailable."
+            )
+        keys = _SETUP_KEYS[table_name]
+        raw_key = update.get("key")
+        key_values = (
+            raw_key
+            if isinstance(raw_key, dict)
+            else ({keys[0]: raw_key} if len(keys) == 1 else {})
+        )
+        if set(key_values) != set(keys):
+            raise ValueError(
+                f"Scenario setup for '{table_name}' requires key fields {keys}."
+            )
+        values = update.get("values")
+        if not isinstance(values, dict) or not values:
+            raise ValueError(
+                "Each starting setup update requires a non-empty values object."
+            )
+        invalid_fields = set(values) - _SETUP_FIELDS[table_name]
+        if invalid_fields:
+            raise ValueError(
+                f"Scenario setup cannot change {table_name} fields {sorted(invalid_fields)}."
+            )
+        if any(key not in frame.columns for key in keys) or any(
+            field not in frame.columns for field in values
+        ):
+            raise ValueError(
+                f"Scenario setup references unavailable columns in '{table_name}'."
+            )
+        rows = prepared.setdefault(table_name, frame.to_dicts())
+        matching = [
+            row
+            for row in rows
+            if all(str(row.get(key)) == str(key_values[key]) for key in keys)
+        ]
+        if len(matching) != 1:
+            raise ValueError(
+                f"Scenario setup expected exactly one '{table_name}' row for key {key_values}."
+            )
+        self._apply_setup_row_values(table_name, matching[0], values)
+        provenance.append({"table": table_name, "key": key_values, "values": values})
+
+    def _apply_setup_row_values(
+        self, table_name: str, target_row: dict[str, Any], values: dict[str, Any]
+    ) -> None:
+        for field, value in values.items():
+            if value is None:
                 raise ValueError(
-                    f"Scenario setup for '{table_name}' requires key fields {keys}."
+                    f"Scenario setup value for {table_name}.{field} cannot be null."
                 )
-            values = update.get("values")
-            if not isinstance(values, dict) or not values:
-                raise ValueError(
-                    "Each starting setup update requires a non-empty values object."
-                )
-            invalid_fields = set(values) - _SETUP_FIELDS[table_name]
-            if invalid_fields:
-                raise ValueError(
-                    f"Scenario setup cannot change {table_name} fields {sorted(invalid_fields)}."
-                )
-            if any(key not in frame.columns for key in keys) or any(
-                field not in frame.columns for field in values
+            if (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and not math.isfinite(value)
             ):
                 raise ValueError(
-                    f"Scenario setup references unavailable columns in '{table_name}'."
+                    f"Scenario setup value for {table_name}.{field} must be finite."
                 )
-            rows = prepared.setdefault(table_name, frame.to_dicts())
-            matching = [
-                row
-                for row in rows
-                if all(str(row.get(key)) == str(key_values[key]) for key in keys)
-            ]
-            if len(matching) != 1:
-                raise ValueError(
-                    f"Scenario setup expected exactly one '{table_name}' row for key {key_values}."
-                )
-            target_row = matching[0]
-            for field, value in values.items():
-                if value is None:
-                    raise ValueError(
-                        f"Scenario setup value for {table_name}.{field} cannot be null."
-                    )
-                if (
-                    isinstance(value, (int, float))
-                    and not isinstance(value, bool)
-                    and not math.isfinite(value)
-                ):
-                    raise ValueError(
-                        f"Scenario setup value for {table_name}.{field} must be finite."
-                    )
-                target_row[field] = value
-            provenance.append(
-                {"table": table_name, "key": key_values, "values": values}
+            target_row[field] = value
+
+    def _validate_setup_table(
+        self, state: GameState, table_name: str, rows: list[dict[str, Any]]
+    ) -> pl.DataFrame:
+        try:
+            frame = pl.DataFrame(
+                rows,
+                schema=state.tables[table_name].schema,
+                strict=True,
             )
-        validated_frames: dict[str, pl.DataFrame] = {}
-        for table_name, rows in prepared.items():
-            try:
-                frame = pl.DataFrame(
-                    rows,
-                    schema=state.tables[table_name].schema,
-                    strict=True,
-                )
-                if state.schema_registry is not None:
-                    frame = state.schema_registry.normalize(table_name, frame)
-                validated_frames[table_name] = frame
-            except (TypeError, ValueError, pl.exceptions.PolarsError) as exc:
-                # Validate all casts before committing any table to prevent partial scenario setup.
-                raise ValueError(
-                    f"Scenario setup values do not match the '{table_name}' schema: {exc}"
-                ) from exc
-        return validated_frames, provenance
+            if state.schema_registry is not None:
+                frame = state.schema_registry.normalize(table_name, frame)
+            return frame
+        except (TypeError, ValueError, pl.exceptions.PolarsError) as exc:
+            # Validate all casts before committing any table to prevent partial scenario setup.
+            raise ValueError(
+                f"Scenario setup values do not match the '{table_name}' schema: {exc}"
+            ) from exc
 
     def _validate_actor_scope(
         self,
@@ -750,7 +807,6 @@ class CampaignSystem(ISystem):
         self, state: GameState, action: ActionSetSphereDelegation
     ) -> None:
         actor = self._tag(action.country_tag)
-        player_tag = self._tag(state.globals.get("player_tag"))
         scope_type = str(action.scope_type or "").strip().lower()
         scope_id = str(action.scope_id or "").strip()
         authority = sorted(
@@ -760,133 +816,12 @@ class CampaignSystem(ISystem):
                 if str(item).strip()
             }
         )
-        if player_tag and actor != player_tag:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "Only the campaign owner may change delegation.",
-            )
-            return
-        if scope_type not in {"country", "party", "sphere"} or not scope_id:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "Delegation requires a valid scope type and scope id.",
-            )
-            return
-        if not set(authority).issubset(_DELEGATION_AUTHORITY):
-            self._result(
-                state,
-                action,
-                "rejected",
-                "Delegation authority contains an unsupported domain.",
-            )
-            return
         return_condition = str(action.return_condition or "manual").strip().lower()
-        if return_condition not in {"manual", "campaign_end"}:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "Delegation return condition must be 'manual' or 'campaign_end'.",
-            )
-            return
-        if action.active and str(action.delegate_id or "ai").strip().lower() != "ai":
-            self._result(
-                state,
-                action,
-                "rejected",
-                "Only the existing AI controller can be delegated in this single-player build.",
-            )
-            return
-        if scope_type == "country" and scope_id.upper() != actor:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "Country delegation scope must be the campaign actor country.",
-            )
-            return
-        if scope_type == "party" and action.active:
-            parties = self._rows(state.tables.get("political_parties"))
-            party_exists = any(
-                self._tag(row.get("country_id")) == actor
-                and str(row.get("party_id") or "").strip().casefold()
-                == scope_id.casefold()
-                for row in parties
-            )
-            governments = self._rows(state.tables.get("country_governments"))
-            government = next(
-                (
-                    row
-                    for row in governments
-                    if self._tag(row.get("country_id")) == actor
-                ),
-                {},
-            )
-            ruling_party = str(government.get("ruling_party_id") or "").strip()
-            if not ruling_party:
-                ruling_party = next(
-                    (
-                        str(row.get("party_id") or "").strip()
-                        for row in parties
-                        if self._tag(row.get("country_id")) == actor
-                        and bool(row.get("is_ruling"))
-                    ),
-                    "",
-                )
-            if not authority or not set(authority).issubset({"politics"}):
-                self._result(
-                    state,
-                    action,
-                    "rejected",
-                    "Party delegation can grant political authority only.",
-                )
-                return
-            if not party_exists or ruling_party.casefold() != scope_id.casefold():
-                self._result(
-                    state,
-                    action,
-                    "rejected",
-                    "Party delegation requires the campaign actor's current ruling party.",
-                )
-                return
-        if scope_type == "sphere" and action.active:
-            treaties = self._rows(state.tables.get("countries_treaties"))
-            treaty = next(
-                (row for row in treaties if str(row.get("id") or "") == scope_id), None
-            )
-            members = self._tag_list(treaty.get("members")) if treaty else set()
-            if not authority or not set(authority).issubset({"diplomacy"}):
-                self._result(
-                    state,
-                    action,
-                    "rejected",
-                    "Sphere delegation is limited to diplomacy within its treaty membership.",
-                )
-                return
-            if (
-                treaty is None
-                or str(treaty.get("status") or "active").lower() != "active"
-                or actor not in members
-                or len(members) < 2
-            ):
-                self._result(
-                    state,
-                    action,
-                    "rejected",
-                    "Sphere scope must be an active treaty that includes the campaign actor.",
-                )
-                return
-        if action.active and not authority:
-            self._result(
-                state,
-                action,
-                "rejected",
-                "Active delegation requires at least one authority domain.",
-            )
+        rejection = self._validate_delegation_request(
+            state, action, actor, scope_type, scope_id, authority, return_condition
+        )
+        if rejection is not None:
+            self._result(state, action, "rejected", rejection)
             return
         campaign = next(
             (
@@ -939,6 +874,103 @@ class CampaignSystem(ISystem):
             "Delegation state was updated without changing country ownership.",
         )
 
+    def _validate_delegation_request(
+        self,
+        state: GameState,
+        action: ActionSetSphereDelegation,
+        actor: str,
+        scope_type: str,
+        scope_id: str,
+        authority: list[str],
+        return_condition: str,
+    ) -> str | None:
+        player_tag = self._tag(state.globals.get("player_tag"))
+        if player_tag and actor != player_tag:
+            return "Only the campaign owner may change delegation."
+        if scope_type not in {"country", "party", "sphere"} or not scope_id:
+            return "Delegation requires a valid scope type and scope id."
+        if not set(authority).issubset(_DELEGATION_AUTHORITY):
+            return "Delegation authority contains an unsupported domain."
+        if return_condition not in {"manual", "campaign_end"}:
+            return "Delegation return condition must be 'manual' or 'campaign_end'."
+        if action.active and str(action.delegate_id or "ai").strip().lower() != "ai":
+            return "Only the existing AI controller can be delegated in this single-player build."
+        if scope_type == "country" and scope_id.upper() != actor:
+            return "Country delegation scope must be the campaign actor country."
+        if action.active:
+            return self._validate_active_delegation(
+                state, actor, scope_type, scope_id, authority
+            )
+        return None
+
+    def _validate_active_delegation(
+        self,
+        state: GameState,
+        actor: str,
+        scope_type: str,
+        scope_id: str,
+        authority: list[str],
+    ) -> str | None:
+        if scope_type == "party":
+            return self._validate_party_delegation(state, actor, scope_id, authority)
+        if scope_type == "sphere":
+            return self._validate_sphere_delegation(state, actor, scope_id, authority)
+        if not authority:
+            return "Active delegation requires at least one authority domain."
+        return None
+
+    def _validate_party_delegation(
+        self, state: GameState, actor: str, scope_id: str, authority: list[str]
+    ) -> str | None:
+        parties = self._rows(state.tables.get("political_parties"))
+        party_exists = any(
+            self._tag(row.get("country_id")) == actor
+            and str(row.get("party_id") or "").strip().casefold() == scope_id.casefold()
+            for row in parties
+        )
+        governments = self._rows(state.tables.get("country_governments"))
+        government = next(
+            (row for row in governments if self._tag(row.get("country_id")) == actor),
+            {},
+        )
+        ruling_party = str(government.get("ruling_party_id") or "").strip()
+        if not ruling_party:
+            ruling_party = next(
+                (
+                    str(row.get("party_id") or "").strip()
+                    for row in parties
+                    if self._tag(row.get("country_id")) == actor
+                    and bool(row.get("is_ruling"))
+                ),
+                "",
+            )
+        if not authority or not set(authority).issubset({"politics"}):
+            return "Party delegation can grant political authority only."
+        if not party_exists or ruling_party.casefold() != scope_id.casefold():
+            return (
+                "Party delegation requires the campaign actor's current ruling party."
+            )
+        return None
+
+    def _validate_sphere_delegation(
+        self, state: GameState, actor: str, scope_id: str, authority: list[str]
+    ) -> str | None:
+        treaties = self._rows(state.tables.get("countries_treaties"))
+        treaty = next(
+            (row for row in treaties if str(row.get("id") or "") == scope_id), None
+        )
+        members = self._tag_list(treaty.get("members")) if treaty else set()
+        if not authority or not set(authority).issubset({"diplomacy"}):
+            return "Sphere delegation is limited to diplomacy within its treaty membership."
+        if (
+            treaty is None
+            or str(treaty.get("status") or "active").lower() != "active"
+            or actor not in members
+            or len(members) < 2
+        ):
+            return "Sphere scope must be an active treaty that includes the campaign actor."
+        return None
+
     def _evaluate_objectives(self, state: GameState) -> None:
         table = state.tables.get("objectives")
         if table is None or table.is_empty():
@@ -949,164 +981,248 @@ class CampaignSystem(ISystem):
         evidence_json_cache: dict[tuple[Any, ...], str] = {}
         changed = False
         for row in rows:
-            if not row.get("objective_type"):
-                continue
-            if row.get("status") in {"completed", "failed", "expired", "cancelled"}:
-                continue
-            measurement = measure_objective(state, row, measurement_context)
-            current = float(measurement.value)
-            previous_current = float(row.get("current_value") or 0.0)
-            status_before = str(row.get("status") or "pending")
-            reason_before = str(row.get("reason") or "")
-            missing_before = str(row.get("missing_data_reason") or "")
-            target = float(row.get("target_value") or 0.0)
-            satisfied = self._meets_target(
-                current, target, str(row.get("comparison") or "at_least")
-            )
-            hold_start = self._as_int(row.get("hold_started_at_minute"), -1)
-            held = max(0, int(row.get("held_minutes") or 0))
-            previous_eval = int(row.get("last_evaluated_at_minute") or now)
-            delta_minutes = max(0, now - previous_eval)
-            hold_duration = max(0, int(row.get("hold_duration_minutes") or 0))
-            status = "active"
-            reason = "Condition is not yet satisfied."
-            missing_reason = ""
-            progress = self._progress(
-                current, target, satisfied, str(row.get("comparison") or "at_least")
-            )
-            failure_configuration_error = False
-            try:
-                failure_conditions = self._json_list(
-                    row.get("failure_conditions_json") or "[]",
-                    "objective failure conditions",
-                )
-            except (TypeError, ValueError, json.JSONDecodeError):
-                failure_conditions = []
-                failure_configuration_error = True
-            failed = any(
-                self._condition_matches(
-                    state,
-                    condition,
-                    self._tag(row.get("actor_id")),
-                    measurement_context,
-                )
-                for condition in failure_conditions
-            )
-
-            if failure_configuration_error:
-                status = "blocked"
-                reason = "Objective failure-condition data is invalid and requires correction."
-                missing_reason = reason
-            elif failed:
-                status = "failed"
-                reason = "An authoritative objective failure condition was met."
-            elif not measurement.available:
-                status = "blocked"
-                missing_reason = measurement.reason
-                reason = measurement.reason
-            elif satisfied:
-                if hold_start < 0:
-                    # A decay hold preserves prior progress but never counts the time spent without control.
-                    hold_start = now - held
-                held = max(0, now - hold_start)
-                if held >= hold_duration:
-                    status = "completed"
-                    reason = (
-                        "The authoritative condition was met for the required duration."
-                    )
-                elif hold_duration > 0:
-                    reason = "Condition is met; the configured hold duration is still running."
-                    progress = min(1.0, held / hold_duration)
-            else:
-                if hold_duration > 0:
-                    if str(row.get("progress_rule") or "reset") == "reset":
-                        held = 0
-                    else:
-                        held = max(0, held - delta_minutes)
-                    hold_start = -1
-                    progress = min(1.0, held / hold_duration)
-                if measurement.available:
-                    status = "active"
-
-            deadline = self._as_int(row.get("deadline_at_minute"), -1)
-            if (
-                status not in {"completed", "failed"}
-                and deadline >= 0
-                and now > deadline
+            if self._evaluate_single_objective(
+                state, row, now, measurement_context, evidence_json_cache
             ):
-                status = "expired"
-                reason = "The objective deadline elapsed before completion."
-            comparison = str(row.get("comparison") or "at_least")
-            if comparison == "at_least":
-                remaining = max(0.0, target - current)
-            elif comparison == "at_most":
-                remaining = max(0.0, current - target)
-            else:
-                remaining = abs(target - current)
-
-            meaningful_change = (
-                not math.isclose(current, previous_current, rel_tol=1e-9, abs_tol=1e-9)
-                or status != status_before
-                or reason != reason_before
-                or missing_reason != missing_before
-                or hold_start != self._as_int(row.get("hold_started_at_minute"), -1)
-                or held != int(row.get("held_minutes") or 0)
-                or not math.isclose(
-                    progress,
-                    float(row.get("progress") or 0.0),
-                    rel_tol=1e-9,
-                    abs_tol=1e-9,
-                )
-            )
-            row["current_value"] = current
-            row["remaining"] = remaining
-            row["progress"] = progress
-            row["status"] = status
-            row["reason"] = reason
-            row["missing_data_reason"] = missing_reason
-            row["hold_started_at_minute"] = hold_start
-            row["held_minutes"] = held
-            row["last_evaluated_at_minute"] = now
-            if meaningful_change:
-                evidence_entry = {
-                    "tick": int(state.globals.get("tick", 0)),
-                    "game_minute": now,
-                    "source_table": measurement.source_table,
-                    "current_value": current,
-                    "target_value": target,
-                    "status": status,
-                    "reason": reason,
-                    "completeness": "complete" if measurement.available else "missing",
-                }
-                cache_key = (
-                    evidence_entry["tick"],
-                    evidence_entry["game_minute"],
-                    evidence_entry["source_table"],
-                    evidence_entry["current_value"],
-                    evidence_entry["target_value"],
-                    evidence_entry["status"],
-                    evidence_entry["reason"],
-                    evidence_entry["completeness"],
-                )
-                serialized_single_entry = evidence_json_cache.get(cache_key)
-                if serialized_single_entry is None:
-                    serialized_single_entry = json.dumps(
-                        [evidence_entry], sort_keys=True, separators=(",", ":")
-                    )
-                    evidence_json_cache[cache_key] = serialized_single_entry
-                prior_evidence = row.get("evidence_json")
-                if prior_evidence in (None, "", "[]"):
-                    row["evidence_json"] = serialized_single_entry
-                else:
-                    evidence = self._json_list(prior_evidence, "objective evidence")
-                    evidence.append(evidence_entry)
-                    row["evidence_json"] = json.dumps(
-                        evidence[-64:], sort_keys=True, separators=(",", ":")
-                    )
-                row["last_changed_at_minute"] = now
                 changed = True
         if changed:
             state.update_table("objectives", self._frame(table, rows))
+
+    def _evaluate_single_objective(
+        self,
+        state: GameState,
+        row: dict[str, Any],
+        now: int,
+        measurement_context: ObjectiveMeasurementContext,
+        evidence_json_cache: dict[tuple[Any, ...], str],
+    ) -> bool:
+        if not row.get("objective_type"):
+            return False
+        if row.get("status") in {"completed", "failed", "expired", "cancelled"}:
+            return False
+        measurement = measure_objective(state, row, measurement_context)
+        current = float(measurement.value)
+        previous_current = float(row.get("current_value") or 0.0)
+        status_before = str(row.get("status") or "pending")
+        reason_before = str(row.get("reason") or "")
+        missing_before = str(row.get("missing_data_reason") or "")
+        target = float(row.get("target_value") or 0.0)
+        comparison = str(row.get("comparison") or "at_least")
+        status, reason, missing_reason, hold_start, held, progress = (
+            self._compute_objective_state(
+                state,
+                row,
+                measurement,
+                current,
+                target,
+                comparison,
+                now,
+                measurement_context,
+            )
+        )
+        deadline = self._as_int(row.get("deadline_at_minute"), -1)
+        if status not in {"completed", "failed"} and deadline >= 0 and now > deadline:
+            status = "expired"
+            reason = "The objective deadline elapsed before completion."
+        remaining = self._remaining_value(current, target, comparison)
+        meaningful_change = (
+            not math.isclose(current, previous_current, rel_tol=1e-9, abs_tol=1e-9)
+            or status != status_before
+            or reason != reason_before
+            or missing_reason != missing_before
+            or hold_start != self._as_int(row.get("hold_started_at_minute"), -1)
+            or held != int(row.get("held_minutes") or 0)
+            or not math.isclose(
+                progress,
+                float(row.get("progress") or 0.0),
+                rel_tol=1e-9,
+                abs_tol=1e-9,
+            )
+        )
+        row["current_value"] = current
+        row["remaining"] = remaining
+        row["progress"] = progress
+        row["status"] = status
+        row["reason"] = reason
+        row["missing_data_reason"] = missing_reason
+        row["hold_started_at_minute"] = hold_start
+        row["held_minutes"] = held
+        row["last_evaluated_at_minute"] = now
+        if meaningful_change:
+            self._append_objective_evidence(
+                state,
+                row,
+                measurement,
+                current,
+                target,
+                status,
+                reason,
+                now,
+                evidence_json_cache,
+            )
+            row["last_changed_at_minute"] = now
+            return True
+        return False
+
+    def _compute_objective_state(
+        self,
+        state: GameState,
+        row: dict[str, Any],
+        measurement: Any,
+        current: float,
+        target: float,
+        comparison: str,
+        now: int,
+        measurement_context: ObjectiveMeasurementContext,
+    ) -> tuple[str, str, str, int, int, float]:
+        satisfied = self._meets_target(current, target, comparison)
+        hold_start = self._as_int(row.get("hold_started_at_minute"), -1)
+        held = max(0, int(row.get("held_minutes") or 0))
+        previous_eval = int(row.get("last_evaluated_at_minute") or now)
+        delta_minutes = max(0, now - previous_eval)
+        hold_duration = max(0, int(row.get("hold_duration_minutes") or 0))
+        status = "active"
+        reason = "Condition is not yet satisfied."
+        missing_reason = ""
+        progress = self._progress(current, target, satisfied, comparison)
+        failure_configuration_error, failed = self._check_objective_failure(
+            state, row, measurement_context
+        )
+        if failure_configuration_error:
+            reason = (
+                "Objective failure-condition data is invalid and requires correction."
+            )
+            return "blocked", reason, reason, hold_start, held, progress
+        if failed:
+            return (
+                "failed",
+                "An authoritative objective failure condition was met.",
+                missing_reason,
+                hold_start,
+                held,
+                progress,
+            )
+        if not measurement.available:
+            return (
+                "blocked",
+                measurement.reason,
+                measurement.reason,
+                hold_start,
+                held,
+                progress,
+            )
+        if satisfied:
+            if hold_start < 0:
+                # A decay hold preserves prior progress but never counts the time spent without control.
+                hold_start = now - held
+            held = max(0, now - hold_start)
+            if held >= hold_duration:
+                return (
+                    "completed",
+                    "The authoritative condition was met for the required duration.",
+                    missing_reason,
+                    hold_start,
+                    held,
+                    progress,
+                )
+            if hold_duration > 0:
+                return (
+                    status,
+                    "Condition is met; the configured hold duration is still running.",
+                    missing_reason,
+                    hold_start,
+                    held,
+                    min(1.0, held / hold_duration),
+                )
+            return status, reason, missing_reason, hold_start, held, progress
+        if hold_duration > 0:
+            if str(row.get("progress_rule") or "reset") == "reset":
+                held = 0
+            else:
+                held = max(0, held - delta_minutes)
+            hold_start = -1
+            progress = min(1.0, held / hold_duration)
+        return "active", reason, missing_reason, hold_start, held, progress
+
+    def _check_objective_failure(
+        self,
+        state: GameState,
+        row: dict[str, Any],
+        measurement_context: ObjectiveMeasurementContext,
+    ) -> tuple[bool, bool]:
+        try:
+            failure_conditions = self._json_list(
+                row.get("failure_conditions_json") or "[]",
+                "objective failure conditions",
+            )
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return True, False
+        failed = any(
+            self._condition_matches(
+                state,
+                condition,
+                self._tag(row.get("actor_id")),
+                measurement_context,
+            )
+            for condition in failure_conditions
+        )
+        return False, failed
+
+    @staticmethod
+    def _remaining_value(current: float, target: float, comparison: str) -> float:
+        if comparison == "at_least":
+            return max(0.0, target - current)
+        if comparison == "at_most":
+            return max(0.0, current - target)
+        return abs(target - current)
+
+    def _append_objective_evidence(
+        self,
+        state: GameState,
+        row: dict[str, Any],
+        measurement: Any,
+        current: float,
+        target: float,
+        status: str,
+        reason: str,
+        now: int,
+        evidence_json_cache: dict[tuple[Any, ...], str],
+    ) -> None:
+        evidence_entry = {
+            "tick": int(state.globals.get("tick", 0)),
+            "game_minute": now,
+            "source_table": measurement.source_table,
+            "current_value": current,
+            "target_value": target,
+            "status": status,
+            "reason": reason,
+            "completeness": "complete" if measurement.available else "missing",
+        }
+        cache_key = (
+            evidence_entry["tick"],
+            evidence_entry["game_minute"],
+            evidence_entry["source_table"],
+            evidence_entry["current_value"],
+            evidence_entry["target_value"],
+            evidence_entry["status"],
+            evidence_entry["reason"],
+            evidence_entry["completeness"],
+        )
+        serialized_single_entry = evidence_json_cache.get(cache_key)
+        if serialized_single_entry is None:
+            serialized_single_entry = json.dumps(
+                [evidence_entry], sort_keys=True, separators=(",", ":")
+            )
+            evidence_json_cache[cache_key] = serialized_single_entry
+        prior_evidence = row.get("evidence_json")
+        if prior_evidence in (None, "", "[]"):
+            row["evidence_json"] = serialized_single_entry
+        else:
+            evidence = self._json_list(prior_evidence, "objective evidence")
+            evidence.append(evidence_entry)
+            row["evidence_json"] = json.dumps(
+                evidence[-64:], sort_keys=True, separators=(",", ":")
+            )
 
     def _evaluate_campaign_outcomes(self, state: GameState) -> None:
         campaign_table = state.tables.get("campaigns")
@@ -1126,131 +1242,32 @@ class CampaignSystem(ISystem):
                 continue
             scenario = scenario_by_id.get(str(campaign.get("scenario_id")), {})
             actor = self._tag(campaign.get("actor_country_id"))
-            campaign_objectives = [
+            required = [
                 row
                 for row in objectives
                 if row.get("campaign_id") == campaign.get("id")
+                and bool(row.get("required", True))
             ]
-            required = [
-                row for row in campaign_objectives if bool(row.get("required", True))
-            ]
-            try:
-                win_rules = self._json_object(
-                    scenario.get("win_conditions_json", "{}"), "win conditions"
-                )
-                loss_rules = self._json_object(
-                    scenario.get("loss_conditions_json", "{}"), "loss conditions"
-                )
-            except (TypeError, ValueError, json.JSONDecodeError):
-                win_rules, loss_rules = {}, {}
-            selected_objectives = [
-                row
-                for row in required
-                if not win_rules.get("objective_ids")
-                or str(row.get("id"))
-                in {str(value) for value in win_rules.get("objective_ids", [])}
-            ]
-            win_mode = str(win_rules.get("objective_mode", "all")).strip().lower()
-            objective_win = False
-            if selected_objectives:
-                completions = [
-                    row.get("status") == "completed" for row in selected_objectives
-                ]
-                objective_win = (
-                    any(completions) if win_mode == "any" else all(completions)
-                )
-            win_conditions = win_rules.get("conditions", [])
-            if isinstance(win_conditions, list) and win_conditions:
-                condition_results = [
-                    self._condition_matches(
-                        state, condition, actor, measurement_context
-                    )
-                    for condition in win_conditions
-                ]
-                condition_mode = (
-                    str(win_rules.get("condition_mode", "all")).strip().lower()
-                )
-                conditions_met = (
-                    any(condition_results)
-                    if condition_mode == "any"
-                    else all(condition_results)
-                )
-                objective_win = (
-                    objective_win and conditions_met
-                    if selected_objectives
-                    else conditions_met
-                )
-
-            loss_objectives = [
-                row
-                for row in required
-                if not loss_rules.get("objective_ids")
-                or str(row.get("id"))
-                in {str(value) for value in loss_rules.get("objective_ids", [])}
-            ]
-            any_failed = bool(
-                loss_rules.get("required_objective_failure", True)
-            ) and any(
-                row.get("status") in {"failed", "expired"} for row in loss_objectives
+            win_rules, loss_rules = self._parse_outcome_rules(scenario)
+            objective_win = self._evaluate_campaign_win(
+                state, actor, required, win_rules, measurement_context
             )
-            max_duration = max(0, int(scenario.get("max_duration_minutes") or 0))
-            deadline_elapsed = (
-                max_duration > 0
-                and now > int(campaign.get("started_at_minute") or 0) + max_duration
+            loss_met = self._evaluate_campaign_loss(
+                state,
+                campaign,
+                scenario,
+                actor,
+                required,
+                loss_rules,
+                now,
+                measurement_context,
             )
-            absolute_deadline = self._as_int(loss_rules.get("deadline_at_minute"), -1)
-            if absolute_deadline >= 0 and now > absolute_deadline:
-                deadline_elapsed = True
-            duration_deadline = self._as_int(loss_rules.get("deadline_minutes"), 0)
-            if (
-                duration_deadline > 0
-                and now
-                > int(campaign.get("started_at_minute") or 0) + duration_deadline
-            ):
-                deadline_elapsed = True
-            loss_conditions = loss_rules.get("conditions", [])
-            if isinstance(loss_conditions, list) and loss_conditions:
-                condition_results = [
-                    self._condition_matches(
-                        state, condition, actor, measurement_context
-                    )
-                    for condition in loss_conditions
-                ]
-                condition_mode = (
-                    str(loss_rules.get("condition_mode", "any")).strip().lower()
-                )
-                any_failed = any_failed or (
-                    all(condition_results)
-                    if condition_mode == "all"
-                    else any(condition_results)
-                )
-            loss_met = any_failed or deadline_elapsed
-            if loss_rules.get("lose_if_no_territory"):
-                regions = self._rows(state.tables.get("regions"))
-                if regions:
-                    owned = any(
-                        self._tag(row.get("controller") or row.get("owner")) == actor
-                        for row in regions
-                    )
-                    loss_met = loss_met or not owned
-
-            if (
-                objective_win
-                and loss_met
-                and bool(loss_rules.get("draw_on_simultaneous", False))
-            ):
-                outcome, reason = (
-                    "draw",
-                    "Win and loss conditions were met at the same evaluation boundary.",
-                )
-            elif objective_win:
-                outcome = "victory"
-                reason = "The configured campaign win conditions are satisfied."
-            elif loss_met:
-                outcome = "defeat"
-                reason = "A configured loss condition or campaign deadline was reached."
-            else:
+            resolved = self._resolve_campaign_outcome(
+                objective_win, loss_met, loss_rules
+            )
+            if resolved is None:
                 continue
+            outcome, reason = resolved
             campaign.update(
                 {
                     "outcome": outcome,
@@ -1262,6 +1279,153 @@ class CampaignSystem(ISystem):
             changed = True
         if changed:
             state.update_table("campaigns", self._frame(campaign_table, campaigns))
+        self._close_ended_campaign_objectives(state, campaigns, objectives, now)
+        self._restore_ended_campaign_delegations(state, campaigns)
+
+    def _parse_outcome_rules(
+        self, scenario: dict[str, Any]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        try:
+            win_rules = self._json_object(
+                scenario.get("win_conditions_json", "{}"), "win conditions"
+            )
+            loss_rules = self._json_object(
+                scenario.get("loss_conditions_json", "{}"), "loss conditions"
+            )
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return {}, {}
+        return win_rules, loss_rules
+
+    def _evaluate_campaign_win(
+        self,
+        state: GameState,
+        actor: str,
+        required: list[dict[str, Any]],
+        win_rules: dict[str, Any],
+        measurement_context: ObjectiveMeasurementContext,
+    ) -> bool:
+        win_ids = {str(value) for value in win_rules.get("objective_ids", [])}
+        selected_objectives = [
+            row for row in required if not win_ids or str(row.get("id")) in win_ids
+        ]
+        win_mode = str(win_rules.get("objective_mode", "all")).strip().lower()
+        objective_win = False
+        if selected_objectives:
+            completions = [
+                row.get("status") == "completed" for row in selected_objectives
+            ]
+            objective_win = any(completions) if win_mode == "any" else all(completions)
+        win_conditions = win_rules.get("conditions", [])
+        if isinstance(win_conditions, list) and win_conditions:
+            condition_results = [
+                self._condition_matches(state, condition, actor, measurement_context)
+                for condition in win_conditions
+            ]
+            condition_mode = str(win_rules.get("condition_mode", "all")).strip().lower()
+            conditions_met = (
+                any(condition_results)
+                if condition_mode == "any"
+                else all(condition_results)
+            )
+            return (
+                objective_win and conditions_met
+                if selected_objectives
+                else conditions_met
+            )
+        return objective_win
+
+    def _evaluate_campaign_loss(
+        self,
+        state: GameState,
+        campaign: dict[str, Any],
+        scenario: dict[str, Any],
+        actor: str,
+        required: list[dict[str, Any]],
+        loss_rules: dict[str, Any],
+        now: int,
+        measurement_context: ObjectiveMeasurementContext,
+    ) -> bool:
+        loss_ids = {str(value) for value in loss_rules.get("objective_ids", [])}
+        loss_objectives = [
+            row for row in required if not loss_ids or str(row.get("id")) in loss_ids
+        ]
+        any_failed = bool(loss_rules.get("required_objective_failure", True)) and any(
+            row.get("status") in {"failed", "expired"} for row in loss_objectives
+        )
+        deadline_elapsed = self._campaign_deadline_elapsed(
+            campaign, scenario, loss_rules, now
+        )
+        loss_conditions = loss_rules.get("conditions", [])
+        if isinstance(loss_conditions, list) and loss_conditions:
+            condition_results = [
+                self._condition_matches(state, condition, actor, measurement_context)
+                for condition in loss_conditions
+            ]
+            condition_mode = (
+                str(loss_rules.get("condition_mode", "any")).strip().lower()
+            )
+            any_failed = any_failed or (
+                all(condition_results)
+                if condition_mode == "all"
+                else any(condition_results)
+            )
+        loss_met = any_failed or deadline_elapsed
+        if loss_rules.get("lose_if_no_territory"):
+            regions = self._rows(state.tables.get("regions"))
+            if regions:
+                owned = any(
+                    self._tag(row.get("controller") or row.get("owner")) == actor
+                    for row in regions
+                )
+                loss_met = loss_met or not owned
+        return loss_met
+
+    def _campaign_deadline_elapsed(
+        self,
+        campaign: dict[str, Any],
+        scenario: dict[str, Any],
+        loss_rules: dict[str, Any],
+        now: int,
+    ) -> bool:
+        started_at = int(campaign.get("started_at_minute") or 0)
+        max_duration = max(0, int(scenario.get("max_duration_minutes") or 0))
+        if max_duration > 0 and now > started_at + max_duration:
+            return True
+        absolute_deadline = self._as_int(loss_rules.get("deadline_at_minute"), -1)
+        if absolute_deadline >= 0 and now > absolute_deadline:
+            return True
+        duration_deadline = self._as_int(loss_rules.get("deadline_minutes"), 0)
+        return duration_deadline > 0 and now > started_at + duration_deadline
+
+    @staticmethod
+    def _resolve_campaign_outcome(
+        objective_win: bool, loss_met: bool, loss_rules: dict[str, Any]
+    ) -> tuple[str, str] | None:
+        if (
+            objective_win
+            and loss_met
+            and bool(loss_rules.get("draw_on_simultaneous", False))
+        ):
+            return (
+                "draw",
+                "Win and loss conditions were met at the same evaluation boundary.",
+            )
+        if objective_win:
+            return "victory", "The configured campaign win conditions are satisfied."
+        if loss_met:
+            return (
+                "defeat",
+                "A configured loss condition or campaign deadline was reached.",
+            )
+        return None
+
+    def _close_ended_campaign_objectives(
+        self,
+        state: GameState,
+        campaigns: list[dict[str, Any]],
+        objectives: list[dict[str, Any]],
+        now: int,
+    ) -> None:
         closed_objectives = False
         for campaign in campaigns:
             if campaign.get("outcome") not in {
@@ -1276,12 +1440,7 @@ class CampaignSystem(ISystem):
             for objective in objectives:
                 if objective.get("campaign_id") != campaign.get("id") or objective.get(
                     "status"
-                ) in {
-                    "completed",
-                    "failed",
-                    "expired",
-                    "cancelled",
-                }:
+                ) in {"completed", "failed", "expired", "cancelled"}:
                     continue
                 reason = (
                     "The campaign ended in defeat before this objective was resolved."
@@ -1317,32 +1476,37 @@ class CampaignSystem(ISystem):
                 state.update_table(
                     "objectives", self._frame(objective_table, objectives)
                 )
+
+    def _restore_ended_campaign_delegations(
+        self, state: GameState, campaigns: list[dict[str, Any]]
+    ) -> None:
         delegations_table = state.tables.get("sphere_delegations")
-        if delegations_table is not None and not delegations_table.is_empty():
-            delegations = delegations_table.to_dicts()
-            closed_campaign_ids = {
-                str(row.get("id") or "")
-                for row in campaigns
-                if row.get("outcome") in {"victory", "defeat", "draw"}
-                and not row.get("sandbox_continuation")
-            }
-            delegation_changed = False
-            for delegation in delegations:
-                if (
-                    delegation.get("active")
-                    and delegation.get("return_condition") == "campaign_end"
-                    and str(delegation.get("campaign_id") or "") in closed_campaign_ids
-                ):
-                    delegation.update(
-                        active=False,
-                        current_controller="human",
-                        reason="The campaign ended and the configured return condition restored human control.",
-                    )
-                    delegation_changed = True
-            if delegation_changed:
-                state.update_table(
-                    "sphere_delegations", self._frame(delegations_table, delegations)
+        if delegations_table is None or delegations_table.is_empty():
+            return
+        delegations = delegations_table.to_dicts()
+        closed_campaign_ids = {
+            str(row.get("id") or "")
+            for row in campaigns
+            if row.get("outcome") in {"victory", "defeat", "draw"}
+            and not row.get("sandbox_continuation")
+        }
+        delegation_changed = False
+        for delegation in delegations:
+            if (
+                delegation.get("active")
+                and delegation.get("return_condition") == "campaign_end"
+                and str(delegation.get("campaign_id") or "") in closed_campaign_ids
+            ):
+                delegation.update(
+                    active=False,
+                    current_controller="human",
+                    reason="The campaign ended and the configured return condition restored human control.",
                 )
+                delegation_changed = True
+        if delegation_changed:
+            state.update_table(
+                "sphere_delegations", self._frame(delegations_table, delegations)
+            )
 
     def _condition_matches(
         self,
@@ -1777,7 +1941,11 @@ class CampaignSystem(ISystem):
         changed = False
         for damage in damage_records:
             region_id = self._safe_int(damage.get("region_id"))
-            if bool(damage.get("recovered")) or region_id is None or owner_by_region.get(region_id) != actor:
+            if (
+                bool(damage.get("recovered"))
+                or region_id is None
+                or owner_by_region.get(region_id) != actor
+            ):
                 continue
             severity = float(damage.get("severity") or 0.0)
             if severity < 0.5:

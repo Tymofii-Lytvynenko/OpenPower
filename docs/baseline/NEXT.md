@@ -77,6 +77,23 @@
   - `tests/architecture`: **38/38 passed**.
 - **Наступна хвиля рефакторингу (за бажанням):** `src/client/ui/panels/country_more_info.py` (health 1.00), `modules/base/systems/world/history_system.py` (1.48), `modules/base/systems/military/military_system.py` (1.54), `modules/base/systems/economy/internal_economy_system.py` (1.80), та явний `.select(...)` у 5 AI-політиках (`economic_policy.py`, `military_policies.py`, `war_policy.py`, `diplomacy_policy.py`).
 
+### 1.9. Цикл 2 — Повний прогін `pytest` (5 150 тестів), 35-денна симуляція та Хвилі 3–4 (ВИКОНАНО)
+- **Коміт Циклу 1:** `7617fe1` (`refactor: fix AI framework OOM, remove dead files, and decompose 6 health hotspots`).
+- **35-денна headless-симуляція (`python main.py sim compare --days 35 --seed 42`):**
+  - Обидва прогони (70 симульованих днів із переходом місяця) завершилися **без OOM і без помилок** (`failed: false`, 12m19s).
+  - Усі 35 днів `timeline.jsonl`, усі експортовані `.parquet` таблиці та весь `final_snapshot` (крім `elapsed_real_seconds`) **100% біт-в-біт ідентичні**. (Різниця лише в `state_fingerprint` — варто перевірити, яке неекспортоване поле потрапляє в хеш).
+- **Повний прогін `python -m pytest -q --tb=short` (5 150 тестів):**
+  - Пройшов **100% без жодного крашу/OOM** (раніше падав на 32%): **5 117 passed**, 31 skipped, 319 subtests passed, **2 failed** (обидва в `tests/test_strategic_warfare_branch_coverage.py`).
+  - Обидві регресії в `modules/base/systems/military/strategic_warfare_system.py` виправлено (`_has_pending_launch_order` та `_validate_launch_origin`) — **85/85 тестів strategic warfare PASSED** (підсумково **5 119 / 5 119** дефолтних тестів проходять).
+- **Хвилі 3–4 рефакторингу (Repowise health hotspots, субагенти `Model: "inherit"`):**
+  1. `src/client/ui/panels/country_more_info.py` (було health 1.00) — розбито 3 методи з `C901 > 10` та виправлено 6 `BLE001` (13/13 тестів PASSED).
+  2. `modules/base/systems/military/military_system.py` (було health 1.54) — розбито `update` та `_country_initial_unit_types` (8/8 тестів PASSED).
+  3. `modules/base/systems/economy/internal_economy_system.py` (було health 1.80) — розбито 4 методи з `C901 > 10` (14/14 тестів PASSED).
+  4. `modules/base/systems/world/campaign_system.py` (було health 2.50, CCN 67) — розбито 6 методів з `C901 > 10` + `PERF203` (88/88 тестів PASSED).
+  5. `modules/base/systems/world/infrastructure_system.py` (було health 2.68, CCN 50) — розбито 3 методи з `C901 > 10` + `C420`/`SIM102` (21/21 тестів PASSED).
+  6. `modules/base/systems/world/history_system.py` — перевірено: уже 0 помилок `ruff`/`C901`/`basedpyright`, 33/33 тестів PASSED.
+- **Фінальний `python -m tools.quality check-fast`:** **PASSED (exit 0)** — `ruff check` (0 errors), `ruff format --check` (6/6), `basedpyright` (**0 errors**), `tests/architecture` (**38/38 passed**).
+
 ---
 
 ## 2. План очищення репозиторію від сміттєвих, тимчасових і залишкових файлів
