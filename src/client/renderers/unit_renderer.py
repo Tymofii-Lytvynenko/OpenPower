@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -98,9 +99,12 @@ class UnitRenderer:
         self._projection_cache_key: tuple | None = None
         self._prepared_units = PreparedUnitProjectionData.empty()
         self._prepared_units_key: tuple | None = None
+        self._has_moving_units = False
+        self._has_readiness_transitions = False
         self._last_state_id: int | None = None
         self._last_units_signature: tuple | None = None
         self._last_units_revision: int | None = None
+        self._last_transitions_ref: Any = None
         self._flag_units_signature: tuple | None = None
         self._flag_owners: frozenset[str] = frozenset()
         self._filtered_units_cache_key: tuple | None = None
@@ -356,38 +360,73 @@ class UnitRenderer:
     ) -> list[ProjectedUnit]:
         if state is None or filtered_units is None:
             self._projection_cache_key = None
+            self._last_transitions_ref = None
             self._prepared_units_key = None
             self._prepared_units = PreparedUnitProjectionData.empty()
+            self._has_moving_units = False
+            self._has_readiness_transitions = False
             return []
 
         if filtered_units.is_empty():
             self._projection_cache_key = None
+            self._last_transitions_ref = None
             self._prepared_units_key = None
             self._prepared_units = PreparedUnitProjectionData.empty()
+            self._has_moving_units = False
+            self._has_readiness_transitions = False
             return []
 
         self._refresh_region_lookup(state)
+        revisions = getattr(state, "table_revisions", None)
+        transitions = state.tables.get("unit_readiness_transitions") if state is not None else None
+        if isinstance(revisions, Mapping) and "unit_readiness_transitions" in revisions:
+            transitions_token: int | tuple[int, int] | None = int(revisions["unit_readiness_transitions"])
+            transitions_fallback_hit = True
+        elif transitions is None or transitions.is_empty():
+            transitions_token = None
+            transitions_fallback_hit = True
+        else:
+            transitions_token = (id(transitions), len(transitions))
+            transitions_fallback_hit = transitions is getattr(self, "_last_transitions_ref", None)
+
+        readiness_total_minutes = (
+            float(presentation_total_minutes)
+            if presentation_total_minutes is not None
+            else float(state.time.total_minutes)
+        )
         cache_key = self._make_projection_cache_key(
             units_signature,
             window_width,
             window_height,
             presentation_total_minutes,
+            readiness_total_minutes=readiness_total_minutes,
+            transitions_token=transitions_token,
         )
-        if cache_key == self._projection_cache_key:
+        if transitions_fallback_hit and cache_key == self._projection_cache_key:
             return self._billboards
 
-        current_minute = presentation_total_minutes
-        if current_minute is None and state is not None:
-            current_minute = float(state.time.total_minutes)
-        transitions = state.tables.get("unit_readiness_transitions") if state is not None else None
         transition_rows = transitions.to_dicts() if transitions is not None and not transitions.is_empty() else []
         prepared = self._get_prepared_units(
             filtered_units,
             units_signature,
             transition_rows,
-            current_minute,
+            readiness_total_minutes,
         )
-        self._projection_cache_key = cache_key
+        # Retain the transitions reference so Python cannot reuse its id() on a
+        # newly allocated DataFrame while the fallback cache key is active.
+        self._last_transitions_ref = (
+            transitions if transitions is not None and not transitions.is_empty() else None
+        )
+        # Recompute cache_key after _get_prepared_units so _has_moving_units and
+        # _has_readiness_transitions reflect the current prepared state on first build.
+        self._projection_cache_key = self._make_projection_cache_key(
+            units_signature,
+            window_width,
+            window_height,
+            presentation_total_minutes,
+            readiness_total_minutes=readiness_total_minutes,
+            transitions_token=transitions_token,
+        )
         return self._projection.project_prepared_units(
             prepared,
             window_width,
@@ -401,7 +440,22 @@ class UnitRenderer:
         window_width: int,
         window_height: int,
         presentation_total_minutes: float | None = None,
+        *,
+        readiness_total_minutes: float | None = None,
+        transitions_token: int | tuple[int, int] | None = None,
     ) -> tuple:
+        # Static units without active readiness transitions do not depend on
+        # advancing presentation time, so omit it to avoid per-frame rebuilds.
+        moving_time_key: float | None = (
+            round(presentation_total_minutes, 5)
+            if getattr(self, "_has_moving_units", False) and presentation_total_minutes is not None
+            else None
+        )
+        readiness_time_key: int | None = (
+            int(readiness_total_minutes)
+            if getattr(self, "_has_readiness_transitions", False) and readiness_total_minutes is not None
+            else None
+        )
         return (
             units_signature,
             window_width,
@@ -410,7 +464,9 @@ class UnitRenderer:
             round(self._camera.pitch, 6),
             round(self._camera.distance, 4),
             self._region_count,
-            None if presentation_total_minutes is None else round(presentation_total_minutes, 5),
+            transitions_token,
+            moving_time_key,
+            readiness_time_key,
         )
 
     def _get_prepared_units(
@@ -437,7 +493,8 @@ class UnitRenderer:
             )
         )
         display_minute = int(current_minute or 0)
-        prepared_key = (units_signature, self._region_count, transition_signature, display_minute)
+        effective_minute = display_minute if transition_by_unit else None
+        prepared_key = (units_signature, self._region_count, transition_signature, effective_minute)
         if prepared_key == self._prepared_units_key:
             return self._prepared_units
 
@@ -464,6 +521,9 @@ class UnitRenderer:
             self._region_lookup,
             current_game_minute=display_minute,
         )
+        is_moving = getattr(self._prepared_units, "is_moving", None)
+        self._has_moving_units = bool(is_moving.any()) if is_moving is not None else False
+        self._has_readiness_transitions = bool(transition_by_unit)
         self._prepared_units_key = prepared_key
         return self._prepared_units
 

@@ -262,6 +262,7 @@ class GameView(BaseImGuiView):
                 presentation_total_minutes=presentation_total_minutes,
                 viewer_country_tag=self.viewport_ctrl.selected_country_tag or self.player_tag,
             )
+        self.unit_interactions.reconcile_selection()
 
         # Draw random event placards above affected regions
         with self._measure_performance("render.effects_ms"):

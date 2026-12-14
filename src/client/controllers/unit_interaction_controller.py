@@ -62,6 +62,7 @@ class UnitInteractionController:
         return self._begin_order_targeting("attack_move")
 
     def _begin_order_targeting(self, mode: str) -> bool:
+        self.reconcile_selection()
         if not self.selected_unit_ids:
             return False
         self._order_target_mode = mode
@@ -75,6 +76,7 @@ class UnitInteractionController:
 
     def resolve_order_target_click(self, x: float, y: float) -> bool:
         """Consume a map click while a source-style unit order is waiting for a target."""
+        self.reconcile_selection()
         mode = self._order_target_mode
         if mode is None:
             return False
@@ -218,6 +220,54 @@ class UnitInteractionController:
         self.selected_unit_ids.clear()
         self._deselect_on_release_id = None
 
+    def reconcile_selection(self) -> bool:
+        """Prune selection and transient interaction state against currently indexed units."""
+        changed = False
+        if self.hovered_unit_id is not None and self._unit_renderer.get_unit(self.hovered_unit_id) is None:
+            self.hovered_unit_id = None
+            changed = True
+
+        if self._dragging_unit is not None and self._unit_renderer.get_unit(self._dragging_unit.unit_id) is None:
+            self._dragging_unit = None
+            changed = True
+
+        if not self.selected_unit_ids:
+            if self.selected_unit_id is not None:
+                self.selected_unit_id = None
+                changed = True
+            if self._order_target_mode is not None:
+                self._order_target_mode = None
+                changed = True
+            if self._deselect_on_release_id is not None:
+                self._deselect_on_release_id = None
+                changed = True
+            return changed
+
+        valid_ids = {
+            unit_id
+            for unit_id in self.selected_unit_ids
+            if self._unit_renderer.get_unit(unit_id) is not None
+        }
+        if not valid_ids:
+            self.clear_selection()
+            if self._order_target_mode is not None:
+                self._order_target_mode = None
+            return True
+
+        if valid_ids != self.selected_unit_ids:
+            self.selected_unit_ids = valid_ids
+            changed = True
+
+        if self.selected_unit_id not in valid_ids:
+            self.selected_unit_id = min(valid_ids)
+            changed = True
+
+        if self._deselect_on_release_id is not None and self._deselect_on_release_id not in valid_ids:
+            self._deselect_on_release_id = None
+            changed = True
+
+        return changed
+
     def _deselect_selected_unit(self, unit_id: str) -> None:
         self.selected_unit_ids.discard(unit_id)
         if self.selected_unit_id == unit_id:
@@ -293,6 +343,7 @@ class UnitInteractionController:
         return bool(self.selected_unit_ids)
 
     def move_selected_units_to_screen_pos(self, x: float, y: float) -> bool:
+        self.reconcile_selection()
         if not self.selected_unit_ids:
             return False
 
@@ -334,6 +385,7 @@ class UnitInteractionController:
         return bool(unit_ids)
 
     def attack_selected_units(self, defender_unit_id: str) -> bool:
+        self.reconcile_selection()
         defender = self._unit_renderer.get_unit(defender_unit_id)
         if defender is None or not self.selected_unit_ids:
             return False
@@ -359,6 +411,7 @@ class UnitInteractionController:
 
     def set_selected_units_readiness(self, target_status: str) -> bool:
         """Queue a posture command for each selected unit."""
+        self.reconcile_selection()
         if not self.selected_unit_ids:
             return False
         for unit_id in sorted(self.selected_unit_ids):

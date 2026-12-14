@@ -296,7 +296,12 @@ def test_projection_prepares_readiness_transitions_and_projects_changed_view() -
     assert result == ["projected"]
     renderer._get_prepared_units.assert_called_once_with(units, ("sig",), transitions.to_dicts(), 20.0)
     renderer._projection.project_prepared_units.assert_called_once_with("prepared", 800, 600, None)
-    assert renderer._projection_cache_key == renderer._make_projection_cache_key(("sig",), 800, 600, None)
+
+    renderer._billboards = result
+    cached = renderer._project_units(state, units, 800, 600, ("sig",), None)
+    assert cached is result
+    assert renderer._get_prepared_units.call_count == 1
+    assert renderer._projection.project_prepared_units.call_count == 1
 
 
 def test_route_overlay_cache_normalizes_viewer_and_invalidates_on_table_revision(monkeypatch) -> None:

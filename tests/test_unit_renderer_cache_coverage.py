@@ -196,3 +196,303 @@ def test_region_lookup_clears_when_region_table_is_missing_or_invalid():
     }))
     assert renderer._region_lookup == {}
     assert renderer._region_count == -1
+
+
+def _make_projection_renderer():
+    from unittest.mock import patch
+
+    import numpy as np
+
+    class DummyCamera:
+        yaw = 0.2
+        pitch = 0.3
+        distance = 120.0
+
+        def update_matrices(self, w, h):
+            pass
+
+        def get_cached_matrices(self):
+            return np.eye(4, dtype=np.float32), np.eye(4, dtype=np.float32)
+
+    with patch("src.client.renderers.unit_renderer.UnitBatchRenderer"):
+        return UnitRenderer(DummyCamera(), 2048, 1024, 50.0)
+
+
+def test_static_units_cache_projection_across_advancing_presentation_time():
+    renderer = _make_projection_renderer()
+    regions = pl.DataFrame({"id": [1], "center_x": [100.0], "center_y": [50.0]})
+    units = pl.DataFrame({
+        "id": ["u1", "u2"],
+        "owner": ["USA", "GER"],
+        "unit_type": ["infantry", "infantry"],
+        "strength": [100, 100],
+        "current_region_id": [1, 1],
+        "target_region_id": [1, 1],
+        "is_moving": [False, False],
+        "movement_progress": [0.0, 0.0],
+        "readiness_status": ["ready", "ready"],
+    })
+    state = SimpleNamespace(
+        tables={"units": units, "regions": regions},
+        table_revisions={"units": 1, "regions": 1},
+        time=SimpleNamespace(total_minutes=100),
+    )
+
+    proj_calls = 0
+    prep_calls = 0
+    orig_proj = renderer._projection.project_prepared_units
+    orig_prep = renderer._projection.prepare_units
+
+    def wrap_proj(*args, **kwargs):
+        nonlocal proj_calls
+        proj_calls += 1
+        return orig_proj(*args, **kwargs)
+
+    def wrap_prep(*args, **kwargs):
+        nonlocal prep_calls
+        prep_calls += 1
+        return orig_prep(*args, **kwargs)
+
+    renderer._projection.project_prepared_units = wrap_proj
+    renderer._projection.prepare_units = wrap_prep
+
+    filtered = renderer._get_filtered_units(state, None)
+    sig = renderer._get_units_signature(state, filtered, None)
+    for frame in range(30):
+        renderer._billboards = renderer._project_units(
+            state, filtered, 1920, 1080, sig, presentation_total_minutes=100.0 + frame * 0.25
+        )
+
+    assert proj_calls == 1
+    assert prep_calls == 1
+
+    # Camera change invalidates cached projection without re-preparing units.
+    renderer._camera.yaw = 0.5
+    renderer._billboards = renderer._project_units(
+        state, filtered, 1920, 1080, sig, presentation_total_minutes=107.5
+    )
+    assert proj_calls == 2
+    assert prep_calls == 1
+
+
+def test_moving_units_rebuild_projection_every_frame_for_interpolation():
+    renderer = _make_projection_renderer()
+    regions = pl.DataFrame({"id": [1, 2], "center_x": [100.0, 200.0], "center_y": [50.0, 80.0]})
+    units = pl.DataFrame({
+        "id": ["u1"],
+        "owner": ["USA"],
+        "unit_type": ["infantry"],
+        "strength": [100],
+        "current_region_id": [1],
+        "target_region_id": [2],
+        "is_moving": [True],
+        "movement_progress": [0.2],
+        "readiness_status": ["ready"],
+    })
+    state = SimpleNamespace(
+        tables={"units": units, "regions": regions},
+        table_revisions={"units": 1, "regions": 1},
+        time=SimpleNamespace(total_minutes=100),
+    )
+
+    proj_calls = 0
+    orig_proj = renderer._projection.project_prepared_units
+
+    def wrap_proj(*args, **kwargs):
+        nonlocal proj_calls
+        proj_calls += 1
+        return orig_proj(*args, **kwargs)
+
+    renderer._projection.project_prepared_units = wrap_proj
+
+    filtered = renderer._get_filtered_units(state, None)
+    sig = renderer._get_units_signature(state, filtered, None)
+    for frame in range(5):
+        renderer._billboards = renderer._project_units(
+            state, filtered, 1920, 1080, sig, presentation_total_minutes=100.0 + frame * 0.1
+        )
+
+    assert proj_calls == 5
+
+
+def test_project_units_readiness_none_presentation_time_falls_back_to_state_time_on_minute_tick():
+    renderer = _make_projection_renderer()
+    regions = pl.DataFrame({"id": [1], "center_lat": [0.0], "center_lon": [0.0]})
+    units = pl.DataFrame({
+        "id": ["U1"],
+        "owner": ["USA"],
+        "unit_type": ["infantry"],
+        "strength": [100],
+        "current_region_id": [1],
+        "target_region_id": [1],
+        "is_moving": [False],
+        "movement_progress": [0.0],
+        "readiness_status": ["reserve"],
+    })
+    transitions = pl.DataFrame({
+        "unit_id": ["U1"],
+        "target_status": ["ready"],
+        "start_minute": [90],
+        "eta_minute": [110],
+    })
+    state = SimpleNamespace(
+        tables={"units": units, "regions": regions, "unit_readiness_transitions": transitions},
+        table_revisions={"units": 1, "regions": 1, "unit_readiness_transitions": 1},
+        time=SimpleNamespace(total_minutes=100),
+    )
+
+    proj_calls = 0
+    orig_proj = renderer._projection.project_prepared_units
+
+    def wrap_proj(*args, **kwargs):
+        nonlocal proj_calls
+        proj_calls += 1
+        return orig_proj(*args, **kwargs)
+
+    renderer._projection.project_prepared_units = wrap_proj
+
+    filtered = renderer._get_filtered_units(state, None)
+    sig = renderer._get_units_signature(state, filtered, None)
+
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=None)
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=None)
+    assert proj_calls == 1
+
+    state.time.total_minutes = 101
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=None)
+    assert proj_calls == 2
+
+
+def test_project_units_moving_with_none_presentation_time_preserves_none_interpolation():
+    renderer = _make_projection_renderer()
+    regions = pl.DataFrame({"id": [1, 2], "center_lat": [0.0, 1.0], "center_lon": [0.0, 1.0]})
+    units = pl.DataFrame({
+        "id": ["U1"],
+        "owner": ["USA"],
+        "unit_type": ["infantry"],
+        "strength": [100],
+        "current_region_id": [1],
+        "target_region_id": [2],
+        "is_moving": [True],
+        "movement_progress": [0.2],
+        "readiness_status": ["ready"],
+    })
+    state = SimpleNamespace(
+        tables={"units": units, "regions": regions},
+        table_revisions={"units": 1, "regions": 1},
+        time=SimpleNamespace(total_minutes=100),
+    )
+
+    seen_presentation_times: list[float | None] = []
+    orig_proj = renderer._projection.project_prepared_units
+
+    def wrap_proj(prepared, width, height, presentation_total_minutes):
+        seen_presentation_times.append(presentation_total_minutes)
+        return orig_proj(prepared, width, height, presentation_total_minutes)
+
+    renderer._projection.project_prepared_units = wrap_proj
+
+    filtered = renderer._get_filtered_units(state, None)
+    sig = renderer._get_units_signature(state, filtered, None)
+
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=None)
+    assert seen_presentation_times == [None]
+
+
+def test_project_units_transition_table_change_same_length_without_revisions():
+    renderer = _make_projection_renderer()
+    regions = pl.DataFrame({"id": [1], "center_lat": [0.0], "center_lon": [0.0]})
+    units = pl.DataFrame({
+        "id": ["U1"],
+        "owner": ["USA"],
+        "unit_type": ["infantry"],
+        "strength": [100],
+        "current_region_id": [1],
+        "target_region_id": [1],
+        "is_moving": [False],
+        "movement_progress": [0.0],
+        "readiness_status": ["reserve"],
+    })
+    transitions_a = pl.DataFrame({
+        "unit_id": ["U1"],
+        "target_status": ["ready"],
+        "start_minute": [90],
+        "eta_minute": [110],
+    })
+    transitions_b = pl.DataFrame({
+        "unit_id": ["U1"],
+        "target_status": ["mobilized"],
+        "start_minute": [90],
+        "eta_minute": [120],
+    })
+    state = SimpleNamespace(
+        tables={"units": units, "regions": regions, "unit_readiness_transitions": transitions_a},
+        table_revisions={"units": 1, "regions": 1},
+        time=SimpleNamespace(total_minutes=100),
+        globals={"tick": 1},
+    )
+
+    proj_calls = 0
+    orig_proj = renderer._projection.project_prepared_units
+
+    def wrap_proj(*args, **kwargs):
+        nonlocal proj_calls
+        proj_calls += 1
+        return orig_proj(*args, **kwargs)
+
+    renderer._projection.project_prepared_units = wrap_proj
+
+    filtered = renderer._get_filtered_units(state, None)
+    sig = renderer._get_units_signature(state, filtered, None)
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=100.0)
+    assert proj_calls == 1
+
+    state.tables["unit_readiness_transitions"] = transitions_b
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=100.0)
+    assert proj_calls == 2
+
+
+def test_project_units_transition_table_revision_bump_invalidates_cache():
+    renderer = _make_projection_renderer()
+    regions = pl.DataFrame({"id": [1], "center_lat": [0.0], "center_lon": [0.0]})
+    units = pl.DataFrame({
+        "id": ["U1"],
+        "owner": ["USA"],
+        "unit_type": ["infantry"],
+        "strength": [100],
+        "current_region_id": [1],
+        "target_region_id": [1],
+        "is_moving": [False],
+        "movement_progress": [0.0],
+        "readiness_status": ["reserve"],
+    })
+    transitions = pl.DataFrame({
+        "unit_id": ["U1"],
+        "target_status": ["ready"],
+        "start_minute": [90],
+        "eta_minute": [110],
+    })
+    state = SimpleNamespace(
+        tables={"units": units, "regions": regions, "unit_readiness_transitions": transitions},
+        table_revisions={"units": 1, "regions": 1, "unit_readiness_transitions": 1},
+        time=SimpleNamespace(total_minutes=100),
+    )
+
+    proj_calls = 0
+    orig_proj = renderer._projection.project_prepared_units
+
+    def wrap_proj(*args, **kwargs):
+        nonlocal proj_calls
+        proj_calls += 1
+        return orig_proj(*args, **kwargs)
+
+    renderer._projection.project_prepared_units = wrap_proj
+
+    filtered = renderer._get_filtered_units(state, None)
+    sig = renderer._get_units_signature(state, filtered, None)
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=100.0)
+    assert proj_calls == 1
+
+    state.table_revisions["unit_readiness_transitions"] = 2
+    renderer._billboards = renderer._project_units(state, filtered, 1920, 1080, sig, presentation_total_minutes=100.0)
+    assert proj_calls == 2
