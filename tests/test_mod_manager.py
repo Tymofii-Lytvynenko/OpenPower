@@ -81,7 +81,7 @@ class TestModManager(unittest.TestCase):
                 self.mod_manager.resolve_load_order()
 
     def test_runtime_requires_resolved_mods_and_returns_cached_runtime(self):
-        with self.assertRaisesRegex(RuntimeError, "resolve_load_order\(\) must run"):
+        with self.assertRaisesRegex(RuntimeError, r"resolve_load_order\(\) must run"):
             self.mod_manager.load_runtime()
 
         cached = object()

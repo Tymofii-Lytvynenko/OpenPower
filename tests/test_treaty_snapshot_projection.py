@@ -1,5 +1,5 @@
-from contextlib import contextmanager
 import unittest
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 

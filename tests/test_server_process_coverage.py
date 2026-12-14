@@ -302,11 +302,11 @@ def test_real_child_server_process_exits_cleanly_on_shutdown():
         while time.monotonic() < deadline:
             try:
                 msg = progress_queue.get(timeout=0.25)
-            except queue.Empty:
+            except queue.Empty as exc:
                 if not proc.is_alive():
                     raise AssertionError(
                         f"Server process exited early with exitcode={proc.exitcode}"
-                    )
+                    ) from exc
                 continue
             kind = msg[0]
             if kind == "ERROR":
