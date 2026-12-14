@@ -76,13 +76,11 @@ def create_local_session(
             snapshot_ack_queue=bundle.snapshot_ack_queue,
             process=bundle.process,
             client_presentation=client_presentation,
+            # Always inject the configured telemetry directory so ClientSessionProxy
+            # does not fall back to a CWD-relative path when telemetry_queue is absent.
+            telemetry_output_dir=config.user_data_dir / "telemetry",
             **(
-                {
-                    "telemetry_queue": bundle.telemetry_queue,
-                    "telemetry_output_dir": config.project_root
-                    / "user_data"
-                    / "telemetry",
-                }
+                {"telemetry_queue": bundle.telemetry_queue}
                 if getattr(bundle, "telemetry_queue", None) is not None
                 else {}
             ),
