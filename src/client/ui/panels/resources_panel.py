@@ -1,5 +1,6 @@
 import math
 from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -78,7 +79,9 @@ class ResourcesPanel:
         self._trade_modes: dict[tuple[str, str], int] = {}
         self._market_controls_enabled = True
         self._pending_policy_updates: dict[tuple[str, str], PendingResourcePolicy] = {}
-        self._pending_production_increases: dict[tuple[str, str], PendingProductionIncrease] = {}
+        self._pending_production_increases: dict[
+            tuple[str, str], PendingProductionIncrease
+        ] = {}
         self._flow_cache_ledger: pl.DataFrame | None = None
         self._flow_cache_trade: pl.DataFrame | None = None
         self._flow_cache_country: str | None = None
@@ -130,12 +133,15 @@ class ResourcesPanel:
                     imgui.Col_.button,
                     GAMETHEME.colors.interaction_active if can_apply else (0, 0, 0, 0),
                 )
-                if Prims.button(
-                    "✓",
-                    test_id="resources.apply",
-                    size=(17.0, 17.0),
-                    enabled=can_apply,
-                ) and can_apply:
+                if (
+                    Prims.button(
+                        "✓",
+                        test_id="resources.apply",
+                        size=(17.0, 17.0),
+                        enabled=can_apply,
+                    )
+                    and can_apply
+                ):
                     self._dispatch_policy_updates(net_client, target_tag, state)
                 imgui.pop_style_color()
                 imgui.end_disabled()
@@ -158,9 +164,7 @@ class ResourcesPanel:
             increase_percent = self._increase_production_dialog.render(
                 state,
                 can_apply=bool(
-                    is_own
-                    and net_client
-                    and not self._pending_production_increases
+                    is_own and net_client and not self._pending_production_increases
                 ),
             )
             if increase_percent is not None:
@@ -176,14 +180,16 @@ class ResourcesPanel:
     def _resolve_pending_production_increases(self, state) -> None:
         results = getattr(getattr(state, "journal", None), "command_results", [])
         for key, pending in tuple(self._pending_production_increases.items()):
-            for result in results[pending.result_cursor:]:
+            for result in results[pending.result_cursor :]:
                 if result.get("action_type") != "ActionIncreaseResourceProduction":
                     continue
                 actor = str(result.get("actor_id") or result.get("player_id") or "")
                 if actor != pending.player_id:
                     continue
                 result_country = str(result.get("country_id") or key[0]).strip().upper()
-                result_resource = str(result.get("resource_id") or key[1]).strip().lower()
+                result_resource = (
+                    str(result.get("resource_id") or key[1]).strip().lower()
+                )
                 if (result_country, result_resource) == key:
                     self._pending_production_increases.pop(key, None)
                     break
@@ -219,16 +225,23 @@ class ResourcesPanel:
     def _dispatch_policy_updates(self, net_client, target_tag, state) -> None:
         country = str(target_tag or "").strip().upper()
         player_id = str(net_client.player_id or "")
-        result_cursor = len(getattr(getattr(state, "journal", None), "command_results", []))
+        result_cursor = len(
+            getattr(getattr(state, "journal", None), "command_results", [])
+        )
         try:
             self._refresh_global_tax_drafts(state, country)
         except (TypeError, ValueError) as error:
             self._panel_diagnostic = str(error)
             return
-        global_submitted = any(key[0] == country and pending.changes_global_tax
-                               for key, pending in self._pending_policy_updates.items())
+        global_submitted = any(
+            key[0] == country and pending.changes_global_tax
+            for key, pending in self._pending_policy_updates.items()
+        )
         # Attach a national-rate change to an already edited resource before creating a tax-only command.
-        drafts = sorted(self._policy_drafts.items(), key=lambda item: (not item[1].resource_changed, item[0]))
+        drafts = sorted(
+            self._policy_drafts.items(),
+            key=lambda item: (not item[1].resource_changed, item[0]),
+        )
         for (draft_country, resource), draft in drafts:
             key = (draft_country, resource)
             if (
@@ -237,14 +250,21 @@ class ResourcesPanel:
                 or key in self._pending_policy_updates
             ):
                 continue
-            changes_global = (not global_submitted and draft.market_values.global_tax_modifier != draft.baseline_market.global_tax_modifier)
+            changes_global = (
+                not global_submitted
+                and draft.market_values.global_tax_modifier
+                != draft.baseline_market.global_tax_modifier
+            )
             if not draft.resource_changed and not changes_global:
                 continue
             management, status, tax = draft.values
             # An unrelated market edit must not round a fractional authoritative sector tax.
             try:
-                tax_rate = (tax / 100.0 if tax != draft.baseline_tax
-                            else read_resource_tax_rate(state, key, tax / 100.0))
+                tax_rate = (
+                    tax / 100.0
+                    if tax != draft.baseline_tax
+                    else read_resource_tax_rate(state, key, tax / 100.0)
+                )
             except (TypeError, ValueError) as error:
                 self._panel_diagnostic = str(error)
                 continue
@@ -264,7 +284,9 @@ class ResourcesPanel:
                     is_gov_controlled=management == 1,
                     is_legal=status == 0,
                     tax_rate=tax_rate,
-                    global_tax_modifier=draft.market_values.global_tax_modifier if changes_global else None,
+                    global_tax_modifier=draft.market_values.global_tax_modifier
+                    if changes_global
+                    else None,
                     desired_trade_usd=draft.market_values.desired_trade_usd,
                     meet_consumption=draft.market_values.meet_consumption,
                 )
@@ -299,19 +321,38 @@ class ResourcesPanel:
         if imgui.begin_table("ResourcesTable", 5, flags):
             try:
                 imgui.table_setup_scroll_freeze(0, 1)
-                imgui.table_setup_column("RESOURCE", imgui.TableColumnFlags_.width_fixed, 110)
-                imgui.table_setup_column("PRODUCTION", imgui.TableColumnFlags_.width_fixed, 90)
-                imgui.table_setup_column("CONSUMPTION", imgui.TableColumnFlags_.width_fixed, 90)
-                imgui.table_setup_column("MARKET FLOW", imgui.TableColumnFlags_.width_fixed, 90)
-                imgui.table_setup_column("BALANCE", imgui.TableColumnFlags_.width_fixed, 80)
+                imgui.table_setup_column(
+                    "RESOURCE", imgui.TableColumnFlags_.width_fixed, 110
+                )
+                imgui.table_setup_column(
+                    "PRODUCTION", imgui.TableColumnFlags_.width_fixed, 90
+                )
+                imgui.table_setup_column(
+                    "CONSUMPTION", imgui.TableColumnFlags_.width_fixed, 90
+                )
+                imgui.table_setup_column(
+                    "MARKET FLOW", imgui.TableColumnFlags_.width_fixed, 90
+                )
+                imgui.table_setup_column(
+                    "BALANCE", imgui.TableColumnFlags_.width_fixed, 80
+                )
                 imgui.table_headers_row()
 
                 if "resource_ledger" in state.tables:
                     ledger_full = state.tables["resource_ledger"]
-                    ledger_country = ledger_full.filter(pl.col("country_id") == target_tag) if target_tag else ledger_full
+                    ledger_country = (
+                        ledger_full.filter(pl.col("country_id") == target_tag)
+                        if target_tag
+                        else ledger_full
+                    )
 
                     if not ledger_country.is_empty():
-                        categories = ledger_country.select("category").unique().to_series().to_list()
+                        categories = (
+                            ledger_country.select("category")
+                            .unique()
+                            .to_series()
+                            .to_list()
+                        )
                         categories.sort()
 
                         for cat in categories:
@@ -327,16 +368,24 @@ class ResourcesPanel:
                             safe_cat = str(cat) if cat is not None else "Unclassified"
                             tree_open = imgui.tree_node_ex(
                                 safe_cat,
-                                imgui.TreeNodeFlags_.default_open if safe_cat == "Services" else 0,
+                                imgui.TreeNodeFlags_.default_open
+                                if safe_cat == "Services"
+                                else 0,
                                 test_id=f"resources.category.{safe_cat.lower().replace(' ', '_')}",
                             )
 
                             imgui.table_next_column()
-                            Prims.right_align_text(self._fmt_money(cat_prod_usd, abbreviate))
+                            Prims.right_align_text(
+                                self._fmt_money(cat_prod_usd, abbreviate)
+                            )
                             imgui.table_next_column()
-                            Prims.right_align_text(self._fmt_money(cat_cons_usd, abbreviate))
+                            Prims.right_align_text(
+                                self._fmt_money(cat_cons_usd, abbreviate)
+                            )
                             imgui.table_next_column()
-                            Prims.right_align_text(self._fmt_money(cat_trade_usd, abbreviate))
+                            Prims.right_align_text(
+                                self._fmt_money(cat_trade_usd, abbreviate)
+                            )
 
                             color = (
                                 GAMETHEME.colors.negative
@@ -344,13 +393,19 @@ class ResourcesPanel:
                                 else GAMETHEME.colors.positive
                             )
                             imgui.table_next_column()
-                            Prims.right_align_text(self._fmt_money(cat_bal_usd, abbreviate), color)
+                            Prims.right_align_text(
+                                self._fmt_money(cat_bal_usd, abbreviate), color
+                            )
 
                             if tree_open:
                                 res_df = cat_df.sort("game_resource_id")
                                 for row in res_df.iter_rows(named=True):
                                     g_id = row.get("game_resource_id")
-                                    res_name = str(g_id).replace("_", " ").title() if g_id else "Unknown"
+                                    res_name = (
+                                        str(g_id).replace("_", " ").title()
+                                        if g_id
+                                        else "Unknown"
+                                    )
 
                                     self._draw_leaf_row(
                                         g_id,
@@ -396,8 +451,18 @@ class ResourcesPanel:
             return f"$ {val:.0f}"
         return f"$ {val:,.0f}".replace(",", " ")
 
-    def _draw_leaf_row(self, resource_id, name, p_usd, c_usd, t_usd, b_usd, abbreviate=False,
-                       state=None, target_tag=None):
+    def _draw_leaf_row(
+        self,
+        resource_id,
+        name,
+        p_usd,
+        c_usd,
+        t_usd,
+        b_usd,
+        abbreviate=False,
+        state=None,
+        target_tag=None,
+    ):
         imgui.table_next_row()
         imgui.table_next_column()
         imgui.dummy((7, 0))
@@ -423,7 +488,11 @@ class ResourcesPanel:
         imgui.table_next_column()
         Prims.right_align_text(self._fmt_money(t_usd, abbreviate))
 
-        color_usd = GAMETHEME.colors.negative if b_usd and b_usd < 0 else GAMETHEME.colors.positive
+        color_usd = (
+            GAMETHEME.colors.negative
+            if b_usd and b_usd < 0
+            else GAMETHEME.colors.positive
+        )
         imgui.table_next_column()
         Prims.right_align_text(self._fmt_money(b_usd, abbreviate), color_usd)
 
@@ -433,18 +502,7 @@ class ResourcesPanel:
         increase_pending = bool(self._pending_production_increases)
 
         ledger = state.tables.get("resource_ledger")
-        ledger_required = {"country_id", "game_resource_id", "production_usd", "balance_usd"}
-        if self.selected_resource and ledger is not None:
-            missing = ledger_required.difference(ledger.columns)
-            if missing:
-                # Set the diagnostic before deriving control state so malformed data cannot leave edits enabled.
-                ledger_diagnostic = (
-                    "Resource ledger is missing columns: " + ", ".join(sorted(missing))
-                )
-                if self._panel_diagnostic:
-                    self._panel_diagnostic = f"{self._panel_diagnostic} {ledger_diagnostic}"
-                else:
-                    self._panel_diagnostic = ledger_diagnostic
+        self._check_ledger_columns(ledger)
 
         controls_disabled = bool(
             not is_own
@@ -460,7 +518,47 @@ class ResourcesPanel:
         if controls_disabled:
             imgui.begin_disabled()
 
-        # A missing ledger value must not look like a zero balance or available stock.
+        pct_gdp_str, mkt_share_str, avail_str, actual_trade_str, res_name = (
+            self._compute_control_metrics(state, target_tag, ledger)
+        )
+
+        self._draw_control_inputs(
+            country,
+            pct_gdp_str,
+            mkt_share_str,
+            avail_str,
+            actual_trade_str,
+            res_name,
+            target_tag,
+            increase_pending,
+        )
+
+        if controls_disabled:
+            imgui.end_disabled()
+        imgui.pop_style_color()
+        imgui.pop_style_var()
+
+    def _check_ledger_columns(self, ledger) -> None:
+        ledger_required = {
+            "country_id",
+            "game_resource_id",
+            "production_usd",
+            "balance_usd",
+        }
+        if self.selected_resource and ledger is not None:
+            missing = ledger_required.difference(ledger.columns)
+            if missing:
+                ledger_diagnostic = "Resource ledger is missing columns: " + ", ".join(
+                    sorted(missing)
+                )
+                if self._panel_diagnostic:
+                    self._panel_diagnostic = (
+                        f"{self._panel_diagnostic} {ledger_diagnostic}"
+                    )
+                else:
+                    self._panel_diagnostic = ledger_diagnostic
+
+    def _compute_control_metrics(self, state, target_tag, ledger):
         pct_gdp_str, mkt_share_str, avail_str = "-- %", "-- %", "Unavailable"
         actual_trade_str = "Unavailable"
         res_name = "Select a Resource"
@@ -468,7 +566,12 @@ class ResourcesPanel:
         if self._panel_diagnostic:
             imgui.text_disabled(self._panel_diagnostic)
 
-        if self.selected_resource and ledger is not None and "countries" in state.tables and not self._panel_diagnostic:
+        if (
+            self.selected_resource
+            and ledger is not None
+            and "countries" in state.tables
+            and not self._panel_diagnostic
+        ):
             res_name = self.selected_resource.replace("_", " ").upper()
             countries = state.tables["countries"]
 
@@ -482,17 +585,38 @@ class ResourcesPanel:
                 avail_str = self._fmt_money(c_bal, abbreviate=True).replace("$ ", "")
                 raw_trade = c_row["trade_usd"].sum()
                 if raw_trade is not None and math.isfinite(float(raw_trade)):
-                    actual_trade_str = self._fmt_money(float(raw_trade), abbreviate=True)
+                    actual_trade_str = self._fmt_money(
+                        float(raw_trade), abbreviate=True
+                    )
 
                 country_data = countries.filter(pl.col("id") == target_tag)
-                if not country_data.is_empty() and "gdp" in country_data.columns and country_data["gdp"][0]:
+                if (
+                    not country_data.is_empty()
+                    and "gdp" in country_data.columns
+                    and country_data["gdp"][0]
+                ):
                     pct_gdp_str = f"{(c_prod / country_data['gdp'][0]) * 100:.2f} %"
 
-                w_row = ledger.filter(pl.col("game_resource_id") == self.selected_resource)
+                w_row = ledger.filter(
+                    pl.col("game_resource_id") == self.selected_resource
+                )
                 world_prod = w_row["production_usd"].sum()
                 if world_prod:
                     mkt_share_str = f"{(c_prod / world_prod) * 100:.2f} %"
 
+        return pct_gdp_str, mkt_share_str, avail_str, actual_trade_str, res_name
+
+    def _draw_control_inputs(
+        self,
+        country: str,
+        pct_gdp_str: str,
+        mkt_share_str: str,
+        avail_str: str,
+        actual_trade_str: str,
+        res_name: str,
+        target_tag: str,
+        increase_pending: bool,
+    ) -> None:
         imgui.text_colored(
             GAMETHEME.colors.accent,
             res_name,
@@ -537,12 +661,22 @@ class ResourcesPanel:
         )
         self._render_tax_control()
 
-        imgui.text_disabled("SHARE OF GDP", gml_id="Resources_Window/frmInner/frmResources/lblGdp")
+        imgui.text_disabled(
+            "SHARE OF GDP", gml_id="Resources_Window/frmInner/frmResources/lblGdp"
+        )
         imgui.text(pct_gdp_str, gml_id="Resources_Window/frmInner/frmResources/txtGdp")
-        imgui.text_disabled("MKT SHARE", gml_id="Resources_Window/frmInner/frmResources/lblMarketShare")
-        imgui.text(mkt_share_str, gml_id="Resources_Window/frmInner/frmResources/txtMarketShare")
+        imgui.text_disabled(
+            "MKT SHARE", gml_id="Resources_Window/frmInner/frmResources/lblMarketShare"
+        )
+        imgui.text(
+            mkt_share_str,
+            gml_id="Resources_Window/frmInner/frmResources/txtMarketShare",
+        )
 
-        imgui.text_disabled("NET BALANCE", gml_id="Resources_Window/frmInner/frmResources/lblMarketAvailability")
+        imgui.text_disabled(
+            "NET BALANCE",
+            gml_id="Resources_Window/frmInner/frmResources/lblMarketAvailability",
+        )
         imgui.text(
             avail_str,
             gml_id="Resources_Window/frmInner/frmResources/txtAvailability",
@@ -554,18 +688,26 @@ class ResourcesPanel:
         )
         self._render_global_tax_control(country)
 
-        imgui.text_disabled("TRADE", gml_id="Resources_Window/frmInner/frmResources/lblTrade2")
+        imgui.text_disabled(
+            "TRADE", gml_id="Resources_Window/frmInner/frmResources/lblTrade2"
+        )
         self._render_trade_direction()
-        imgui.text_disabled("ACTUAL", gml_id="Resources_Window/frmInner/frmResources/lblActual")
+        imgui.text_disabled(
+            "ACTUAL", gml_id="Resources_Window/frmInner/frmResources/lblActual"
+        )
         imgui.text(
             actual_trade_str,
             test_id="resources.actual_trade",
             gml_id="Resources_Window/frmInner/frmResources/txtActual",
         )
         if imgui.is_item_hovered() and actual_trade_str != "Unavailable":
-            imgui.set_tooltip("Net recorded trade value (exports minus imports), in USD.")
+            imgui.set_tooltip(
+                "Net recorded trade value (exports minus imports), in USD."
+            )
 
-        imgui.text_disabled("DESIRED", gml_id="Resources_Window/frmInner/frmResources/lblDesired")
+        imgui.text_disabled(
+            "DESIRED", gml_id="Resources_Window/frmInner/frmResources/lblDesired"
+        )
         self._render_desired_trade_control()
         self._render_meet_consumption_control()
         imgui.text_disabled(
@@ -580,62 +722,94 @@ class ResourcesPanel:
             gml_id="Resources_Window/frmInner/frmResources/btnIncreaseProduction",
         ):
             self._increase_production_dialog.open(target_tag, self.selected_resource)
-        if increase_pending and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-            imgui.set_tooltip("Production increase request is awaiting an authoritative result.")
-
-        if controls_disabled:
-            imgui.end_disabled()
-        imgui.pop_style_color()
-        imgui.pop_style_var()
+        if increase_pending and imgui.is_item_hovered(
+            imgui.HoveredFlags_.allow_when_disabled
+        ):
+            imgui.set_tooltip(
+                "Production increase request is awaiting an authoritative result."
+            )
 
     def _refresh_global_tax_drafts(self, state, country: str) -> None:
         observed = read_market_values(state, country, "").global_tax_modifier
         desired = self._global_tax_drafts.get(country)
         if desired is None:
-            desired = next((draft.market_values.global_tax_modifier for key, draft in self._policy_drafts.items()
-                            if key[0] == country and draft.market_values.global_tax_modifier != draft.baseline_market.global_tax_modifier), observed)
+            desired = next(
+                (
+                    draft.market_values.global_tax_modifier
+                    for key, draft in self._policy_drafts.items()
+                    if key[0] == country
+                    and draft.market_values.global_tax_modifier
+                    != draft.baseline_market.global_tax_modifier
+                ),
+                observed,
+            )
         if desired == observed:
             self._global_tax_drafts.pop(country, None)
         else:
             self._global_tax_drafts[country] = desired
         for key, draft in self._policy_drafts.items():
             if key[0] == country:
-                draft.baseline_market = replace(draft.baseline_market, global_tax_modifier=observed)
-                draft.market_values = replace(draft.market_values, global_tax_modifier=desired)
+                draft.baseline_market = replace(
+                    draft.baseline_market, global_tax_modifier=observed
+                )
+                draft.market_values = replace(
+                    draft.market_values, global_tax_modifier=desired
+                )
 
     def _set_market_policy_value(self, field: str, value) -> None:
         key = self.current_policy_key
+        if key is None:
+            return
         draft = self._policy_drafts.get(key)
-        if draft is None or key in self._pending_policy_updates or not self._market_controls_enabled:
+        if (
+            draft is None
+            or key in self._pending_policy_updates
+            or not self._market_controls_enabled
+        ):
             return
         if field == "global_tax_modifier":
-            if any(other[0] == key[0] and pending.changes_global_tax
-                   for other, pending in self._pending_policy_updates.items()):
+            if any(
+                other[0] == key[0] and pending.changes_global_tax
+                for other, pending in self._pending_policy_updates.items()
+            ):
                 return
             self._global_tax_drafts[key[0]] = float(value)
             # The global rate is one national draft even while the player browses different resources.
             for other, item in self._policy_drafts.items():
                 if other[0] == key[0]:
-                    item.market_values = replace(item.market_values, global_tax_modifier=float(value))
+                    item.market_values = replace(
+                        item.market_values, global_tax_modifier=float(value)
+                    )
         else:
             draft.market_values = replace(draft.market_values, **{field: value})
         self._refresh_dirty_state()
 
     def _market_draft(self) -> tuple[ResourcePolicyDraft | None, ResourceMarketValues]:
-        draft = self._policy_drafts.get(self.current_policy_key)
+        key = self.current_policy_key
+        draft = self._policy_drafts.get(key) if key is not None else None
         return draft, draft.market_values if draft else ResourceMarketValues()
 
-    def _render_market_number(self, key, slot, value, maximum, *, enabled=True, format="%.3f") -> tuple[bool, float]:
+    def _render_market_number(
+        self, key, slot, value, maximum, *, enabled=True, format="%.3f"
+    ) -> tuple[bool, float]:
         widgets = GMLWidgets("Resources_Window/frmInner/frmResources")
         imgui.begin_disabled(not enabled)
         changed, number = imgui.input_float(
-            f"##resources.policy.{key}", float(value), 0.0, 0.0, format,
-            test_id=f"resources.policy.{key}", gml_id=widgets.path(f"{slot}/edtText"),
+            f"##resources.policy.{key}",
+            float(value),
+            0.0,
+            0.0,
+            format,
+            test_id=f"resources.policy.{key}",
+            gml_id=widgets.path(f"{slot}/edtText"),
         )
         for direction, increment in (("Down", -1.0), ("Up", 1.0)):
-            if widgets.arrow_button(f"{slot}/btn{direction}", direction.lower(),
-                                    f"resources.policy.{key}.{'decrement' if increment < 0 else 'increment'}",
-                                    enabled=enabled):
+            if widgets.arrow_button(
+                f"{slot}/btn{direction}",
+                direction.lower(),
+                f"resources.policy.{key}.{'decrement' if increment < 0 else 'increment'}",
+                enabled=enabled,
+            ):
                 number = (number if changed else value) + increment
                 changed = True
         imgui.end_disabled()
@@ -645,48 +819,91 @@ class ResourcesPanel:
 
     def _render_global_tax_control(self, country: str) -> None:
         draft, values = self._market_draft()
-        pending = any(key[0] == country and item.changes_global_tax
-                      for key, item in self._pending_policy_updates.items())
-        changed, value = self._render_market_number("global_tax_modifier", "frmGlobalTaxMod",
-                                                   values.global_tax_modifier * 100.0, 100.0,
-                                                   enabled=draft is not None and not pending and self._market_controls_enabled,
-                                                   format="%.3f%%")
+        pending = any(
+            key[0] == country and item.changes_global_tax
+            for key, item in self._pending_policy_updates.items()
+        )
+        changed, value = self._render_market_number(
+            "global_tax_modifier",
+            "frmGlobalTaxMod",
+            values.global_tax_modifier * 100.0,
+            100.0,
+            enabled=draft is not None and not pending and self._market_controls_enabled,
+            format="%.3f%%",
+        )
         if changed:
             self._set_market_policy_value("global_tax_modifier", value / 100.0)
         if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-            imgui.set_tooltip("National percentage added to every resource's sector tax; the effective rate is capped at 100%.")
+            imgui.set_tooltip(
+                "National percentage added to every resource's sector tax; the effective rate is capped at 100%."
+            )
 
     def _render_trade_direction(self) -> None:
         draft, values = self._market_draft()
-        enabled = draft is not None and not values.meet_consumption and self._market_controls_enabled
-        mode = self._trade_modes.get(self.current_policy_key, int(values.desired_trade_usd < 0.0))
+        enabled = (
+            draft is not None
+            and not values.meet_consumption
+            and self._market_controls_enabled
+        )
+        key = self.current_policy_key
+        default_mode = int(values.desired_trade_usd < 0.0)
+        mode = (
+            self._trade_modes.get(key, default_mode)
+            if key is not None
+            else default_mode
+        )
         imgui.begin_disabled(not enabled)
-        changed, mode = imgui.combo("##resources.trade", mode, ("Export", "Import"),
-                                    test_id="resources.policy.trade",
-                                    gml_id="Resources_Window/frmInner/frmResources/cboTrade")
+        changed, mode = imgui.combo(
+            "##resources.trade",
+            mode,
+            ("Export", "Import"),
+            test_id="resources.policy.trade",
+            gml_id="Resources_Window/frmInner/frmResources/cboTrade",
+        )
         imgui.end_disabled()
-        if changed and enabled:
-            self._trade_modes[self.current_policy_key] = mode
-            self._set_market_policy_value("desired_trade_usd", abs(values.desired_trade_usd) * (-1 if mode else 1))
+        if changed and enabled and key is not None:
+            self._trade_modes[key] = mode
+            self._set_market_policy_value(
+                "desired_trade_usd", abs(values.desired_trade_usd) * (-1 if mode else 1)
+            )
 
     def _render_desired_trade_control(self) -> None:
         draft, values = self._market_draft()
-        changed, amount = self._render_market_number("desired_trade", "frmDesired",
-            abs(values.desired_trade_usd) / 1e6, 1e9,
-            enabled=draft is not None and not values.meet_consumption and self._market_controls_enabled,
-            format="%.3f M")
+        changed, amount = self._render_market_number(
+            "desired_trade",
+            "frmDesired",
+            abs(values.desired_trade_usd) / 1e6,
+            1e9,
+            enabled=draft is not None
+            and not values.meet_consumption
+            and self._market_controls_enabled,
+            format="%.3f M",
+        )
         if changed:
-            mode = self._trade_modes.get(self.current_policy_key, int(values.desired_trade_usd < 0.0))
-            self._set_market_policy_value("desired_trade_usd", amount * 1e6 * (-1 if mode else 1))
+            key = self.current_policy_key
+            default_mode = int(values.desired_trade_usd < 0.0)
+            mode = (
+                self._trade_modes.get(key, default_mode)
+                if key is not None
+                else default_mode
+            )
+            self._set_market_policy_value(
+                "desired_trade_usd", amount * 1e6 * (-1 if mode else 1)
+            )
         if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-            imgui.set_tooltip("Annual trade target in millions of USD. Enable manual targets by turning off Meet consumption.")
+            imgui.set_tooltip(
+                "Annual trade target in millions of USD. Enable manual targets by turning off Meet consumption."
+            )
 
     def _render_meet_consumption_control(self) -> None:
         draft, values = self._market_draft()
         imgui.begin_disabled(draft is None or not self._market_controls_enabled)
-        changed, automatic = imgui.checkbox("##resources.policy.meet_consumption", values.meet_consumption,
+        changed, automatic = imgui.checkbox(
+            "##resources.policy.meet_consumption",
+            values.meet_consumption,
             test_id="resources.policy.meet_consumption",
-            gml_id="Resources_Window/frmInner/frmResources/togMeetConsumption")
+            gml_id="Resources_Window/frmInner/frmResources/togMeetConsumption",
+        )
         imgui.end_disabled()
         if changed and draft is not None and self._market_controls_enabled:
             self._set_market_policy_value("meet_consumption", bool(automatic))
@@ -734,6 +951,16 @@ class ResourcesPanel:
         country = str(target_tag or "").strip().upper()
         key = (country, str(self.selected_resource or "").strip().lower())
         values = self._read_policy_values(state, key)
+        market, draft, pending = self._load_policy_market_and_draft(state, country, key)
+
+        draft = self._resolve_pending_and_draft_state(
+            state, key, values, market, draft, pending
+        )
+        self._apply_draft_ui_values(country, key, draft)
+        self.current_policy_key = key
+        self._refresh_dirty_state()
+
+    def _load_policy_market_and_draft(self, state, country: str, key: tuple[str, str]):
         try:
             market = read_market_values(state, *key)
             self._refresh_global_tax_drafts(state, country)
@@ -742,37 +969,75 @@ class ResourcesPanel:
             market = ResourceMarketValues()
         draft = self._policy_drafts.get(key)
         pending = self._pending_policy_updates.get(key)
+        return market, draft, pending
 
+    def _resolve_pending_and_draft_state(
+        self, state, key, values, market, draft, pending
+    ):
         if pending is not None:
-            rejection = self._find_policy_rejection(state, key, pending)
-            if pending.matches(values, market):
-                self._pending_policy_updates.pop(key, None)
-                draft = self._policy_drafts[key]
-                draft.rebase(values, market)
-            elif rejection is not None:
-                self._pending_policy_updates.pop(key, None)
-                draft = self._policy_drafts[key]
-                draft.baseline_management, draft.baseline_status, draft.baseline_tax = values
-                draft.management, draft.status, draft.tax = pending.values
-                draft.baseline_market = market
-                draft.market_values = pending.market_values or market
-            elif draft is None:
-                draft = ResourcePolicyDraft(*values, *pending.values, market, pending.market_values or market)
-                self._policy_drafts[key] = draft
-        elif draft is None:
-            draft = ResourcePolicyDraft(*values, *values, market, market)
+            return self._handle_pending_policy(
+                state, key, values, market, draft, pending
+            )
+        if draft is None:
+            base_mgmt, base_status, base_tax = values
+            draft = ResourcePolicyDraft(
+                base_mgmt,
+                base_status,
+                base_tax,
+                base_mgmt,
+                base_status,
+                base_tax,
+                market,
+                market,
+            )
             self._policy_drafts[key] = draft
         elif not draft.is_dirty:
             draft.rebase(values, market)
+        return draft
 
+    def _handle_pending_policy(self, state, key, values, market, draft, pending):
+        rejection = self._find_policy_rejection(state, key, pending)
+        if pending.matches(values, market):
+            self._pending_policy_updates.pop(key, None)
+            draft = self._policy_drafts[key]
+            draft.rebase(values, market)
+        elif rejection is not None:
+            self._pending_policy_updates.pop(key, None)
+            draft = self._policy_drafts[key]
+            draft.baseline_management, draft.baseline_status, draft.baseline_tax = (
+                values
+            )
+            draft.management, draft.status, draft.tax = pending.values
+            draft.baseline_market = market
+            draft.market_values = pending.market_values or market
+        elif draft is None:
+            base_mgmt, base_status, base_tax = values
+            pend_mgmt, pend_status, pend_tax = pending.values
+            draft = ResourcePolicyDraft(
+                base_mgmt,
+                base_status,
+                base_tax,
+                pend_mgmt,
+                pend_status,
+                pend_tax,
+                market,
+                pending.market_values or market,
+            )
+            self._policy_drafts[key] = draft
+        return draft
+
+    def _apply_draft_ui_values(self, country: str, key: tuple[str, str], draft) -> None:
         if draft is not None:
             if country in self._global_tax_drafts:
-                draft.market_values = replace(draft.market_values, global_tax_modifier=self._global_tax_drafts[country])
+                draft.market_values = replace(
+                    draft.market_values,
+                    global_tax_modifier=self._global_tax_drafts[country],
+                )
             self.draft_management, self.draft_status, self.draft_tax = draft.values
             if draft.market_values.desired_trade_usd:
-                self._trade_modes[key] = int(draft.market_values.desired_trade_usd < 0.0)
-        self.current_policy_key = key
-        self._refresh_dirty_state()
+                self._trade_modes[key] = int(
+                    draft.market_values.desired_trade_usd < 0.0
+                )
 
     def _read_policy_values(self, state, key: tuple[str, str]) -> tuple[int, int, int]:
         country, resource = key
@@ -783,12 +1048,26 @@ class ResourcesPanel:
         required = {"country_id", "game_resource_id"}
         if not required.issubset(production.columns):
             missing = ", ".join(sorted(required.difference(production.columns)))
-            self._panel_diagnostic = f"Domestic production is missing columns: {missing}."
+            self._panel_diagnostic = (
+                f"Domestic production is missing columns: {missing}."
+            )
             return 0, 0, 0
 
         row = production.filter(
-            (pl.col("country_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase() == country)
-            & (pl.col("game_resource_id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_lowercase() == resource)
+            (
+                pl.col("country_id")
+                .cast(pl.Utf8, strict=False)
+                .str.strip_chars()
+                .str.to_uppercase()
+                == country
+            )
+            & (
+                pl.col("game_resource_id")
+                .cast(pl.Utf8, strict=False)
+                .str.strip_chars()
+                .str.to_lowercase()
+                == resource
+            )
         )
         if row.height != 1:
             # Zero defaults must not look like a real editable policy when the source row is absent or duplicated.
@@ -797,26 +1076,41 @@ class ResourcesPanel:
             )
             return 0, 0, 0
 
-        controlled = bool(row["is_gov_controlled"][0]) if "is_gov_controlled" in row.columns else False
+        controlled = (
+            bool(row["is_gov_controlled"][0])
+            if "is_gov_controlled" in row.columns
+            else False
+        )
         legal = bool(row["is_legal"][0]) if "is_legal" in row.columns else True
         try:
             tax_rate = read_resource_tax_rate(state, key, 0.0)
         except (TypeError, ValueError, OverflowError) as exc:
             self._panel_diagnostic = f"Domestic production tax rate is invalid: {exc}"
             tax_rate = 0.0
-        return 1 if controlled else 0, 0 if legal else 1, max(0, min(100, int(round(tax_rate * 100.0))))
+        return (
+            1 if controlled else 0,
+            0 if legal else 1,
+            max(0, min(100, int(round(tax_rate * 100.0)))),
+        )
 
     def _find_policy_rejection(self, state, key, pending) -> dict | None:
         results = getattr(getattr(state, "journal", None), "command_results", [])
         country, resource = key
-        for result in results[pending.result_cursor:]:
+        for result in results[pending.result_cursor :]:
             if str(result.get("action_type") or "") != "ActionUpdateResourcePolicy":
                 continue
-            if str(result.get("player_id") or result.get("actor_id") or "") != pending.player_id:
+            if (
+                str(result.get("player_id") or result.get("actor_id") or "")
+                != pending.player_id
+            ):
                 continue
             if str(result.get("status") or "").casefold() not in {"rejected", "failed"}:
                 continue
-            result_country = str(result.get("country_id") or result.get("country_tag") or "").strip().upper()
+            result_country = (
+                str(result.get("country_id") or result.get("country_tag") or "")
+                .strip()
+                .upper()
+            )
             result_resource = str(result.get("resource_id") or "").strip().lower()
             if result_country and result_country != country:
                 continue
@@ -855,12 +1149,22 @@ class ResourcesPanel:
             for key, draft in self._policy_drafts.items()
             if key in self._pending_policy_updates
         }
-        pending_countries = {key[0] for key, pending in self._pending_policy_updates.items() if pending.changes_global_tax}
-        self._global_tax_drafts = {country: rate for country, rate in self._global_tax_drafts.items() if country in pending_countries}
+        pending_countries = {
+            key[0]
+            for key, pending in self._pending_policy_updates.items()
+            if pending.changes_global_tax
+        }
+        self._global_tax_drafts = {
+            country: rate
+            for country, rate in self._global_tax_drafts.items()
+            if country in pending_countries
+        }
         self.current_policy_key = None
         self._refresh_dirty_state()
 
-    def _render_market_flow_summary(self, state, target_tag, *, is_own: bool = True, gml_id=None):
+    def _render_market_flow_summary(
+        self, state, target_tag, *, is_own: bool = True, gml_id=None
+    ):
         w, h = imgui.get_content_region_avail().x, imgui.get_content_region_avail().y
         imgui.push_style_color(imgui.Col_.child_bg, (0.035, 0.045, 0.06, 0.88))
         imgui.begin_child(
@@ -873,7 +1177,9 @@ class ResourcesPanel:
             child_position = imgui.get_window_pos()
             imgui.text_colored(GAMETHEME.colors.accent, "RESOURCE MARKET FLOW")
             imgui.separator()
-            imgui.set_cursor_screen_pos((child_position.x + 22.0, child_position.y + 44.0))
+            imgui.set_cursor_screen_pos(
+                (child_position.x + 22.0, child_position.y + 44.0)
+            )
             imgui.text_wrapped(
                 "Production, consumption, imports, exports, and balance by resource. "
                 "Trade flows are not the diplomatic TRADE panel."
@@ -900,8 +1206,10 @@ class ResourcesPanel:
                 flows = self._resource_flow_frame(state, target_tag)
             except ValueError:
                 # Long schema diagnostics were clipped by the narrow source panel.
-                imgui.text_wrapped("Resource market data is unavailable.",
-                                   test_id="resources.market.unavailable")
+                imgui.text_wrapped(
+                    "Resource market data is unavailable.",
+                    test_id="resources.market.unavailable",
+                )
                 return
 
             self._render_flow_metric_cards(flows)
@@ -957,7 +1265,9 @@ class ResourcesPanel:
 
         try:
             for label, _, _ in values:
-                imgui.table_setup_column(labels[label], imgui.TableColumnFlags_.width_stretch)
+                imgui.table_setup_column(
+                    labels[label], imgui.TableColumnFlags_.width_stretch
+                )
             imgui.table_next_row()
             for label, _, _ in values:
                 imgui.table_next_column()
@@ -965,7 +1275,9 @@ class ResourcesPanel:
             imgui.table_next_row()
             for _, column, color in values:
                 imgui.table_next_column()
-                total = flows.get_column(column).sum() if column in flows.columns else 0.0
+                total = (
+                    flows.get_column(column).sum() if column in flows.columns else 0.0
+                )
                 amount = float(total) if total is not None else 0.0
                 # Keep the unit visible even in the five-column summary's narrow cells.
                 compact = self._fmt_money(amount, abbreviate=True).replace(" ", "")
@@ -993,17 +1305,24 @@ class ResourcesPanel:
             ("Exports", "exports", 0.16),
             ("Balance", "balance_usd", 0.32),
         )
-        if not implot.begin_plot("Resource balances##ResourcePanel", imgui.ImVec2(-1.0, 210.0)):
+        plot_api: Any = implot
+        if not plot_api.begin_plot(
+            "Resource balances##ResourcePanel", imgui.ImVec2(-1.0, 210.0)
+        ):
             return
 
         try:
-            implot.setup_axes("Resource", "USD")
-            implot.setup_axis_ticks(implot.ImAxis_.x1, x_values.tolist(), resource_names)
+            plot_api.setup_axes("Resource", "USD")
+            plot_api.setup_axis_ticks(
+                plot_api.ImAxis_.x1, x_values.tolist(), resource_names
+            )
             for label, column, shift in series:
-                y_values = np.asarray(visible.get_column(column).to_list(), dtype=np.float64)
-                implot.plot_bars(label, x_values + shift, y_values, 0.14)
+                y_values = np.asarray(
+                    visible.get_column(column).to_list(), dtype=np.float64
+                )
+                plot_api.plot_bars(label, x_values + shift, y_values, 0.14)
         finally:
-            implot.end_plot()
+            plot_api.end_plot()
 
     def _render_market_flow_table(self, flows: pl.DataFrame) -> None:
         if flows.is_empty():
@@ -1025,7 +1344,9 @@ class ResourcesPanel:
             color = GAMETHEME.colors.positive if net >= 0 else GAMETHEME.colors.negative
             imgui.table_next_row()
             imgui.table_next_column()
-            imgui.text(str(row.get("game_resource_id") or "Unknown").replace("_", " ").title())
+            imgui.text(
+                str(row.get("game_resource_id") or "Unknown").replace("_", " ").title()
+            )
             imgui.table_next_column()
             Prims.right_align_text(self._fmt_money(row.get("exports") or 0.0, True))
             imgui.table_next_column()
