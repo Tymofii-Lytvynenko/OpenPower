@@ -24,10 +24,12 @@ from modules.base.systems.economy.resource_market_policy import (
 )
 from modules.base.systems.world.authority_policy import player_controls_country
 from modules.base.systems.world.random_event_effects import aggregate_active_effects
+from src.core.modifiers import ModifierPipeline
 from src.shared.actions import (
     ActionIncreaseResourceProduction,
     ActionUpdateResourcePolicy,
 )
+from src.shared.capabilities import CapabilityRegistry
 from src.shared.determinism import DeterministicRuntime
 from src.shared.economy_meta import RESOURCE_MAPPING
 from src.shared.events import EventRealSecond, EventResourceProductionIncreased
@@ -40,7 +42,7 @@ from src.shared.resource_production_policy import (
 )
 from src.shared.state import GameState
 from src.shared.system_interfaces import ISystem, SystemAccess, SystemPhase
-from src.shared.system_state import SYSTEM_STATE_CACHE
+from src.shared.system_state import SYSTEM_STATE_CACHE, SYSTEM_STATE_HELPER
 
 _RESOURCE_LEDGER_METADATA = pl.DataFrame(
     [
@@ -132,6 +134,7 @@ class InternalEconomySystem(ISystem):
         "_population_cache": SYSTEM_STATE_CACHE,
         "_production_layout_cache": SYSTEM_STATE_CACHE,
         "_consumption_layout_cache": SYSTEM_STATE_CACHE,
+        "_modifier_pipeline": SYSTEM_STATE_HELPER,
     }
     _production_basis_builder = ProductionBasisBuilder()
 
@@ -142,6 +145,13 @@ class InternalEconomySystem(ISystem):
         self._population_cache: pl.DataFrame | None = None
         self._production_layout_cache: AlignedEconomyLayoutCache | None = None
         self._consumption_layout_cache = ConsumptionLayoutCache()
+        self._modifier_pipeline: ModifierPipeline | None = None
+
+    def bind_capabilities(self, capabilities: CapabilityRegistry) -> None:
+        """Bind the authoritative economic modifier pipeline at session composition."""
+        resolved = capabilities.resolve_optional("base.economy.modifier_pipeline")
+        if isinstance(resolved, ModifierPipeline):
+            self._modifier_pipeline = resolved
 
     @property
     def id(self) -> str:

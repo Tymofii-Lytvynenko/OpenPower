@@ -105,8 +105,11 @@ class ModManager:
         validated_features = _validate_features(feature_entries)
         capabilities.validate()
 
-        if ai_policies:
-            for system in systems:
+        for system in systems:
+            bind_caps = getattr(system, "bind_capabilities", None)
+            if callable(bind_caps):
+                bind_caps(capabilities)
+            if ai_policies:
                 hook = getattr(system, "register_external_policies", None)
                 if callable(hook):
                     hook(tuple(ai_policies))

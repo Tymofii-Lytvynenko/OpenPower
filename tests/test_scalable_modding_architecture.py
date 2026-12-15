@@ -204,6 +204,16 @@ class TestScalableModdingArchitecture(unittest.TestCase):
             runtime.capabilities.resolve("base.economy.modifier_pipeline"),
             ModifierPipeline,
         )
+        # Every base feature owns non-empty domain schemas and InternalEconomySystem binds the pipeline
+        for feat in runtime.features:
+            if feat.resolved_id.startswith("base."):
+                self.assertGreater(len(feat.table_schemas), 0, feat.resolved_id)
+        economy_systems = [s for s in runtime.systems if s.id == "base.economy"]
+        self.assertEqual(len(economy_systems), 1)
+        self.assertIsInstance(
+            getattr(economy_systems[0], "_modifier_pipeline", None),
+            ModifierPipeline,
+        )
 
     def test_mod_preserves_feature_capability_provenance(self) -> None:
         spec = CapabilitySpec(id="ext.rule", semantics="additive")

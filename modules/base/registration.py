@@ -68,6 +68,7 @@ from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
 from src.core.modifiers import ModifierPipeline
 from src.shared.capabilities import CapabilityProvider, CapabilitySpec
 from src.shared.mod_api import feature, mod
+from src.shared.schema import TableSchema
 
 BASE_MODIFIER_PIPELINE_CAPABILITY = CapabilitySpec(
     id="base.economy.modifier_pipeline",
@@ -75,6 +76,83 @@ BASE_MODIFIER_PIPELINE_CAPABILITY = CapabilitySpec(
     semantics="exclusive",
     description="Authoritative vectorized Polars modifier pipeline for base economic calculations.",
 )
+
+_FEATURE_SCHEMA_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("base.demographics", ("migration_",)),
+    (
+        "base.politics",
+        (
+            "country_election_results",
+            "country_governments",
+            "country_identity_",
+            "country_laws",
+            "country_party_roster_",
+            "government_form_rules",
+            "law_transitions",
+            "political_",
+        ),
+    ),
+    (
+        "base.diplomacy",
+        (
+            "aggressive_expansion_",
+            "annexation_claims",
+            "coalition_pacts",
+            "diplomatic_trade_deals",
+            "peace_deals",
+            "pending_treaties",
+            "recognition_",
+            "regional_recognition_status",
+            "sphere_delegations",
+            "treaty_effects",
+        ),
+    ),
+    (
+        "base.economy",
+        (
+            "debt_",
+            "economic_",
+            "regional_production",
+            "seller_acceptance_profiles",
+        ),
+    ),
+    ("base.infrastructure", ("infrastructure_", "regional_infrastructure")),
+    (
+        "base.military",
+        (
+            "battle_",
+            "battles",
+            "covert_",
+            "demilitarization_limits",
+            "foreign_unit_orders",
+            "missile_defense_layers",
+            "naval_blockades",
+            "occupations",
+            "production_orders",
+            "research_tracks",
+            "strategic_",
+            "unit_",
+            "war_exhaustion_states",
+        ),
+    ),
+    ("base.ai", ("advisor_recommendations",)),
+)
+
+
+def _owner_feature_for_schema(table_name: str) -> str:
+    for feature_id, prefixes in _FEATURE_SCHEMA_PREFIXES:
+        if any(table_name == p or table_name.startswith(p) for p in prefixes):
+            return feature_id
+    return "base.world"
+
+
+def _schemas_for_feature(feature_id: str) -> tuple[TableSchema, ...]:
+    return tuple(
+        schema
+        for schema in BASE_TABLE_SCHEMAS
+        if _owner_feature_for_schema(schema.name) == feature_id
+    )
+
 
 BASE_WORLD_FEATURE = feature(
     TimeSystem,
@@ -87,13 +165,14 @@ BASE_WORLD_FEATURE = feature(
     HistorySystem,
     TerritorySystem,
     RandomEventsSystem,
-    schemas=BASE_TABLE_SCHEMAS,
+    schemas=_schemas_for_feature("base.world"),
     feature_id="base.world",
 )
 
 BASE_DEMOGRAPHICS_FEATURE = feature(
     PopulationSystem,
     MigrationSystem,
+    schemas=_schemas_for_feature("base.demographics"),
     feature_id="base.demographics",
     dependencies=("base.world",),
     ai_policies=(MigrationPolicy(),),
@@ -103,6 +182,7 @@ BASE_POLITICS_FEATURE = feature(
     IdentityPolicySystem,
     PoliticsSystem,
     PoliticalLifecycleSystem,
+    schemas=_schemas_for_feature("base.politics"),
     feature_id="base.politics",
     dependencies=("base.world", "base.demographics"),
     ai_policies=(
@@ -117,6 +197,7 @@ BASE_DIPLOMACY_FEATURE = feature(
     DiplomacySystem,
     DiplomaticBalanceSystem,
     RecognitionSystem,
+    schemas=_schemas_for_feature("base.diplomacy"),
     feature_id="base.diplomacy",
     dependencies=("base.world", "base.politics"),
     ai_policies=(DiplomacyPolicy(),),
@@ -130,6 +211,7 @@ BASE_ECONOMY_FEATURE = feature(
     BudgetSystem,
     EconomicHealthSystem,
     DiplomaticAidSystem,
+    schemas=_schemas_for_feature("base.economy"),
     feature_id="base.economy",
     dependencies=("base.world", "base.demographics", "base.diplomacy"),
     capability_specs=(BASE_MODIFIER_PIPELINE_CAPABILITY,),
@@ -149,6 +231,7 @@ BASE_ECONOMY_FEATURE = feature(
 
 BASE_INFRASTRUCTURE_FEATURE = feature(
     InfrastructureSystem,
+    schemas=_schemas_for_feature("base.infrastructure"),
     feature_id="base.infrastructure",
     dependencies=("base.world", "base.economy"),
     ai_policies=(InfrastructurePolicy(),),
@@ -162,6 +245,7 @@ BASE_MILITARY_FEATURE = feature(
     CombatSystem,
     CovertOperationsSystem,
     StrategicWarfareSystem,
+    schemas=_schemas_for_feature("base.military"),
     feature_id="base.military",
     dependencies=("base.world", "base.diplomacy", "base.economy"),
     ai_policies=(
@@ -178,6 +262,7 @@ BASE_MILITARY_FEATURE = feature(
 
 BASE_AI_FEATURE = feature(
     lambda: AISystem(policies=()),
+    schemas=_schemas_for_feature("base.ai"),
     feature_id="base.ai",
     dependencies=(
         "base.world",
