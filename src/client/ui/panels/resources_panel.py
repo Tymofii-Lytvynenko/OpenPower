@@ -319,113 +319,7 @@ class ResourcesPanel:
 
         imgui.push_style_var(imgui.StyleVar_.item_spacing, (4.0, 0.0))
         if imgui.begin_table("ResourcesTable", 5, flags):
-            try:
-                imgui.table_setup_scroll_freeze(0, 1)
-                imgui.table_setup_column(
-                    "RESOURCE", imgui.TableColumnFlags_.width_fixed, 110
-                )
-                imgui.table_setup_column(
-                    "PRODUCTION", imgui.TableColumnFlags_.width_fixed, 90
-                )
-                imgui.table_setup_column(
-                    "CONSUMPTION", imgui.TableColumnFlags_.width_fixed, 90
-                )
-                imgui.table_setup_column(
-                    "MARKET FLOW", imgui.TableColumnFlags_.width_fixed, 90
-                )
-                imgui.table_setup_column(
-                    "BALANCE", imgui.TableColumnFlags_.width_fixed, 80
-                )
-                imgui.table_headers_row()
-
-                if "resource_ledger" in state.tables:
-                    ledger_full = state.tables["resource_ledger"]
-                    ledger_country = (
-                        ledger_full.filter(pl.col("country_id") == target_tag)
-                        if target_tag
-                        else ledger_full
-                    )
-
-                    if not ledger_country.is_empty():
-                        categories = (
-                            ledger_country.select("category")
-                            .unique()
-                            .to_series()
-                            .to_list()
-                        )
-                        categories.sort()
-
-                        for cat in categories:
-                            cat_df = ledger_country.filter(pl.col("category") == cat)
-
-                            cat_prod_usd = cat_df["production_usd"].sum()
-                            cat_cons_usd = cat_df["consumption_usd"].sum()
-                            cat_trade_usd = cat_df["trade_usd"].sum()
-                            cat_bal_usd = cat_df["balance_usd"].sum()
-
-                            imgui.table_next_row()
-                            imgui.table_next_column()
-                            safe_cat = str(cat) if cat is not None else "Unclassified"
-                            tree_open = imgui.tree_node_ex(
-                                safe_cat,
-                                imgui.TreeNodeFlags_.default_open
-                                if safe_cat == "Services"
-                                else 0,
-                                test_id=f"resources.category.{safe_cat.lower().replace(' ', '_')}",
-                            )
-
-                            imgui.table_next_column()
-                            Prims.right_align_text(
-                                self._fmt_money(cat_prod_usd, abbreviate)
-                            )
-                            imgui.table_next_column()
-                            Prims.right_align_text(
-                                self._fmt_money(cat_cons_usd, abbreviate)
-                            )
-                            imgui.table_next_column()
-                            Prims.right_align_text(
-                                self._fmt_money(cat_trade_usd, abbreviate)
-                            )
-
-                            color = (
-                                GAMETHEME.colors.negative
-                                if cat_bal_usd is not None and cat_bal_usd < 0
-                                else GAMETHEME.colors.positive
-                            )
-                            imgui.table_next_column()
-                            Prims.right_align_text(
-                                self._fmt_money(cat_bal_usd, abbreviate), color
-                            )
-
-                            if tree_open:
-                                res_df = cat_df.sort("game_resource_id")
-                                for row in res_df.iter_rows(named=True):
-                                    g_id = row.get("game_resource_id")
-                                    res_name = (
-                                        str(g_id).replace("_", " ").title()
-                                        if g_id
-                                        else "Unknown"
-                                    )
-
-                                    self._draw_leaf_row(
-                                        g_id,
-                                        res_name,
-                                        row["production_usd"],
-                                        row["consumption_usd"],
-                                        row["trade_usd"],
-                                        row["balance_usd"],
-                                        abbreviate,
-                                        state,
-                                        target_tag,
-                                    )
-                                imgui.tree_pop()
-                    else:
-                        imgui.table_next_row()
-                        imgui.table_next_column()
-                        draw_empty_state("No resource data available.")
-            except (pl.exceptions.PolarsError, KeyError, TypeError, ValueError) as exc:
-                imgui.text_disabled(f"Resource ledger data is invalid: {exc}")
-
+            self._render_resources_table_body(state, target_tag, abbreviate)
             imgui.end_table()
         imgui.pop_style_var()
         imgui.end_child()
@@ -438,6 +332,97 @@ class ResourcesPanel:
             is_own=is_own,
             gml_id="Resources_Window/frmInner/frmResources/frmStockMarket",
         )
+
+    def _render_resources_table_body(self, state, target_tag, abbreviate):
+        try:
+            imgui.table_setup_scroll_freeze(0, 1)
+            imgui.table_setup_column(
+                "RESOURCE", imgui.TableColumnFlags_.width_fixed, 110
+            )
+            imgui.table_setup_column(
+                "PRODUCTION", imgui.TableColumnFlags_.width_fixed, 90
+            )
+            imgui.table_setup_column(
+                "CONSUMPTION", imgui.TableColumnFlags_.width_fixed, 90
+            )
+            imgui.table_setup_column(
+                "MARKET FLOW", imgui.TableColumnFlags_.width_fixed, 90
+            )
+            imgui.table_setup_column("BALANCE", imgui.TableColumnFlags_.width_fixed, 80)
+            imgui.table_headers_row()
+
+            if "resource_ledger" not in state.tables:
+                return
+            ledger_full = state.tables["resource_ledger"]
+            ledger_country = (
+                ledger_full.filter(pl.col("country_id") == target_tag)
+                if target_tag
+                else ledger_full
+            )
+            if ledger_country.is_empty():
+                imgui.table_next_row()
+                imgui.table_next_column()
+                draw_empty_state("No resource data available.")
+                return
+
+            categories = sorted(
+                ledger_country.select("category").unique().to_series().to_list()
+            )
+            for cat in categories:
+                cat_df = ledger_country.filter(pl.col("category") == cat)
+                self._render_resource_category_row(
+                    cat, cat_df, abbreviate, state, target_tag
+                )
+        except (pl.exceptions.PolarsError, KeyError, TypeError, ValueError) as exc:
+            imgui.text_disabled(f"Resource ledger data is invalid: {exc}")
+
+    def _render_resource_category_row(self, cat, cat_df, abbreviate, state, target_tag):
+        cat_prod_usd = cat_df["production_usd"].sum()
+        cat_cons_usd = cat_df["consumption_usd"].sum()
+        cat_trade_usd = cat_df["trade_usd"].sum()
+        cat_bal_usd = cat_df["balance_usd"].sum()
+
+        imgui.table_next_row()
+        imgui.table_next_column()
+        safe_cat = str(cat) if cat is not None else "Unclassified"
+        tree_open = imgui.tree_node_ex(
+            safe_cat,
+            imgui.TreeNodeFlags_.default_open if safe_cat == "Services" else 0,
+            test_id=f"resources.category.{safe_cat.lower().replace(' ', '_')}",
+        )
+
+        imgui.table_next_column()
+        Prims.right_align_text(self._fmt_money(cat_prod_usd, abbreviate))
+        imgui.table_next_column()
+        Prims.right_align_text(self._fmt_money(cat_cons_usd, abbreviate))
+        imgui.table_next_column()
+        Prims.right_align_text(self._fmt_money(cat_trade_usd, abbreviate))
+
+        color = (
+            GAMETHEME.colors.negative
+            if cat_bal_usd is not None and cat_bal_usd < 0
+            else GAMETHEME.colors.positive
+        )
+        imgui.table_next_column()
+        Prims.right_align_text(self._fmt_money(cat_bal_usd, abbreviate), color)
+
+        if not tree_open:
+            return
+        for row in cat_df.sort("game_resource_id").iter_rows(named=True):
+            g_id = row.get("game_resource_id")
+            res_name = str(g_id).replace("_", " ").title() if g_id else "Unknown"
+            self._draw_leaf_row(
+                g_id,
+                res_name,
+                row["production_usd"],
+                row["consumption_usd"],
+                row["trade_usd"],
+                row["balance_usd"],
+                abbreviate,
+                state,
+                target_tag,
+            )
+        imgui.tree_pop()
 
     def _fmt_money(self, val, abbreviate=False) -> str:
         if val is None:
