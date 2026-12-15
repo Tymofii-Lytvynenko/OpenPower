@@ -58,6 +58,8 @@ dev = [
 openpower = "main:main"
 
 [tool.setuptools]
+# Keep editable installs on a plain .pth path that static analyzers can follow.
+package-dir = {"" = "."}
 py-modules = ["main"]
 include-package-data = true
 
@@ -202,6 +204,7 @@ gis = [
 dev = [
     { include-group = "gis" },
     "basedpyright>=1.29",
+    "pyinstrument",
     "hypothesis>=6.168.5,<7",
     "import-linter>=2.15,<3",
     "pip-audit>=2.9",
