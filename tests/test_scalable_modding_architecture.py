@@ -193,6 +193,17 @@ class TestScalableModdingArchitecture(unittest.TestCase):
             }.issubset(feature_ids)
         )
         self.assertGreaterEqual(len(runtime.systems), 35)
+        self.assertEqual(len(runtime.ai_policies), 17)
+        ai_systems = [s for s in runtime.systems if s.id == "base.ai"]
+        self.assertEqual(len(ai_systems), 1)
+        ai_system = ai_systems[0]
+        self.assertIsInstance(ai_system, AISystem)
+        if isinstance(ai_system, AISystem):
+            self.assertEqual(len(ai_system._framework.policy_ids), 17)
+        self.assertIsInstance(
+            runtime.capabilities.resolve("base.economy.modifier_pipeline"),
+            ModifierPipeline,
+        )
 
     def test_mod_preserves_feature_capability_provenance(self) -> None:
         spec = CapabilitySpec(id="ext.rule", semantics="additive")

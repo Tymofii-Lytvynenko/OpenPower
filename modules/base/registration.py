@@ -28,6 +28,25 @@ from modules.base.systems.world.advisor_recommendation_system import (
     AdvisorRecommendationSystem,
 )
 from modules.base.systems.world.advisor_settings_system import AdvisorSettingsSystem
+from modules.base.systems.world.ai import (
+    BattleStrategyPolicy,
+    BudgetPolicy,
+    BudgetSurvivalPolicy,
+    CovertOperationsPolicy,
+    DiplomacyPolicy,
+    EconomicPolicy,
+    InfrastructurePolicy,
+    MigrationPolicy,
+    MilitaryOperationsPolicy,
+    MilitaryROIPolicy,
+    MilitaryTrainingPolicy,
+    PoliticalCrisisPolicy,
+    PoliticalElectionPolicy,
+    PoliticalLawPolicy,
+    ProcurementPolicy,
+    StrategicWarfarePolicy,
+    WarPolicy,
+)
 from modules.base.systems.world.ai_system import AISystem
 from modules.base.systems.world.bilateral_trade_system import BilateralTradeSystem
 from modules.base.systems.world.bootstrap_system import BootstrapSystem
@@ -46,7 +65,16 @@ from modules.base.systems.world.recognition_system import RecognitionSystem
 from modules.base.systems.world.territory_system import TerritorySystem
 from modules.base.systems.world.time_system import TimeSystem
 from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
+from src.core.modifiers import ModifierPipeline
+from src.shared.capabilities import CapabilityProvider, CapabilitySpec
 from src.shared.mod_api import feature, mod
+
+BASE_MODIFIER_PIPELINE_CAPABILITY = CapabilitySpec(
+    id="base.economy.modifier_pipeline",
+    contract=ModifierPipeline,
+    semantics="exclusive",
+    description="Authoritative vectorized Polars modifier pipeline for base economic calculations.",
+)
 
 BASE_WORLD_FEATURE = feature(
     TimeSystem,
@@ -68,6 +96,7 @@ BASE_DEMOGRAPHICS_FEATURE = feature(
     MigrationSystem,
     feature_id="base.demographics",
     dependencies=("base.world",),
+    ai_policies=(MigrationPolicy(),),
 )
 
 BASE_POLITICS_FEATURE = feature(
@@ -76,6 +105,11 @@ BASE_POLITICS_FEATURE = feature(
     PoliticalLifecycleSystem,
     feature_id="base.politics",
     dependencies=("base.world", "base.demographics"),
+    ai_policies=(
+        PoliticalLawPolicy(),
+        PoliticalElectionPolicy(),
+        PoliticalCrisisPolicy(),
+    ),
 )
 
 BASE_DIPLOMACY_FEATURE = feature(
@@ -85,6 +119,7 @@ BASE_DIPLOMACY_FEATURE = feature(
     RecognitionSystem,
     feature_id="base.diplomacy",
     dependencies=("base.world", "base.politics"),
+    ai_policies=(DiplomacyPolicy(),),
 )
 
 BASE_ECONOMY_FEATURE = feature(
@@ -97,12 +132,26 @@ BASE_ECONOMY_FEATURE = feature(
     DiplomaticAidSystem,
     feature_id="base.economy",
     dependencies=("base.world", "base.demographics", "base.diplomacy"),
+    capability_specs=(BASE_MODIFIER_PIPELINE_CAPABILITY,),
+    capability_providers=(
+        CapabilityProvider(
+            capability_id="base.economy.modifier_pipeline",
+            implementation=ModifierPipeline(),
+            provider_id="base.default_modifier_pipeline",
+        ),
+    ),
+    ai_policies=(
+        BudgetPolicy(),
+        BudgetSurvivalPolicy(),
+        EconomicPolicy(),
+    ),
 )
 
 BASE_INFRASTRUCTURE_FEATURE = feature(
     InfrastructureSystem,
     feature_id="base.infrastructure",
     dependencies=("base.world", "base.economy"),
+    ai_policies=(InfrastructurePolicy(),),
 )
 
 BASE_MILITARY_FEATURE = feature(
@@ -115,10 +164,20 @@ BASE_MILITARY_FEATURE = feature(
     StrategicWarfareSystem,
     feature_id="base.military",
     dependencies=("base.world", "base.diplomacy", "base.economy"),
+    ai_policies=(
+        BattleStrategyPolicy(),
+        CovertOperationsPolicy(),
+        ProcurementPolicy(),
+        MilitaryTrainingPolicy(),
+        MilitaryROIPolicy(),
+        MilitaryOperationsPolicy(),
+        WarPolicy(),
+        StrategicWarfarePolicy(),
+    ),
 )
 
 BASE_AI_FEATURE = feature(
-    AISystem,
+    lambda: AISystem(policies=()),
     feature_id="base.ai",
     dependencies=(
         "base.world",
