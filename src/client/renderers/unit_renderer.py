@@ -87,8 +87,12 @@ class UnitRenderer:
         map_height: int,
         globe_radius: float,
     ):
-        self._projection = UnitProjectionService(camera, map_width, map_height, globe_radius)
-        self._route_projection = GlobeOverlayProjection(camera, map_width, map_height, globe_radius)
+        self._projection = UnitProjectionService(
+            camera, map_width, map_height, globe_radius
+        )
+        self._route_projection = GlobeOverlayProjection(
+            camera, map_width, map_height, globe_radius
+        )
         self._camera = camera
         self._geo_projection = EquirectangularProjection(map_width, map_height)
         self._flags = UnitFlagAtlas()
@@ -118,13 +122,13 @@ class UnitRenderer:
 
     def render(
         self,
-        state: Optional["GameState"],
-        selected_unit_id: Optional[str],
-        selected_unit_ids: Optional[set[str]],
-        hovered_unit_id: Optional[str],
-        drag_preview: Optional[UnitDragPreview],
-        selection_rect: Optional[tuple[float, float, float, float]] = None,
-        visible_owners: Optional[set[str]] = None,
+        state: GameState | None,
+        selected_unit_id: str | None,
+        selected_unit_ids: set[str] | None,
+        hovered_unit_id: str | None,
+        drag_preview: UnitDragPreview | None,
+        selection_rect: tuple[float, float, float, float] | None = None,
+        visible_owners: set[str] | None = None,
         show_engagement_zones: bool = True,
         presentation_total_minutes: float | None = None,
         viewer_country_tag: str | None = None,
@@ -133,9 +137,13 @@ class UnitRenderer:
         width = int(window.x)
         height = int(window.y)
         filtered_units = self._get_filtered_units(state, visible_owners)
-        units_signature = self._get_units_signature(state, filtered_units, visible_owners)
+        units_signature = self._get_units_signature(
+            state, filtered_units, visible_owners
+        )
 
-        self._prepare_flag_atlas_for_state(filtered_units, drag_preview, units_signature)
+        self._prepare_flag_atlas_for_state(
+            filtered_units, drag_preview, units_signature
+        )
         self._billboards = self._project_units(
             state,
             filtered_units,
@@ -148,10 +156,13 @@ class UnitRenderer:
         if selected_unit_id:
             selected_ids.add(str(selected_unit_id))
         ordered_selected_ids = (
-            ([str(selected_unit_id)] if selected_unit_id else [])
-            + sorted(selected_ids - ({str(selected_unit_id)} if selected_unit_id else set()))
+            [str(selected_unit_id)] if selected_unit_id else []
+        ) + sorted(
+            selected_ids - ({str(selected_unit_id)} if selected_unit_id else set())
         )
-        route_overlays = self._get_selected_route_overlays(state, ordered_selected_ids, viewer_country_tag)
+        route_overlays = self._get_selected_route_overlays(
+            state, ordered_selected_ids, viewer_country_tag
+        )
         batch_drawn = self._batch.render(self._billboards, self._flags, width, height)
         has_zone_targets = show_engagement_zones and any(
             unit.unit_id == selected_unit_id
@@ -166,7 +177,9 @@ class UnitRenderer:
             or selection_rect is not None
             or bool(route_overlays)
             or any(
-                self._unit_needs_imgui_overlay(unit, selected_unit_id, selected_unit_ids, hovered_unit_id)
+                self._unit_needs_imgui_overlay(
+                    unit, selected_unit_id, selected_unit_ids, hovered_unit_id
+                )
                 for unit in self._billboards
             )
         )
@@ -227,7 +240,7 @@ class UnitRenderer:
 
     def _get_selected_route_overlays(
         self,
-        state: Optional["GameState"],
+        state: GameState | None,
         selected_ids: list[str],
         viewer_country_tag: str | None,
     ) -> list[UnitRouteOverlay]:
@@ -289,13 +302,20 @@ class UnitRenderer:
             if visible:
                 label_index = min(2, len(visible) - 1)
                 _, anchor_x, anchor_y = visible[label_index]
-                label = overlay.label if overlay.status_label == "In transit" else f"{overlay.label} · {overlay.status_label}"
+                label = (
+                    overlay.label
+                    if overlay.status_label == "In transit"
+                    else f"{overlay.label} · {overlay.status_label}"
+                )
                 label_size = imgui.calc_text_size(label)
                 label_x = anchor_x + 8.0
                 label_y = anchor_y - float(label_size.y) - 5.0
                 draw_list.add_rect_filled(
                     (label_x - 4.0, label_y - 2.0),
-                    (label_x + float(label_size.x) + 4.0, label_y + float(label_size.y) + 2.0),
+                    (
+                        label_x + float(label_size.x) + 4.0,
+                        label_y + float(label_size.y) + 2.0,
+                    ),
                     imgui.get_color_u32((0.03, 0.04, 0.06, 0.82)),
                     3.0,
                 )
@@ -330,20 +350,23 @@ class UnitRenderer:
             start_fraction = cursor / segment_length
             end_fraction = dash_end / segment_length
             draw_list.add_line(
-                (start[0] + delta_x * start_fraction, start[1] + delta_y * start_fraction),
+                (
+                    start[0] + delta_x * start_fraction,
+                    start[1] + delta_y * start_fraction,
+                ),
                 (start[0] + delta_x * end_fraction, start[1] + delta_y * end_fraction),
                 color_u32,
                 2.5,
             )
             cursor = dash_end + gap_length
 
-    def get_unit_at(self, screen_x: float, screen_y: float) -> Optional[ProjectedUnit]:
+    def get_unit_at(self, screen_x: float, screen_y: float) -> ProjectedUnit | None:
         for unit in reversed(self._billboards):
             if unit.contains(screen_x, screen_y):
                 return unit
         return None
 
-    def get_unit(self, unit_id: str) -> Optional[ProjectedUnit]:
+    def get_unit(self, unit_id: str) -> ProjectedUnit | None:
         for unit in self._billboards:
             if unit.unit_id == unit_id:
                 return unit
@@ -351,7 +374,7 @@ class UnitRenderer:
 
     def _project_units(
         self,
-        state: Optional["GameState"],
+        state: GameState | None,
         filtered_units: Any,
         window_width: int,
         window_height: int,
@@ -378,16 +401,24 @@ class UnitRenderer:
 
         self._refresh_region_lookup(state)
         revisions = getattr(state, "table_revisions", None)
-        transitions = state.tables.get("unit_readiness_transitions") if state is not None else None
+        transitions = (
+            state.tables.get("unit_readiness_transitions")
+            if state is not None
+            else None
+        )
         if isinstance(revisions, Mapping) and "unit_readiness_transitions" in revisions:
-            transitions_token: int | tuple[int, int] | None = int(revisions["unit_readiness_transitions"])
+            transitions_token: int | tuple[int, int] | None = int(
+                revisions["unit_readiness_transitions"]
+            )
             transitions_fallback_hit = True
         elif transitions is None or transitions.is_empty():
             transitions_token = None
             transitions_fallback_hit = True
         else:
             transitions_token = (id(transitions), len(transitions))
-            transitions_fallback_hit = transitions is getattr(self, "_last_transitions_ref", None)
+            transitions_fallback_hit = transitions is getattr(
+                self, "_last_transitions_ref", None
+            )
 
         readiness_total_minutes = (
             float(presentation_total_minutes)
@@ -405,7 +436,11 @@ class UnitRenderer:
         if transitions_fallback_hit and cache_key == self._projection_cache_key:
             return self._billboards
 
-        transition_rows = transitions.to_dicts() if transitions is not None and not transitions.is_empty() else []
+        transition_rows = (
+            transitions.to_dicts()
+            if transitions is not None and not transitions.is_empty()
+            else []
+        )
         prepared = self._get_prepared_units(
             filtered_units,
             units_signature,
@@ -415,7 +450,9 @@ class UnitRenderer:
         # Retain the transitions reference so Python cannot reuse its id() on a
         # newly allocated DataFrame while the fallback cache key is active.
         self._last_transitions_ref = (
-            transitions if transitions is not None and not transitions.is_empty() else None
+            transitions
+            if transitions is not None and not transitions.is_empty()
+            else None
         )
         # Recompute cache_key after _get_prepared_units so _has_moving_units and
         # _has_readiness_transitions reflect the current prepared state on first build.
@@ -448,12 +485,14 @@ class UnitRenderer:
         # advancing presentation time, so omit it to avoid per-frame rebuilds.
         moving_time_key: float | None = (
             round(presentation_total_minutes, 5)
-            if getattr(self, "_has_moving_units", False) and presentation_total_minutes is not None
+            if getattr(self, "_has_moving_units", False)
+            and presentation_total_minutes is not None
             else None
         )
         readiness_time_key: int | None = (
             int(readiness_total_minutes)
-            if getattr(self, "_has_readiness_transitions", False) and readiness_total_minutes is not None
+            if getattr(self, "_has_readiness_transitions", False)
+            and readiness_total_minutes is not None
             else None
         )
         return (
@@ -477,8 +516,7 @@ class UnitRenderer:
         current_minute: float | None = None,
     ) -> PreparedUnitProjectionData:
         transition_by_unit = {
-            str(row.get("unit_id") or ""): row
-            for row in (transition_rows or [])
+            str(row.get("unit_id") or ""): row for row in (transition_rows or [])
         }
         transition_signature = tuple(
             sorted(
@@ -494,7 +532,12 @@ class UnitRenderer:
         )
         display_minute = int(current_minute or 0)
         effective_minute = display_minute if transition_by_unit else None
-        prepared_key = (units_signature, self._region_count, transition_signature, effective_minute)
+        prepared_key = (
+            units_signature,
+            self._region_count,
+            transition_signature,
+            effective_minute,
+        )
         if prepared_key == self._prepared_units_key:
             return self._prepared_units
 
@@ -503,16 +546,18 @@ class UnitRenderer:
             enriched = dict(row)
             transition = transition_by_unit.get(str(row.get("id") or ""))
             if transition is not None:
-                enriched["readiness_target"] = str(transition.get("target_status") or row.get("readiness_status") or "ready")
+                enriched["readiness_target"] = str(
+                    transition.get("target_status")
+                    or row.get("readiness_status")
+                    or "ready"
+                )
                 enriched["readiness_eta_minute"] = int(
                     row.get("readiness_eta_minute")
                     or transition.get("completes_at_minute")
                     or 0
                 )
                 enriched["readiness_transition_id"] = str(
-                    row.get("readiness_transition_id")
-                    or transition.get("id")
-                    or ""
+                    row.get("readiness_transition_id") or transition.get("id") or ""
                 )
             enriched["current_game_minute"] = display_minute
             enriched_rows.append(enriched)
@@ -522,38 +567,53 @@ class UnitRenderer:
             current_game_minute=display_minute,
         )
         is_moving = getattr(self._prepared_units, "is_moving", None)
-        self._has_moving_units = bool(is_moving.any()) if is_moving is not None else False
+        self._has_moving_units = (
+            bool(is_moving.any()) if is_moving is not None else False
+        )
         self._has_readiness_transitions = bool(transition_by_unit)
         self._prepared_units_key = prepared_key
         return self._prepared_units
 
-    def _get_filtered_units(self, state: Optional["GameState"], visible_owners: Optional[set[str]]):
+    def _get_filtered_units(
+        self, state: GameState | None, visible_owners: set[str] | None
+    ):
         if state is None or "units" not in state.tables:
             return None
         units = state.tables["units"]
         revisions = getattr(state, "table_revisions", None)
-        units_revision = int(revisions.get("units", 0)) if revisions is not None else None
-        owners_hash = hash(frozenset(visible_owners)) if visible_owners is not None else 0
+        units_revision = (
+            int(revisions.get("units", 0)) if revisions is not None else None
+        )
+        owners_hash = (
+            hash(frozenset(visible_owners)) if visible_owners is not None else 0
+        )
         cache_key = (id(units), units_revision, owners_hash)
         if cache_key == self._filtered_units_cache_key:
             return self._filtered_units_cache
 
         if units.is_empty():
             filtered = units
-        elif "unit_lifecycle" in units.columns or (visible_owners is not None and "owner" in units.columns):
+        elif "unit_lifecycle" in units.columns or (
+            visible_owners is not None and "owner" in units.columns
+        ):
             import polars as pl
+
             filters = []
             if visible_owners is not None and "owner" in units.columns:
                 filters.append(pl.col("owner").is_in(list(visible_owners)))
             if "unit_lifecycle" in units.columns:
-                filters.append(~pl.col("unit_lifecycle").is_in([
-                    "deployment_queued",
-                    "deployment_transit",
-                    "deployment_blocked",
-                    "in_transit",
-                    "route_blocked",
-                    "training",
-                ]))
+                filters.append(
+                    ~pl.col("unit_lifecycle").is_in(
+                        [
+                            "deployment_queued",
+                            "deployment_transit",
+                            "deployment_blocked",
+                            "in_transit",
+                            "route_blocked",
+                            "training",
+                        ]
+                    )
+                )
             filtered = units.filter(pl.all_horizontal(filters))
         else:
             filtered = units
@@ -563,10 +623,10 @@ class UnitRenderer:
         return filtered
 
     def _get_units_signature(
-        self, 
-        state: Optional["GameState"], 
+        self,
+        state: GameState | None,
         filtered_units: Any,
-        visible_owners: Optional[set[str]],
+        visible_owners: set[str] | None,
     ) -> tuple | None:
         if state is None or filtered_units is None:
             self._last_state_id = None
@@ -577,11 +637,17 @@ class UnitRenderer:
         # Snapshot decoding replaces the GameState object, so revisions are a
         # more stable cache key than object identity when the authoritative
         # units table did not change.
-        owners_hash = hash(frozenset(visible_owners)) if visible_owners is not None else 0
+        owners_hash = (
+            hash(frozenset(visible_owners)) if visible_owners is not None else 0
+        )
         revisions = getattr(state, "table_revisions", None)
-        units_revision = int(revisions.get("units", 0)) if revisions is not None else None
+        units_revision = (
+            int(revisions.get("units", 0)) if revisions is not None else None
+        )
         same_filter = owners_hash == getattr(self, "_last_owners_hash", None)
-        same_units = units_revision is not None and units_revision == self._last_units_revision
+        same_units = (
+            units_revision is not None and units_revision == self._last_units_revision
+        )
         same_state = state_id == self._last_state_id
         if same_filter and (same_units or (units_revision is None and same_state)):
             return self._last_units_signature
@@ -591,15 +657,21 @@ class UnitRenderer:
         if units.is_empty():
             signature = ("empty", 0)
         else:
-            columns = [column for column in UNIT_SIGNATURE_COLUMNS if column in units.columns]
+            columns = [
+                column for column in UNIT_SIGNATURE_COLUMNS if column in units.columns
+            ]
             try:
                 hashes = units.select(columns).hash_rows() if columns else None
                 row_hash = (
-                    int(hashes.sum()),
-                    int(hashes.min()),
-                    int(hashes.max()),
-                ) if hashes is not None else (0, 0, 0)
-            except Exception:
+                    (
+                        int(hashes.sum()),
+                        int(hashes.min()),
+                        int(hashes.max()),
+                    )
+                    if hashes is not None
+                    else (0, 0, 0)
+                )
+            except (RuntimeError, TypeError, ValueError, AttributeError):
                 tick = int(state.globals.get("tick", 0))
                 row_hash = (tick, tick, tick)
             signature = (units.height, tuple(columns), row_hash)
@@ -612,17 +684,16 @@ class UnitRenderer:
     def _prepare_flag_atlas_for_state(
         self,
         filtered_units: Any,
-        drag_preview: Optional[UnitDragPreview],
+        drag_preview: UnitDragPreview | None,
         units_signature: tuple | None,
     ) -> None:
         owners = set(self._flag_owners)
-        if (
-            filtered_units is not None
-            and units_signature != self._flag_units_signature
-        ):
+        if filtered_units is not None and units_signature != self._flag_units_signature:
             units = filtered_units
             if not units.is_empty() and "owner" in units.columns:
-                self._flag_owners = frozenset(str(owner) for owner in units["owner"].unique().to_list())
+                self._flag_owners = frozenset(
+                    str(owner) for owner in units["owner"].unique().to_list()
+                )
                 owners.update(self._flag_owners)
             else:
                 self._flag_owners = frozenset()
@@ -638,9 +709,9 @@ class UnitRenderer:
         draw_list: Any,
         window_width: int,
         window_height: int,
-        selected_unit_id: Optional[str],
-        selected_unit_ids: Optional[set[str]],
-        hovered_unit_id: Optional[str],
+        selected_unit_id: str | None,
+        selected_unit_ids: set[str] | None,
+        hovered_unit_id: str | None,
     ) -> None:
         selected_ids = selected_unit_ids or set()
         units = [
@@ -656,8 +727,12 @@ class UnitRenderer:
             is_selected = unit.unit_id == selected_unit_id or (
                 selected_unit_ids is not None and unit.unit_id in selected_unit_ids
             )
-            fill_color = (0.95, 0.50, 0.16, 0.18) if is_selected else (0.30, 0.64, 0.96, 0.12)
-            outline_color = (1.0, 0.68, 0.24, 0.92) if is_selected else (0.43, 0.76, 1.0, 0.72)
+            fill_color = (
+                (0.95, 0.50, 0.16, 0.18) if is_selected else (0.30, 0.64, 0.96, 0.12)
+            )
+            outline_color = (
+                (1.0, 0.68, 0.24, 0.92) if is_selected else (0.43, 0.76, 1.0, 0.72)
+            )
             ring = self._projection.project_surface_ring(
                 unit.local_position,
                 ENGAGEMENT_RADIUS_KM / EARTH_RADIUS_KM,
@@ -665,7 +740,9 @@ class UnitRenderer:
                 window_height,
                 ENGAGEMENT_ZONE_SEGMENTS,
             )
-            visible_points = [imgui.ImVec2(*point) for point in ring if point is not None]
+            visible_points = [
+                imgui.ImVec2(*point) for point in ring if point is not None
+            ]
             if len(visible_points) == len(ring) and len(visible_points) >= 3:
                 draw_list.add_convex_poly_filled(
                     visible_points,
@@ -692,9 +769,9 @@ class UnitRenderer:
     def _unit_needs_imgui_overlay(
         self,
         unit: ProjectedUnit,
-        selected_unit_id: Optional[str],
-        selected_unit_ids: Optional[set[str]],
-        hovered_unit_id: Optional[str],
+        selected_unit_id: str | None,
+        selected_unit_ids: set[str] | None,
+        hovered_unit_id: str | None,
     ) -> bool:
         return (
             unit.unit_id == selected_unit_id
@@ -705,7 +782,7 @@ class UnitRenderer:
             or (unit.stack_count > 1 and unit.stack_index == unit.stack_count - 1)
         )
 
-    def _refresh_region_lookup(self, state: "GameState") -> None:
+    def _refresh_region_lookup(self, state: GameState) -> None:
         if "regions" not in state.tables:
             self._region_lookup = {}
             self._region_count = -1
@@ -765,9 +842,9 @@ class UnitRenderer:
         unit: ProjectedUnit,
         window_width: int,
         window_height: int,
-        selected_unit_id: Optional[str],
-        selected_unit_ids: Optional[set[str]],
-        hovered_unit_id: Optional[str],
+        selected_unit_id: str | None,
+        selected_unit_ids: set[str] | None,
+        hovered_unit_id: str | None,
     ) -> None:
         image_w = unit.width
         image_h = unit.height
@@ -777,9 +854,13 @@ class UnitRenderer:
         bottom = top + image_h
 
         is_primary_selected = unit.unit_id == selected_unit_id
-        is_selected = is_primary_selected or (selected_unit_ids is not None and unit.unit_id in selected_unit_ids)
+        is_selected = is_primary_selected or (
+            selected_unit_ids is not None and unit.unit_id in selected_unit_ids
+        )
         is_hovered = unit.unit_id == hovered_unit_id
-        border_color = GAMETHEME.colors.warning if is_selected else GAMETHEME.colors.text_main
+        border_color = (
+            GAMETHEME.colors.warning if is_selected else GAMETHEME.colors.text_main
+        )
         if is_hovered and not is_selected:
             border_color = GAMETHEME.colors.info
 
@@ -808,9 +889,13 @@ class UnitRenderer:
         )
 
         if unit.is_moving:
-            self._draw_progress_bar(draw_list, left, bottom + 4, image_w, unit.movement_progress)
+            self._draw_progress_bar(
+                draw_list, left, bottom + 4, image_w, unit.movement_progress
+            )
         elif unit.readiness_transition_id:
-            self._draw_progress_bar(draw_list, left, bottom + 4, image_w, unit.readiness_progress)
+            self._draw_progress_bar(
+                draw_list, left, bottom + 4, image_w, unit.readiness_progress
+            )
             if is_primary_selected or is_hovered:
                 self._draw_readiness_label(draw_list, unit, left, bottom + 10)
 
@@ -824,7 +909,9 @@ class UnitRenderer:
             )
 
         if is_primary_selected:
-            self._draw_unit_composition_plate(draw_list, unit, right, top, window_width, window_height)
+            self._draw_unit_composition_plate(
+                draw_list, unit, right, top, window_width, window_height
+            )
 
     def _draw_unit_overlay(
         self,
@@ -832,11 +919,13 @@ class UnitRenderer:
         unit: ProjectedUnit,
         window_width: int,
         window_height: int,
-        selected_unit_id: Optional[str],
-        selected_unit_ids: Optional[set[str]],
-        hovered_unit_id: Optional[str],
+        selected_unit_id: str | None,
+        selected_unit_ids: set[str] | None,
+        hovered_unit_id: str | None,
     ) -> None:
-        if not self._unit_needs_imgui_overlay(unit, selected_unit_id, selected_unit_ids, hovered_unit_id):
+        if not self._unit_needs_imgui_overlay(
+            unit, selected_unit_id, selected_unit_ids, hovered_unit_id
+        ):
             return
 
         image_w = unit.width
@@ -847,10 +936,14 @@ class UnitRenderer:
         bottom = top + image_h
 
         is_primary_selected = unit.unit_id == selected_unit_id
-        is_selected = is_primary_selected or (selected_unit_ids is not None and unit.unit_id in selected_unit_ids)
+        is_selected = is_primary_selected or (
+            selected_unit_ids is not None and unit.unit_id in selected_unit_ids
+        )
         is_hovered = unit.unit_id == hovered_unit_id
         if is_selected or is_hovered:
-            border_color = GAMETHEME.colors.warning if is_selected else GAMETHEME.colors.info
+            border_color = (
+                GAMETHEME.colors.warning if is_selected else GAMETHEME.colors.info
+            )
             draw_list.add_rect(
                 (left - 1, top - 1),
                 (right + 1, bottom + 1),
@@ -861,9 +954,13 @@ class UnitRenderer:
             )
 
         if unit.is_moving:
-            self._draw_progress_bar(draw_list, left, bottom + 4, image_w, unit.movement_progress)
+            self._draw_progress_bar(
+                draw_list, left, bottom + 4, image_w, unit.movement_progress
+            )
         elif unit.readiness_transition_id:
-            self._draw_progress_bar(draw_list, left, bottom + 4, image_w, unit.readiness_progress)
+            self._draw_progress_bar(
+                draw_list, left, bottom + 4, image_w, unit.readiness_progress
+            )
             if is_primary_selected or is_hovered:
                 self._draw_readiness_label(draw_list, unit, left, bottom + 10)
 
@@ -877,7 +974,9 @@ class UnitRenderer:
             )
 
         if is_primary_selected:
-            self._draw_unit_composition_plate(draw_list, unit, right, top, window_width, window_height)
+            self._draw_unit_composition_plate(
+                draw_list, unit, right, top, window_width, window_height
+            )
 
     def _draw_selection_rect(
         self,
@@ -916,10 +1015,14 @@ class UnitRenderer:
     ) -> None:
         plate_x = unit_right + 7.0
         if plate_x + UNIT_COMPOSITION_PLATE_WIDTH > window_width - 4.0:
-            plate_x = unit.screen_x - unit.width * 0.5 - UNIT_COMPOSITION_PLATE_WIDTH - 7.0
+            plate_x = (
+                unit.screen_x - unit.width * 0.5 - UNIT_COMPOSITION_PLATE_WIDTH - 7.0
+            )
 
         plate_y = unit_top - 18.0
-        plate_y = max(4.0, min(plate_y, window_height - UNIT_COMPOSITION_PLATE_HEIGHT - 4.0))
+        plate_y = max(
+            4.0, min(plate_y, window_height - UNIT_COMPOSITION_PLATE_HEIGHT - 4.0)
+        )
 
         UIPrimitives.unit_composition_plate(
             draw_list=draw_list,
@@ -929,7 +1032,9 @@ class UnitRenderer:
             max_value=unit.strength,
         )
 
-    def _unit_composition_rows(self, unit: ProjectedUnit) -> tuple[UnitCompositionRow, ...]:
+    def _unit_composition_rows(
+        self, unit: ProjectedUnit
+    ) -> tuple[UnitCompositionRow, ...]:
         infantry, ground, naval, air = self._classify_unit_strength(unit)
         return (
             UnitCompositionRow("I", infantry, (0.34, 0.78, 0.39, 1.0)),
@@ -946,7 +1051,10 @@ class UnitRenderer:
             return 0, 0, strength, 0
         if any(token in unit_type for token in ("air", "helicopter", "plane", "jet")):
             return 0, 0, 0, strength
-        if any(token in unit_type for token in ("vehicle", "armor", "armour", "tank", "ground")):
+        if any(
+            token in unit_type
+            for token in ("vehicle", "armor", "armour", "tank", "ground")
+        ):
             return 0, strength, 0, 0
         return strength, 0, 0, 0
 
@@ -1055,7 +1163,9 @@ class UnitRenderer:
             4.0,
         )
 
-        if not self._flags.draw_flag(draw_list, preview.owner, left, top, right, bottom):
+        if not self._flags.draw_flag(
+            draw_list, preview.owner, left, top, right, bottom
+        ):
             draw_list.add_rect_filled(
                 (left, top),
                 (right, bottom),

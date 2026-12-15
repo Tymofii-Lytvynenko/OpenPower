@@ -254,6 +254,8 @@ __marimo__/
 
 # Empty pytest work directories can remain after interrupted test runs.
 /pytest-cache-files-*/
+/.pytest_cache_*/
+/.tmp/
 
 # Local editor and operating-system scratch files.
 *.tmp

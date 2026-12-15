@@ -24,13 +24,15 @@ COUNTRY_DEFAULTS: dict[str, tuple[pl.DataType, Any]] = {
 
 def with_defaults(
     frame: pl.LazyFrame,
-    defaults: Mapping[str, tuple[pl.DataType, Any]],
+    defaults: Mapping[str, tuple[pl.DataType | type[pl.DataType], Any]],
 ) -> pl.LazyFrame:
     schema = frame.collect_schema()
     expressions: list[pl.Expr] = []
     for name, (dtype, value) in defaults.items():
         if name in schema:
-            expressions.append(pl.col(name).cast(dtype, strict=False).fill_null(value).alias(name))
+            expressions.append(
+                pl.col(name).cast(dtype, strict=False).fill_null(value).alias(name)
+            )
         else:
             expressions.append(pl.lit(value, dtype=dtype).alias(name))
     return frame.with_columns(expressions) if expressions else frame
@@ -43,7 +45,9 @@ def country_frame(context: AITableContext, cadence_days: int) -> pl.LazyFrame:
     schema = set(countries.collect_schema().names())
     if "corruption" not in schema and "corruption_index" in schema:
         countries = countries.with_columns(
-            pl.col("corruption_index").cast(pl.Float64, strict=False).alias("corruption")
+            pl.col("corruption_index")
+            .cast(pl.Float64, strict=False)
+            .alias("corruption")
         )
     countries = with_defaults(countries, COUNTRY_DEFAULTS).with_columns(
         pl.max_horizontal(
@@ -58,15 +62,35 @@ def relation_matrix(context: AITableContext) -> pl.LazyFrame:
     relations = context.table("countries_relations")
     if relations is None:
         return pl.DataFrame(
-            schema={"source_country": pl.Utf8, "target_country": pl.Utf8, "relation": pl.Float64}
+            schema={
+                "source_country": pl.Utf8,
+                "target_country": pl.Utf8,
+                "relation": pl.Float64,
+            }
         ).lazy()
     schema = set(relations.collect_schema().names())
-    source = "source" if "source" in schema else "source_country_id" if "source_country_id" in schema else ""
-    target = "target" if "target" in schema else "target_country_id" if "target_country_id" in schema else ""
+    source = (
+        "source"
+        if "source" in schema
+        else "source_country_id"
+        if "source_country_id" in schema
+        else ""
+    )
+    target = (
+        "target"
+        if "target" in schema
+        else "target_country_id"
+        if "target_country_id" in schema
+        else ""
+    )
     value = "value" if "value" in schema else "relation" if "relation" in schema else ""
     if not source or not target or not value:
         return pl.DataFrame(
-            schema={"source_country": pl.Utf8, "target_country": pl.Utf8, "relation": pl.Float64}
+            schema={
+                "source_country": pl.Utf8,
+                "target_country": pl.Utf8,
+                "relation": pl.Float64,
+            }
         ).lazy()
 
     normalized = relations.select(
@@ -84,7 +108,9 @@ def relation_matrix(context: AITableContext) -> pl.LazyFrame:
 def country_strength(context: AITableContext) -> pl.LazyFrame:
     countries = context.table("countries")
     if countries is None:
-        return pl.DataFrame(schema={"country_id": pl.Utf8, "military_strength": pl.Float64}).lazy()
+        return pl.DataFrame(
+            schema={"country_id": pl.Utf8, "military_strength": pl.Float64}
+        ).lazy()
     countries = with_defaults(countries, {"military_count": (pl.Float64, 0.0)}).select(
         pl.col("id").cast(pl.Utf8).str.to_uppercase().alias("country_id"),
         pl.col("military_count").clip(lower_bound=0.0).alias("reported_strength"),
@@ -106,7 +132,10 @@ def country_strength(context: AITableContext) -> pl.LazyFrame:
     active = (
         units.select(
             pl.col("owner").cast(pl.Utf8).str.to_uppercase().alias("country_id"),
-            pl.col("strength").cast(pl.Float64, strict=False).fill_null(0.0).clip(lower_bound=0.0),
+            pl.col("strength")
+            .cast(pl.Float64, strict=False)
+            .fill_null(0.0)
+            .clip(lower_bound=0.0),
         )
         .group_by("country_id")
         .agg(pl.col("strength").sum().alias("unit_strength"))
@@ -116,7 +145,9 @@ def country_strength(context: AITableContext) -> pl.LazyFrame:
         .with_columns(pl.col("unit_strength").fill_null(0.0))
         .select(
             "country_id",
-            pl.max_horizontal("reported_strength", "unit_strength").alias("military_strength"),
+            pl.max_horizontal("reported_strength", "unit_strength").alias(
+                "military_strength"
+            ),
         )
     )
 
@@ -141,24 +172,52 @@ def active_war_pairs(context: AITableContext) -> pl.LazyFrame:
 
     selected = wars
     if "status" in schema:
-        selected = selected.filter(pl.col("status").fill_null("active").str.to_lowercase() == "active")
+        selected = selected.filter(
+            pl.col("status").fill_null("active").str.to_lowercase() == "active"
+        )
     if "created_at" not in schema:
         selected = selected.with_columns(pl.lit("").alias("created_at"))
     if "leader_a" not in schema:
         selected = selected.with_columns(pl.lit("").alias("leader_a"))
     if "leader_b" not in schema:
         selected = selected.with_columns(pl.lit("").alias("leader_b"))
-    fallback_a = pl.col("side_a").list.eval(pl.element().cast(pl.Utf8).str.strip_chars().str.to_uppercase()).list.min()
-    fallback_b = pl.col("side_b").list.eval(pl.element().cast(pl.Utf8).str.strip_chars().str.to_uppercase()).list.min()
-    raw_leader_a = pl.col("leader_a").cast(pl.Utf8, strict=False).fill_null("").str.strip_chars().str.to_uppercase()
-    raw_leader_b = pl.col("leader_b").cast(pl.Utf8, strict=False).fill_null("").str.strip_chars().str.to_uppercase()
+    fallback_a = (
+        pl.col("side_a")
+        .list.eval(pl.element().cast(pl.Utf8).str.strip_chars().str.to_uppercase())
+        .list.min()
+    )
+    fallback_b = (
+        pl.col("side_b")
+        .list.eval(pl.element().cast(pl.Utf8).str.strip_chars().str.to_uppercase())
+        .list.min()
+    )
+    raw_leader_a = (
+        pl.col("leader_a")
+        .cast(pl.Utf8, strict=False)
+        .fill_null("")
+        .str.strip_chars()
+        .str.to_uppercase()
+    )
+    raw_leader_b = (
+        pl.col("leader_b")
+        .cast(pl.Utf8, strict=False)
+        .fill_null("")
+        .str.strip_chars()
+        .str.to_uppercase()
+    )
     pairs = (
         selected.select(
             pl.col("id").cast(pl.Utf8).alias("war_id"),
             pl.col("side_a"),
             pl.col("side_b"),
-            pl.when(raw_leader_a != "").then(raw_leader_a).otherwise(fallback_a).alias("leader_a"),
-            pl.when(raw_leader_b != "").then(raw_leader_b).otherwise(fallback_b).alias("leader_b"),
+            pl.when(raw_leader_a != "")
+            .then(raw_leader_a)
+            .otherwise(fallback_a)
+            .alias("leader_a"),
+            pl.when(raw_leader_b != "")
+            .then(raw_leader_b)
+            .otherwise(fallback_b)
+            .alias("leader_b"),
             pl.col("created_at").cast(pl.Utf8, strict=False).fill_null(""),
         )
         .explode("side_a")
@@ -170,8 +229,9 @@ def active_war_pairs(context: AITableContext) -> pl.LazyFrame:
         pl.col("side_a").cast(pl.Utf8).str.to_uppercase().alias("source_country"),
         pl.col("side_b").cast(pl.Utf8).str.to_uppercase().alias("target_country"),
         pl.lit("a").alias("source_side"),
-        (pl.col("side_a").cast(pl.Utf8).str.to_uppercase() == pl.col("leader_a"))
-        .alias("source_is_leader"),
+        (pl.col("side_a").cast(pl.Utf8).str.to_uppercase() == pl.col("leader_a")).alias(
+            "source_is_leader"
+        ),
         "created_at",
     )
     reverse = pairs.select(
@@ -179,8 +239,9 @@ def active_war_pairs(context: AITableContext) -> pl.LazyFrame:
         pl.col("side_b").cast(pl.Utf8).str.to_uppercase().alias("source_country"),
         pl.col("side_a").cast(pl.Utf8).str.to_uppercase().alias("target_country"),
         pl.lit("b").alias("source_side"),
-        (pl.col("side_b").cast(pl.Utf8).str.to_uppercase() == pl.col("leader_b"))
-        .alias("source_is_leader"),
+        (pl.col("side_b").cast(pl.Utf8).str.to_uppercase() == pl.col("leader_b")).alias(
+            "source_is_leader"
+        ),
         "created_at",
     )
     return pl.concat([forward, reverse], how="vertical_relaxed").unique(
@@ -196,7 +257,9 @@ def active_war_members(context: AITableContext) -> pl.LazyFrame:
     ).unique()
 
 
-def treaty_member_rows(context: AITableContext, include_pending: bool = False) -> pl.LazyFrame:
+def treaty_member_rows(
+    context: AITableContext, include_pending: bool = False
+) -> pl.LazyFrame:
     table_name = "pending_treaties" if include_pending else "countries_treaties"
     treaties = context.table(table_name)
     empty = pl.DataFrame(
@@ -212,17 +275,25 @@ def treaty_member_rows(context: AITableContext, include_pending: bool = False) -
         return empty
     schema = set(treaties.collect_schema().names())
     id_column = "id" if "id" in schema else ""
-    type_column = "treaty_type" if "treaty_type" in schema else "type" if "type" in schema else ""
+    type_column = (
+        "treaty_type" if "treaty_type" in schema else "type" if "type" in schema else ""
+    )
     if not id_column or not type_column:
         return empty
 
     list_columns = [name for name in ("members", "side_a", "side_b") if name in schema]
     if not list_columns:
         return empty
-    membership = pl.concat_list([
-        pl.col(name).fill_null(pl.lit([], dtype=pl.List(pl.Utf8)))
-        for name in list_columns
-    ]).list.unique().alias("_members")
+    membership = (
+        pl.concat_list(
+            [
+                pl.col(name).fill_null(pl.lit([], dtype=pl.List(pl.Utf8)))
+                for name in list_columns
+            ]
+        )
+        .list.unique()
+        .alias("_members")
+    )
     selected = treaties.with_columns(membership)
     status_expr = (
         pl.col("status").cast(pl.Utf8).fill_null("pending")
@@ -255,5 +326,7 @@ def treaty_member_rows(context: AITableContext, include_pending: bool = False) -
     )
 
 
-def canonical_pair_key(left: str = "source_country", right: str = "target_country") -> pl.Expr:
+def canonical_pair_key(
+    left: str = "source_country", right: str = "target_country"
+) -> pl.Expr:
     return pl.concat_list(pl.col(left), pl.col(right)).list.sort().list.join(":")

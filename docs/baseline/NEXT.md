@@ -94,6 +94,20 @@
   6. `modules/base/systems/world/history_system.py` — перевірено: уже 0 помилок `ruff`/`C901`/`basedpyright`, 33/33 тестів PASSED.
 - **Фінальний `python -m tools.quality check-fast`:** **PASSED (exit 0)** — `ruff check` (0 errors), `ruff format --check` (6/6), `basedpyright` (**0 errors**), `tests/architecture` (**38/38 passed**).
 
+### 1.10. Цикл 3 — Оптимізація AI-політик, `pytest -m slow`, `unit_renderer.py` та `.gitignore` (ВИКОНАНО)
+- **Коміт Циклу 2:** `726ebf4`.
+- **Оптимізація AI-політик:**
+  - Додано явний `.select(...)` у `economic_policy.py`, `war_policy.py` та `military_policies.py` (`MilitaryROIPolicy`), щоб відсікти ~370 зайвих колонок `countries` до join/обчислень.
+  - У `military_policies.py` замінено 7 `assert` (`S101`) на явні `ValueError` та розбито `MilitaryTrainingPolicy.build_candidates` (`C901 <= 10`).
+  - У `modules/base/systems/world/ai/common.py` уточнено сигнатуру `with_defaults` (`pl.DataType | type[pl.DataType]`) для сумісності з Polars 1.x та `basedpyright`.
+  - Тести `tests/test_ai_policies.py tests/test_ai_framework.py`: **36 passed, 6 subtests passed**.
+- **Slow-тести (`pytest -v -m slow`):** **3/3 PASSED** за 63.53 с (`test_minimal_world_replay_matches_after_snapshot`, `test_real_headless_runner_replays_with_identical_fingerprints`, `test_save_roundtrip_and_real_v1_migration`).
+- **Рефакторинг `unit_renderer.py` та перевірка `migration_system.py`:**
+  - `src/client/renderers/unit_renderer.py` — виправлено 35 помилок `ruff` (`UP045`, `UP037`, `BLE001`), тести `pytest -q -k unit_renderer`: **40/40 PASSED**.
+  - `modules/base/systems/demographics/migration_system.py` — уже має 0 помилок `ruff`/`C901`.
+- **`.gitignore`:** додано `/.tmp/` та `/.pytest_cache_*/`.
+- **Фінальний `python -m tools.quality check-fast`:** **PASSED (exit 0)** — `ruff check`, `ruff format --check`, `basedpyright` (**0 errors**), `tests/architecture` (**38/38 passed**).
+
 ---
 
 ## 2. План очищення репозиторію від сміттєвих, тимчасових і залишкових файлів
