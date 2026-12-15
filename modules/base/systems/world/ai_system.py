@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import polars as pl
@@ -28,6 +29,7 @@ from src.core.ai_framework import (
     AIEvaluation,
     AITableContext,
     DeclarativeAIFramework,
+    TabularAIPolicy,
     empty_decision_frame,
 )
 from src.shared.advisor_settings import ADVISOR_STATUS_COLUMNS
@@ -100,7 +102,9 @@ class AISystem(ISystem):
 
     _ADVISOR_POLICY_DOMAINS = {
         "economy": frozenset({"budget", "budget_survival", "economic_health"}),
-        "politics": frozenset({"political_law", "political_election", "political_crisis"}),
+        "politics": frozenset(
+            {"political_law", "political_election", "political_crisis"}
+        ),
         "military": frozenset({"procurement", "military_training", "military_roi"}),
     }
     _POLICY_DOMAIN = {
@@ -114,27 +118,34 @@ class AISystem(ISystem):
         "_last_decisions": SYSTEM_STATE_CACHE,
     }
 
-    def __init__(self) -> None:
-        self._framework = DeclarativeAIFramework().register(
-            BudgetPolicy(),
-            BudgetSurvivalPolicy(),
-            BattleStrategyPolicy(),
-            EconomicPolicy(),
-            CovertOperationsPolicy(),
-            ProcurementPolicy(),
-            MilitaryTrainingPolicy(),
-            InfrastructurePolicy(),
-            MigrationPolicy(),
-            MilitaryROIPolicy(),
-            MilitaryOperationsPolicy(),
-            WarPolicy(),
-            DiplomacyPolicy(),
-            PoliticalLawPolicy(),
-            PoliticalElectionPolicy(),
-            PoliticalCrisisPolicy(),
-            StrategicWarfarePolicy(),
-        )
+    def __init__(self, policies: Iterable[TabularAIPolicy] | None = None) -> None:
+        if policies is not None:
+            self._framework = DeclarativeAIFramework().register(*policies)
+        else:
+            self._framework = DeclarativeAIFramework().register(
+                BudgetPolicy(),
+                BudgetSurvivalPolicy(),
+                BattleStrategyPolicy(),
+                EconomicPolicy(),
+                CovertOperationsPolicy(),
+                ProcurementPolicy(),
+                MilitaryTrainingPolicy(),
+                InfrastructurePolicy(),
+                MigrationPolicy(),
+                MilitaryROIPolicy(),
+                MilitaryOperationsPolicy(),
+                WarPolicy(),
+                DiplomacyPolicy(),
+                PoliticalLawPolicy(),
+                PoliticalElectionPolicy(),
+                PoliticalCrisisPolicy(),
+                StrategicWarfarePolicy(),
+            )
         self._last_decisions = empty_decision_frame()
+
+    def register_external_policies(self, policies: Iterable[TabularAIPolicy]) -> None:
+        """Attach feature- or mod-contributed AI policies at composition time."""
+        self._framework.register_or_replace(*policies)
 
     @property
     def id(self) -> str:
@@ -154,7 +165,9 @@ class AISystem(ISystem):
         if not any(isinstance(event, EventNewDay) for event in state.events):
             return
 
-        delegated_domains, delegated_targets, delegated_treaty_ids = self._delegation_context(state)
+        delegated_domains, delegated_targets, delegated_treaty_ids = (
+            self._delegation_context(state)
+        )
         context = AITableContext(
             tables=state.tables,
             day_ordinal=max(0, int(state.time.total_minutes) // 1440),
@@ -172,7 +185,8 @@ class AISystem(ISystem):
         if player_evaluation is not None:
             self._apply_player_advisor(state, player_evaluation)
             self._last_decisions = pl.concat(
-                [evaluation.decisions, player_evaluation.evaluation.decisions], how="diagonal_relaxed"
+                [evaluation.decisions, player_evaluation.evaluation.decisions],
+                how="diagonal_relaxed",
             ).head(256)
         else:
             self._last_decisions = evaluation.decisions.head(256)
@@ -188,7 +202,10 @@ class AISystem(ISystem):
             return None
 
         rows = countries.filter(
-            pl.col("id").cast(pl.Utf8, strict=False).str.strip_chars().str.to_uppercase()
+            pl.col("id")
+            .cast(pl.Utf8, strict=False)
+            .str.strip_chars()
+            .str.to_uppercase()
             == player_tag
         )
         if rows.height != 1:
@@ -201,12 +218,17 @@ class AISystem(ISystem):
             for domain, column in ADVISOR_STATUS_COLUMNS.items()
         }
         active_domains = {
-            domain for domain, mode in modes.items()
+            domain
+            for domain, mode in modes.items()
             if mode in {"automatic", "confirmations"}
         }
-        policy_ids = frozenset().union(
-            *(self._ADVISOR_POLICY_DOMAINS[domain] for domain in active_domains)
-        ) if active_domains else frozenset()
+        policy_ids = (
+            frozenset().union(
+                *(self._ADVISOR_POLICY_DOMAINS[domain] for domain in active_domains)
+            )
+            if active_domains
+            else frozenset()
+        )
         if not policy_ids:
             return None
 
@@ -231,7 +253,9 @@ class AISystem(ISystem):
         player_tag = player_evaluation.player_tag
         evaluation = player_evaluation.evaluation
         recommendation_table = state.tables.get("advisor_recommendations")
-        recommendation_rows = recommendation_table.to_dicts() if recommendation_table is not None else []
+        recommendation_rows = (
+            recommendation_table.to_dicts() if recommendation_table is not None else []
+        )
         known_ids = {str(row.get("id") or "") for row in recommendation_rows}
         changed = False
 
@@ -257,7 +281,11 @@ class AISystem(ISystem):
         if changed and recommendation_table is not None:
             state.update_table(
                 "advisor_recommendations",
-                pl.DataFrame(recommendation_rows, schema=recommendation_table.schema, strict=False),
+                pl.DataFrame(
+                    recommendation_rows,
+                    schema=recommendation_table.schema,
+                    strict=False,
+                ),
             )
 
     @staticmethod
@@ -281,35 +309,43 @@ class AISystem(ISystem):
             "type": type(action).__name__,
             "fields": asdict(action),
         }
-        encoded_action = json.dumps(action_payload, sort_keys=True, separators=(",", ":"))
-        identity = "|".join((player_tag, str(decision.get("policy_id") or ""), encoded_action))
+        encoded_action = json.dumps(
+            action_payload, sort_keys=True, separators=(",", ":")
+        )
+        identity = "|".join(
+            (player_tag, str(decision.get("policy_id") or ""), encoded_action)
+        )
         digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:20]
         recommendation_id = f"advisor:ai:{player_tag}:{digest}"
         if recommendation_id in known_ids:
             return False
 
-        policy_label = str(decision.get("policy_id") or "AI policy").replace("_", " ").title()
+        policy_label = (
+            str(decision.get("policy_id") or "AI policy").replace("_", " ").title()
+        )
         reason_code = str(decision.get("reason_code") or "").replace("_", " ").strip()
         reason = f"Generated by the {policy_label} policy."
         if reason_code:
             reason += f" Decision reason: {reason_code}."
-        rows.append({
-            "id": recommendation_id,
-            "campaign_id": campaign_id,
-            "actor_country_id": player_tag,
-            "title": f"{domain.title()} recommendation: {policy_label}",
-            "reason": reason,
-            "source_signal": f"ai_policy:{domain}:{decision.get('policy_id')}:{digest}",
-            "affected_country_id": player_tag,
-            "affected_region_id": 0,
-            "confidence": 0.0,
-            "urgency": 0.0,
-            "expires_at_minute": now + 7 * 24 * 60,
-            "optional_action_json": encoded_action,
-            "status": "active",
-            "created_at_minute": now,
-            "stale_reason": "",
-        })
+        rows.append(
+            {
+                "id": recommendation_id,
+                "campaign_id": campaign_id,
+                "actor_country_id": player_tag,
+                "title": f"{domain.title()} recommendation: {policy_label}",
+                "reason": reason,
+                "source_signal": f"ai_policy:{domain}:{decision.get('policy_id')}:{digest}",
+                "affected_country_id": player_tag,
+                "affected_region_id": 0,
+                "confidence": 0.0,
+                "urgency": 0.0,
+                "expires_at_minute": now + 7 * 24 * 60,
+                "optional_action_json": encoded_action,
+                "status": "active",
+                "created_at_minute": now,
+                "stale_reason": "",
+            }
+        )
         known_ids.add(recommendation_id)
         return True
 
@@ -320,5 +356,7 @@ class AISystem(ISystem):
     @staticmethod
     def _delegation_context(
         state: GameState,
-    ) -> tuple[dict[str, frozenset[str]], dict[str, frozenset[str]], dict[str, frozenset[str]]]:
+    ) -> tuple[
+        dict[str, frozenset[str]], dict[str, frozenset[str]], dict[str, frozenset[str]]
+    ]:
         return AISystem._delegation_context_builder.build(state)

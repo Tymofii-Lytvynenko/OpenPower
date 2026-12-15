@@ -105,6 +105,12 @@ class ModManager:
         validated_features = _validate_features(feature_entries)
         capabilities.validate()
 
+        if ai_policies:
+            for system in systems:
+                hook = getattr(system, "register_external_policies", None)
+                if callable(hook):
+                    hook(tuple(ai_policies))
+
         self._runtime = ModRuntime(
             tuple(systems),
             schemas,
@@ -114,6 +120,28 @@ class ModManager:
             ai_policies=tuple(ai_policies),
         )
         return self._runtime
+
+    def describe_runtime(self) -> dict[str, Any]:
+        """Return a structured inspection summary of active mods, features, and capabilities."""
+        runtime = self.load_runtime()
+        return {
+            "mods": [m.id for m in self.loaded_mods],
+            "features": [
+                {
+                    "id": f.resolved_id,
+                    "dependencies": list(f.dependencies),
+                    "optional_dependencies": list(f.optional_dependencies),
+                    "conflicts": list(f.conflicts),
+                    "replaces": list(f.replaces),
+                }
+                for f in runtime.features
+            ],
+            "systems": [str(s.id) for s in runtime.systems],
+            "capabilities": runtime.capabilities.describe(),
+            "ai_policies": [
+                str(getattr(p, "id", type(p).__name__)) for p in runtime.ai_policies
+            ],
+        }
 
     def _validate_manifest_for_import(
         self, manifest: ModManifest, engine_version: str

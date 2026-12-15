@@ -89,6 +89,19 @@ class DeclarativeAIFramework:
             self._policies[policy_id] = policy
         return self
 
+    def register_or_replace(self, *policies: TabularAIPolicy) -> DeclarativeAIFramework:
+        """Register new AI policies or explicitly replace existing ones by id."""
+        for policy in policies:
+            if not isinstance(policy, TabularAIPolicy):
+                raise TypeError(
+                    "AI policies must implement the TabularAIPolicy protocol"
+                )
+            policy_id = str(policy.id).strip()
+            if not policy_id:
+                raise ValueError("AI policy id cannot be empty")
+            self._policies[policy_id] = policy
+        return self
+
     @property
     def policy_ids(self) -> tuple[str, ...]:
         return tuple(self._policies)

@@ -8,6 +8,8 @@ ENERGY_CRISIS_FEATURE = feature(
     schemas=ENERGY_CRISIS_SCHEMAS,
     migrations=ENERGY_CRISIS_SAVE_MIGRATIONS,
     name="energy_crisis",
+    feature_id="energy_crisis.core",
+    dependencies=("base.world", "base.economy"),
 )
 
 

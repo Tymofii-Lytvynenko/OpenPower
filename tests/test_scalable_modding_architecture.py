@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
+import polars as pl
+
+from modules.base.systems.world.ai_system import AISystem
+from src.core.ai_framework import AITableContext, empty_candidates
+from src.core.modifiers import ModifierContribution, ModifierPipeline
 from src.engine.mod_manager import ModManager, _validate_features
+from src.shared.actions import GameAction
 from src.shared.capabilities import (
     CapabilityProvider,
     CapabilityRegistry,
@@ -31,6 +38,18 @@ class _ModdedUpkeep:
 
 class _InvalidUpkeep:
     pass
+
+
+class _DummyAIPolicy:
+    id = "mod_ext.custom_policy"
+    required_tables = frozenset({"countries"})
+    cadence_days = 1
+
+    def build_candidates(self, context: AITableContext) -> pl.LazyFrame:
+        return empty_candidates()
+
+    def resolve_action(self, row: Mapping[str, Any]) -> GameAction | None:
+        return None
 
 
 class TestScalableModdingArchitecture(unittest.TestCase):
@@ -186,3 +205,90 @@ class TestScalableModdingArchitecture(unittest.TestCase):
         contribution = mod(features=feat)
         self.assertEqual(contribution.capability_specs, (spec,))
         self.assertEqual(contribution.capability_providers[0].owner_feature, "ext.core")
+
+    def test_ai_policy_extensibility_and_runtime_description(self) -> None:
+        ai_sys = AISystem()
+        custom_policy = _DummyAIPolicy()
+        ai_sys.register_external_policies((custom_policy,))
+        self.assertIn("mod_ext.custom_policy", ai_sys._framework.policy_ids)
+
+        config = GameConfig(Path.cwd())
+        manager = ModManager(config)
+        manager.resolve_load_order()
+        desc = manager.describe_runtime()
+        self.assertIn("base", desc["mods"])
+        self.assertGreaterEqual(len(desc["features"]), 8)
+        self.assertGreaterEqual(len(desc["systems"]), 35)
+
+    def test_modifier_pipeline_vectorized_stacking_and_breakdown(self) -> None:
+        pipeline = ModifierPipeline(
+            (
+                ModifierContribution(
+                    id="base.flat_bonus",
+                    target="growth",
+                    operation="additive",
+                    value=0.02,
+                    owner_mod="base",
+                    owner_feature="base.economy",
+                ),
+                ModifierContribution(
+                    id="mod.crisis_penalty",
+                    target="growth",
+                    operation="multiplicative",
+                    value=0.5,
+                    condition=pl.col("in_crisis"),
+                    owner_mod="energy_crisis",
+                    owner_feature="energy_crisis.core",
+                ),
+                ModifierContribution(
+                    id="mod.override",
+                    target="growth",
+                    operation="replace",
+                    value=0.0,
+                    condition=pl.col("frozen"),
+                    owner_mod="mod_x",
+                    owner_feature="mod_x.freeze",
+                ),
+            )
+        )
+        df = pl.DataFrame(
+            {
+                "id": ["A", "B", "C"],
+                "base_growth": [0.03, 0.03, 0.03],
+                "in_crisis": [False, True, False],
+                "frozen": [False, False, True],
+            }
+        )
+        result = pipeline.apply(
+            df.lazy(), "growth", base_column="base_growth", include_breakdown=True
+        ).collect()
+        values = result.get_column("growth").to_list()
+        self.assertAlmostEqual(values[0], 0.05)
+        self.assertAlmostEqual(values[1], 0.025)
+        self.assertAlmostEqual(values[2], 0.0)
+        self.assertIn("mod__base.flat_bonus", result.columns)
+
+        with self.assertRaisesRegex(ValueError, "Duplicate modifier id"):
+            pipeline.register(
+                ModifierContribution(
+                    id="base.flat_bonus",
+                    target="growth",
+                    operation="additive",
+                    value=0.01,
+                )
+            )
+
+    def test_synthetic_scaling_120_features(self) -> None:
+        entries = [("base", feature(feature_id="feat.0"))]
+        entries.extend(
+            (
+                f"mod_{idx % 5}",
+                feature(
+                    feature_id=f"feat.{idx}",
+                    dependencies=(f"feat.{idx - 1}",),
+                ),
+            )
+            for idx in range(1, 120)
+        )
+        validated = _validate_features(entries)
+        self.assertEqual(len(validated), 120)
