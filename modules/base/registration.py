@@ -46,45 +46,102 @@ from modules.base.systems.world.recognition_system import RecognitionSystem
 from modules.base.systems.world.territory_system import TerritorySystem
 from modules.base.systems.world.time_system import TimeSystem
 from modules.base.systems.world.treaty_diplomacy import DiplomacySystem
-from src.shared.mod_api import mod
+from src.shared.mod_api import feature, mod
+
+BASE_WORLD_FEATURE = feature(
+    TimeSystem,
+    BootstrapSystem,
+    CampaignSetupSystem,
+    CampaignSystem,
+    AdvisorRecommendationSystem,
+    AdvisorSettingsSystem,
+    HistoryStartSeedSystem,
+    HistorySystem,
+    TerritorySystem,
+    RandomEventsSystem,
+    schemas=BASE_TABLE_SCHEMAS,
+    feature_id="base.world",
+)
+
+BASE_DEMOGRAPHICS_FEATURE = feature(
+    PopulationSystem,
+    MigrationSystem,
+    feature_id="base.demographics",
+    dependencies=("base.world",),
+)
+
+BASE_POLITICS_FEATURE = feature(
+    IdentityPolicySystem,
+    PoliticsSystem,
+    PoliticalLifecycleSystem,
+    feature_id="base.politics",
+    dependencies=("base.world", "base.demographics"),
+)
+
+BASE_DIPLOMACY_FEATURE = feature(
+    AdvancedDiplomacySystem,
+    DiplomacySystem,
+    DiplomaticBalanceSystem,
+    RecognitionSystem,
+    feature_id="base.diplomacy",
+    dependencies=("base.world", "base.politics"),
+)
+
+BASE_ECONOMY_FEATURE = feature(
+    BilateralTradeSystem,
+    TradeSystem,
+    ForeignOrderSystem,
+    InternalEconomySystem,
+    BudgetSystem,
+    EconomicHealthSystem,
+    DiplomaticAidSystem,
+    feature_id="base.economy",
+    dependencies=("base.world", "base.demographics", "base.diplomacy"),
+)
+
+BASE_INFRASTRUCTURE_FEATURE = feature(
+    InfrastructureSystem,
+    feature_id="base.infrastructure",
+    dependencies=("base.world", "base.economy"),
+)
+
+BASE_MILITARY_FEATURE = feature(
+    MilitarySystem,
+    BattleStrategySystem,
+    MilitaryCapabilitySystem,
+    ResearchProgramSystem,
+    CombatSystem,
+    CovertOperationsSystem,
+    StrategicWarfareSystem,
+    feature_id="base.military",
+    dependencies=("base.world", "base.diplomacy", "base.economy"),
+)
+
+BASE_AI_FEATURE = feature(
+    AISystem,
+    feature_id="base.ai",
+    dependencies=(
+        "base.world",
+        "base.demographics",
+        "base.politics",
+        "base.diplomacy",
+        "base.economy",
+        "base.military",
+        "base.infrastructure",
+    ),
+)
+
+BASE_FEATURES = (
+    BASE_WORLD_FEATURE,
+    BASE_DEMOGRAPHICS_FEATURE,
+    BASE_POLITICS_FEATURE,
+    BASE_DIPLOMACY_FEATURE,
+    BASE_ECONOMY_FEATURE,
+    BASE_INFRASTRUCTURE_FEATURE,
+    BASE_MILITARY_FEATURE,
+    BASE_AI_FEATURE,
+)
 
 
 def contribute():
-    return mod(
-        TimeSystem,
-        BootstrapSystem,
-        CampaignSetupSystem,
-        CampaignSystem,
-        AdvisorRecommendationSystem,
-        AdvisorSettingsSystem,
-        HistoryStartSeedSystem,
-        HistorySystem,
-        AdvancedDiplomacySystem,
-        DiplomacySystem,
-        DiplomaticBalanceSystem,
-        RecognitionSystem,
-        IdentityPolicySystem,
-        PoliticsSystem,
-        PoliticalLifecycleSystem,
-        PopulationSystem,
-        MigrationSystem,
-        MilitarySystem,
-        BattleStrategySystem,
-        MilitaryCapabilitySystem,
-        ResearchProgramSystem,
-        CombatSystem,
-        CovertOperationsSystem,
-        StrategicWarfareSystem,
-        InfrastructureSystem,
-        TerritorySystem,
-        AISystem,
-        RandomEventsSystem,
-        BilateralTradeSystem,
-        TradeSystem,
-        ForeignOrderSystem,
-        InternalEconomySystem,
-        BudgetSystem,
-        EconomicHealthSystem,
-        DiplomaticAidSystem,
-        schemas=BASE_TABLE_SCHEMAS,
-    )
+    return mod(features=BASE_FEATURES)

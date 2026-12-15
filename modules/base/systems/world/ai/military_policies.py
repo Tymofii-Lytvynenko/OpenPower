@@ -40,27 +40,6 @@ class MilitaryROIPolicy:
     required_tables = frozenset({"countries"})
     cadence_days = 7
 
-    @staticmethod
-    def _collect_design_domains(
-        context: AITableContext, candidate_units: pl.DataFrame
-    ) -> dict[str, str]:
-        design_table = context.table("unit_designs")
-        if design_table is None or candidate_units.is_empty():
-            return {}
-        design_schema = set(design_table.collect_schema().names())
-        if not {"id", "domain"}.issubset(design_schema):
-            return {}
-        design_ids = (
-            candidate_units.get_column("design_id").drop_nulls().unique().to_list()
-        )
-        return {
-            str(row.get("id") or ""): str(row.get("domain") or "land").strip().lower()
-            for row in design_table.filter(pl.col("id").cast(pl.Utf8).is_in(design_ids))
-            .select("id", "domain")
-            .collect()
-            .to_dicts()
-        }
-
     def build_candidates(self, context: AITableContext) -> pl.LazyFrame:
         countries = country_frame(context, self.cadence_days)
         countries = with_defaults(
@@ -133,27 +112,6 @@ class ProcurementPolicy:
     id = "procurement"
     required_tables = frozenset({"countries", "unit_designs", "production_orders"})
     cadence_days = 7
-
-    @staticmethod
-    def _collect_design_domains(
-        context: AITableContext, candidate_units: pl.DataFrame
-    ) -> dict[str, str]:
-        design_table = context.table("unit_designs")
-        if design_table is None or candidate_units.is_empty():
-            return {}
-        design_schema = set(design_table.collect_schema().names())
-        if not {"id", "domain"}.issubset(design_schema):
-            return {}
-        design_ids = (
-            candidate_units.get_column("design_id").drop_nulls().unique().to_list()
-        )
-        return {
-            str(row.get("id") or ""): str(row.get("domain") or "land").strip().lower()
-            for row in design_table.filter(pl.col("id").cast(pl.Utf8).is_in(design_ids))
-            .select("id", "domain")
-            .collect()
-            .to_dicts()
-        }
 
     def build_candidates(self, context: AITableContext) -> pl.LazyFrame:
         need = self._procurement_need(context)
@@ -758,27 +716,6 @@ class MilitaryOperationsPolicy:
             .collect()
             .get_column("unit_id")
             .to_list()
-        }
-
-    @staticmethod
-    def _collect_design_domains(
-        context: AITableContext, candidate_units: pl.DataFrame
-    ) -> dict[str, str]:
-        design_table = context.table("unit_designs")
-        if design_table is None or candidate_units.is_empty():
-            return {}
-        design_schema = set(design_table.collect_schema().names())
-        if not {"id", "domain"}.issubset(design_schema):
-            return {}
-        design_ids = (
-            candidate_units.get_column("design_id").drop_nulls().unique().to_list()
-        )
-        return {
-            str(row.get("id") or ""): str(row.get("domain") or "land").strip().lower()
-            for row in design_table.filter(pl.col("id").cast(pl.Utf8).is_in(design_ids))
-            .select("id", "domain")
-            .collect()
-            .to_dicts()
         }
 
     def build_candidates(self, context: AITableContext) -> pl.LazyFrame:
