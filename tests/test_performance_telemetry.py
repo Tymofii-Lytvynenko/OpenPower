@@ -152,20 +152,19 @@ def test_optional_memory_dependency(monkeypatch):
     assert not collector.snapshot().gauges
 
 
-def test_server_process_publishes_and_survives_full_telemetry_queue(monkeypatch):
+def test_server_process_publishes_and_survives_full_telemetry_queue(monkeypatch, tmp_path):
     import multiprocessing as mp
     import time
-    from pathlib import Path
-
     from src.server.server_process import run_server_process
     from src.shared.telemetry_types import TelemetryControl
+    from tests.base_runtime_fixture import base_config
 
     monkeypatch.setenv("OPENPOWER_TELEMETRY", "1")
     ctx = mp.get_context("spawn")
     actions, states, progress = ctx.Queue(), ctx.Queue(maxsize=2), ctx.Queue()
     packets = ctx.Queue(maxsize=1)
     process = ctx.Process(target=run_server_process,
-                          args=(str(Path.cwd()), actions, states, progress),
+                          args=(base_config(tmp_path), actions, states, progress),
                           kwargs={"telemetry_queue": packets})
     process.start()
     try:

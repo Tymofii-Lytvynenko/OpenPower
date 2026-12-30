@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import shutil
 from datetime import timedelta
-from pathlib import Path
 
 import polars as pl
 
@@ -16,8 +14,8 @@ from src.core.map.geo import GeoCoordinate
 from src.server.io.save_writer import SaveWriter
 from src.server.session import GameSession
 from src.shared.actions import ActionMoveUnit
-from src.shared.config import GameConfig
 from src.shared.state import GAME_EPOCH, GameState
+from tests.base_runtime_fixture import base_config
 
 
 def _freeplay_state() -> tuple[GameState, str]:
@@ -71,22 +69,13 @@ def _freeplay_state() -> tuple[GameState, str]:
     return state, unit["id"]
 
 
-def _headless_test_config(tmp_path: Path) -> GameConfig:
-    repository_root = Path(__file__).resolve().parents[1]
-    test_module = tmp_path / "modules" / "base"
-    test_module.mkdir(parents=True)
-    shutil.copy2(repository_root / "modules" / "base" / "mod.toml", test_module)
-    shutil.copy2(repository_root / "modules" / "base" / "registration.py", test_module)
-    return GameConfig(tmp_path)
-
-
 def test_freeplay_without_campaign_data_resumes_tax_date_and_pending_move(tmp_path) -> None:
     state, unit_id = _freeplay_state()
     assert state.globals["player_tag"] == "USA"
     assert state.get_table("campaigns").is_empty()
     assert state.get_table("objectives").is_empty()
 
-    config = _headless_test_config(tmp_path)
+    config = base_config(tmp_path)
     assert SaveWriter(config).save_game(state, "freeplay")
 
     resumed_session = GameSession.create_headless(config, save_name="freeplay")

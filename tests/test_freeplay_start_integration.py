@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+import multiprocessing as mp
 import time
-from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -9,16 +9,21 @@ from main import create_local_session
 from src.client.client_session import ClientSessionProxy
 from src.client.tasks.freeplay_start_task import FreeplayStartTask
 from src.client.tasks.load_game_task import LoadGameTask
+from src.server import launcher
 from src.server.io.save_writer import SaveWriter
 from src.shared.actions import ActionMoveUnit, ActionSaveGame, ActionSetPaused
-from src.shared.config import GameConfig
+from tests.base_runtime_fixture import base_config, shutdown_proxy
 
 
-def test_freeplay_start_reaches_first_real_server_snapshot_without_campaign_rows():
-    project_root = Path(__file__).resolve().parents[1]
+def test_freeplay_start_reaches_first_real_server_snapshot_without_campaign_rows(
+    tmp_path, monkeypatch
+):
+    # main.configure_multiprocessing() uses spawn, irrespective of platform
+    # defaults. Match that policy without changing the entire test process.
+    monkeypatch.setattr(launcher, "mp", mp.get_context("spawn"))
     task = FreeplayStartTask(
         SimpleNamespace(session_factory=create_local_session, session=None),
-        GameConfig(project_root),
+        base_config(tmp_path),
         player_tag="USA",
     )
     context = None
@@ -44,12 +49,7 @@ def test_freeplay_start_reaches_first_real_server_snapshot_without_campaign_rows
         if session is None:
             session = getattr(task, "_session", None)
         if session is not None:
-            process = session.process
-            session.shutdown()
-            if process.is_alive():
-                process.terminate()
-                process.join(timeout=5.0)
-            assert not process.is_alive()
+            shutdown_proxy(session)
 
 
 def _wait_for_client_state(session, predicate, description: str, timeout: float = 60.0):
@@ -98,22 +98,11 @@ def _friendly_move(session, state):
     raise AssertionError("The USA start has no unit with an adjacent friendly region.")
 
 
-def _shutdown(session) -> None:
-    if session is None:
-        return
-    process = session.process
-    session.shutdown()
-    if process.is_alive():
-        process.terminate()
-    process.join(timeout=5.0)
-    assert not process.is_alive()
-
-
-def test_freeplay_save_resumes_after_server_process_restart(tmp_path):
-    project_root = Path(__file__).resolve().parents[1]
-    config = GameConfig(project_root)
+def test_freeplay_save_resumes_after_server_process_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr(launcher, "mp", mp.get_context("spawn"))
+    config = base_config(tmp_path)
     save_name = f"freeplay-audit-{uuid4().hex}"
-    save_path = project_root / "user_data" / "saves" / save_name
+    save_path = config.user_data_dir / "saves" / save_name
     sessions = []
 
     try:
@@ -181,7 +170,7 @@ def test_freeplay_save_resumes_after_server_process_restart(tmp_path):
             "the atomic freeplay save",
         )
         assert save_path.is_dir()
-        _shutdown(first_session)
+        shutdown_proxy(first_session)
         sessions.remove(first_session)
 
         load_task = LoadGameTask(
@@ -238,6 +227,6 @@ def test_freeplay_save_resumes_after_server_process_restart(tmp_path):
         assert not continued_route.is_empty() or not continued_order.is_empty()
     finally:
         for session in reversed(sessions):
-            _shutdown(session)
+            shutdown_proxy(session)
         if save_path.exists():
             assert SaveWriter(config).delete_save(save_name)
