@@ -407,6 +407,12 @@ SUPPORT_TABLE_SPECS: dict[str, TableSpec] = {
         "value": (pl.Float64, 0.0),
         "detail": (pl.Utf8, ""),
     },
+    "diplomatic_aid_transfers": {
+        "treaty_id": (pl.Utf8, ""),
+        "donor_country_id": (pl.Utf8, ""),
+        "recipient_country_id": (pl.Utf8, ""),
+        "annual_amount": (pl.Float64, 0.0),
+    },
     "annexation_claims": {
         "id": (pl.Utf8, ""),
         "treaty_id": (pl.Utf8, ""),
@@ -1367,6 +1373,7 @@ TABLE_KEYS: dict[str, tuple[str, ...]] = {
     "country_identity_signals": ("country_id",),
     "pending_treaties": ("id",),
     "treaty_effects": ("treaty_id", "country_id", "effect"),
+    "diplomatic_aid_transfers": ("treaty_id", "donor_country_id", "recipient_country_id"),
     "annexation_claims": ("id",),
     "peace_deals": ("id",),
     "diplomatic_trade_deals": ("id",),
@@ -1522,6 +1529,7 @@ COUNTRY_RUNTIME_SCHEMA = TableSchema(
         "security_upkeep": ColumnSpec(pl.Float64, 0.0),
         "diplomacy_upkeep": ColumnSpec(pl.Float64, 0.0),
         "treaty_maintenance": ColumnSpec(pl.Float64, 0.0),
+        "diplomatic_aid_income": ColumnSpec(pl.Float64, 0.0),
         "diplomatic_aid_expense": ColumnSpec(pl.Float64, 0.0),
         "corruption_index": ColumnSpec(pl.Float64, 0.1),
         "infrastructure_index": ColumnSpec(pl.Float64, 0.0),

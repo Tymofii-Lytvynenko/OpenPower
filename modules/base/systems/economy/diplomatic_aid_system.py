@@ -23,8 +23,8 @@ class DiplomaticAidSystem(ISystem):
     """Limits aid by both recipient needs and each donor's annual budget."""
 
     access = SystemAccess(
-        reads=frozenset({'countries', 'countries_relations'}),
-        writes=frozenset({'countries'}),
+        reads=frozenset({'countries', 'treaty_effects'}),
+        writes=frozenset({'countries', 'diplomatic_aid_transfers'}),
         phase=SystemPhase.POST_PROCESS,
     )
 
@@ -48,17 +48,30 @@ class DiplomaticAidSystem(ISystem):
         if heartbeat is None or "countries" not in state.tables:
             return
         effects = state.tables.get("treaty_effects")
-        if effects is None or effects.is_empty():
+        countries = state.get_table("countries")
+        aid_rows = (
+            [
+                row for row in effects.to_dicts()
+                if str(row.get("effect") or "") == "economic_aid_recipient"
+            ]
+            if effects is not None
+            else []
+        )
+
+        # Ordinary worlds with no aid need no country-table rewrite. If the
+        # last treaty expired, however, reset its reporting even when the
+        # effects table is gone or empty.
+        if not aid_rows and all(
+            column in countries.columns
+            and countries[column].null_count() == 0
+            and not (countries[column] != 0.0).any()
+            for column in ("diplomatic_aid_income", "diplomatic_aid_expense")
+        ):
             state.update_table("diplomatic_aid_transfers", pl.DataFrame(schema=TRANSFER_SCHEMA))
             return
 
-        countries = state.get_table("countries")
         rows = countries.to_dicts()
         by_id = {self._tag(row.get("id")): row for row in rows}
-        aid_rows = [
-            row for row in effects.to_dicts()
-            if str(row.get("effect") or "") == "economic_aid_recipient"
-        ]
         transfers = self._plan_transfers(aid_rows, by_id)
         annual_income = {country_id: 0.0 for country_id in by_id}
         annual_expense = {country_id: 0.0 for country_id in by_id}
@@ -70,19 +83,54 @@ class DiplomaticAidSystem(ISystem):
         for country_id, row in by_id.items():
             income = annual_income[country_id]
             expense = annual_expense[country_id]
+            # Budget reports the previous annual aid rates but does not settle
+            # them. Replace that contribution with this plan's actual rates.
+            # Income is not subject to the recipient's fiscal policy modifier.
+            previous_income = self._number(row.get("diplomatic_aid_income"))
+            previous_expense = self._number(row.get("diplomatic_aid_expense"))
+            if income != previous_income and "total_annual_revenue" in row:
+                row["total_annual_revenue"] = self._number(row["total_annual_revenue"]) + (
+                    income - previous_income
+                )
+            if expense != previous_expense and "total_annual_expense" in row:
+                row["total_annual_expense"] = self._number(row["total_annual_expense"]) + (
+                    expense - previous_expense
+                )
             row["diplomatic_aid_income"] = income
             row["diplomatic_aid_expense"] = expense
-            row["money_reserves"] = self._number(row.get("money_reserves")) + (income - expense) * fraction
+            if income or expense:
+                # This system alone settles both sides of treaty cash.
+                row["money_reserves"] = self._number(row.get("money_reserves")) + (
+                    income - expense
+                ) * fraction
 
-        state.update_table("countries", pl.DataFrame(rows, schema={**dict(countries.schema),
+        schema = {
+            **dict(countries.schema),
             "diplomatic_aid_income": pl.Float64,
             "diplomatic_aid_expense": pl.Float64,
-        }, strict=False))
-        state.update_table("diplomatic_aid_transfers", pl.DataFrame(transfers, schema=TRANSFER_SCHEMA, strict=False) if transfers else pl.DataFrame(schema=TRANSFER_SCHEMA))
+        }
+        # Runtime schemas already enforce Float64; retain fractional transfers
+        # also in minimal or legacy states with integer/missing reserve fields.
+        if transfers or "money_reserves" in schema:
+            schema["money_reserves"] = pl.Float64
+        for column in ("total_annual_revenue", "total_annual_expense"):
+            if column in schema:
+                schema[column] = pl.Float64
+        state.update_table("countries", pl.DataFrame(rows, schema=schema, strict=False))
+        state.update_table(
+            "diplomatic_aid_transfers",
+            pl.DataFrame(transfers, schema=TRANSFER_SCHEMA, strict=False),
+        )
 
     def _plan_transfers(self, aid_rows: list[dict[str, Any]], countries: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
         remaining_donor_cap = {
-            country_id: 0.01 * max(0.0, self._number(row.get("total_annual_expense")))
+            # The aid allowance is based on the ordinary budget, not on
+            # previously reported aid (which would inflate its own cap).
+            country_id: 0.01 * max(
+                0.0,
+                self._number(row.get("total_annual_expense"))
+                - self._number(row.get("diplomatic_aid_expense")),
+            )
             for country_id, row in countries.items()
         }
         remaining_recipient_cap = {

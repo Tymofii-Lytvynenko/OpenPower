@@ -35,7 +35,7 @@ _REQUIRED_COUNTRY_DEFAULTS = {
     "budget_propaganda_ratio": 0.5, "budget_tourism_promo_ratio": 0.5,
     "budget_research_ratio": 0.5,
     "security_upkeep": 0.0, "diplomacy_upkeep": 0.0, "treaty_maintenance": 0.0,
-    "diplomatic_aid_expense": 0.0,
+    "diplomatic_aid_income": 0.0, "diplomatic_aid_expense": 0.0,
     "corruption_index": 0.1, "military_count": 0, "money_reserves": 0.0,
     "interest_rate": 0.05,
     "economic_policy_modifier": 1.0,
@@ -263,6 +263,14 @@ class BudgetSystem(ISystem):
                     + pl.col("tourism_income")
                     + pl.col("budget_imf_ratio")
                 ) * pl.col("economic_policy_modifier").fill_null(1.0).clip(0.0, 1.0)
+            ).alias("_operating_annual_revenue")
+        )
+        # DiplomaticAidSystem settles treaty cash later in the tick. Keep the
+        # latest reported aid in annual totals, but outside operating cash.
+        lf = lf.with_columns(
+            (
+                pl.col("_operating_annual_revenue")
+                + pl.col("diplomatic_aid_income").fill_null(0.0)
             ).alias("total_annual_revenue")
         )
 
@@ -341,8 +349,13 @@ class BudgetSystem(ISystem):
                 pl.col("security_upkeep") +
                 pl.col("diplomacy_upkeep") +
                 pl.col("treaty_maintenance") +
-                pl.col("diplomatic_aid_expense") +
                 pl.col("trade_expense")
+            ).alias("_operating_annual_expense")
+        )
+        lf = lf.with_columns(
+            (
+                pl.col("_operating_annual_expense")
+                + pl.col("diplomatic_aid_expense").fill_null(0.0)
             ).alias("total_annual_expense")
         )
 
@@ -368,8 +381,8 @@ class BudgetSystem(ISystem):
             (
                 pl.col("money_reserves")
                 + (
-                    pl.col("total_annual_revenue")
-                    - pl.col("total_annual_expense")
+                    pl.col("_operating_annual_revenue")
+                    - pl.col("_operating_annual_expense")
                     + pl.col("annual_debt_service").fill_null(0.0).clip(lower_bound=0.0)
                 ) * fraction
             )
@@ -377,7 +390,12 @@ class BudgetSystem(ISystem):
         )
 
         # Cleanup internal calculation columns
-        lf = lf.drop(["_avg_social_spending", "_expected_spending", "_effective_income_tax_rate", "_political_tax_delta", "_readiness_upkeep_factor", "_design_maintenance", "_event_budget_pressure", "expense_random_event_pressure"])
+        lf = lf.drop([
+            "_avg_social_spending", "_expected_spending", "_effective_income_tax_rate",
+            "_political_tax_delta", "_readiness_upkeep_factor", "_design_maintenance",
+            "_event_budget_pressure", "expense_random_event_pressure",
+            "_operating_annual_revenue", "_operating_annual_expense",
+        ])
 
         state.update_table("countries", lf.collect().sort("id"))
 
@@ -437,6 +455,8 @@ class BudgetSystem(ISystem):
             "economic_policy_modifier": 1.0,
             "interest_rate": self.DEBT_INTEREST_RATE,
             "annual_debt_service": 0.0,
+            "diplomatic_aid_income": 0.0,
+            "diplomatic_aid_expense": 0.0,
         }
         for column in _REQUIRED_COUNTRY_DEFAULTS:
             column_values = values(column, fill_null=null_defaults.get(column))
@@ -471,7 +491,7 @@ class BudgetSystem(ISystem):
             * effective_tax
             / self.PERSONAL_INCOME_TAX_CONSTANT
         )
-        total_revenue = (
+        operating_revenue = (
             revenue_tax
             + numeric_values["trade_income"]
             + tourism_income
@@ -515,7 +535,7 @@ class BudgetSystem(ISystem):
             * np.clip(numeric_values["interest_rate"], 0.0, 0.5),
             0.0,
         )
-        total_expense = (
+        operating_expense = (
             social_expense
             + corruption_expense
             + military_upkeep
@@ -524,9 +544,10 @@ class BudgetSystem(ISystem):
             + numeric_values["security_upkeep"]
             + numeric_values["diplomacy_upkeep"]
             + numeric_values["treaty_maintenance"]
-            + numeric_values["diplomatic_aid_expense"]
             + numeric_values["trade_expense"]
         )
+        total_revenue = operating_revenue + numeric_values["diplomatic_aid_income"]
+        total_expense = operating_expense + numeric_values["diplomatic_aid_expense"]
         average_social_spending = sum(
             numeric_values[column]
             for column in (
@@ -549,7 +570,7 @@ class BudgetSystem(ISystem):
         fairness = np.minimum(1.0, fairness)
         annual_debt_service = np.maximum(numeric_values["annual_debt_service"], 0.0)
         reserves = numeric_values["money_reserves"] + (
-            total_revenue - total_expense + annual_debt_service
+            operating_revenue - operating_expense + annual_debt_service
         ) * fraction
 
         additions = [
