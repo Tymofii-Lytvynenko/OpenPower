@@ -61,3 +61,78 @@ jobs:
       - name: Run Base tests against the paired Core
         working-directory: OpenPower
         run: xvfb-run -a ../OpenPower-Core/.venv/bin/python -m pytest -q
+
+  # Submission is independent of the test gate and never installs Core.
+  register_core_dependency:
+    name: Register Core runtime dependency
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Dependency submission requires contents:write. Restrict it to this
+    # main-branch metadata job; pull-request/test jobs stay read-only.
+    permissions:
+      contents: write
+    steps:
+      - name: Generate the external Core dependency snapshot
+        run: |
+          python3 - <<'PYTHON' > "$RUNNER_TEMP/openpower-core-dependency.json"
+          import json
+          import os
+          import re
+          from datetime import datetime, timezone
+
+          revision = os.environ["OPENPOWER_CORE_REVISION"]
+          sha = os.environ["GITHUB_SHA"]
+          ref = os.environ["GITHUB_REF"]
+          event = os.environ["GITHUB_EVENT_NAME"]
+          repository = os.environ["GITHUB_REPOSITORY"]
+
+          if ref != "refs/heads/main" or event not in {"push", "workflow_dispatch"}:
+              raise SystemExit("Core dependency snapshots are only submitted from main.")
+          if not re.fullmatch(r"[0-9a-f]{40}", revision) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+              raise SystemExit("Expected exact Core and module commit SHAs.")
+
+          purl = f"pkg:github/tymofii-lytvynenko/openpower-core@{revision}"
+          snapshot = {
+              "version": 0,
+              "sha": sha,
+              "ref": ref,
+              "job": {
+                  "correlator": "openpower-core-runtime",
+                  "id": f'{os.environ["GITHUB_RUN_ID"]}:{os.environ["GITHUB_RUN_ATTEMPT"]}',
+              },
+              "detector": {
+                  "name": "OpenPower external Core dependency",
+                  "version": "1.0.0",
+                  "url": f"https://github.com/{repository}/blob/{sha}/.github/workflows/base-tests.yml",
+              },
+              # This is a logical manifest, not pyproject.toml or the workflow
+              # file, so it cannot supersede their static dependency results.
+              # Record only the external Core relationship; its own dependency
+              # details are not replaced or inferred by this snapshot.
+              "manifests": {
+                  "openpower-core-runtime": {
+                      "name": "OpenPower-Core runtime (external sibling)",
+                      "metadata": {"revision_source": "paired Core revision used by Base compatibility CI"},
+                      "resolved": {
+                          purl: {
+                              "package_url": purl,
+                              "relationship": "direct",
+                              "scope": "runtime",
+                          },
+                      },
+                  },
+              },
+              "scanned": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+          }
+          print(json.dumps(snapshot))
+          PYTHON
+      - name: Submit the snapshot to GitHub Dependency graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST \
+            --header "Accept: application/vnd.github+json" \
+            --header "X-GitHub-Api-Version: 2026-03-10" \
+            "/repos/$GITHUB_REPOSITORY/dependency-graph/snapshots" \
+            --input "$RUNNER_TEMP/openpower-core-dependency.json"
