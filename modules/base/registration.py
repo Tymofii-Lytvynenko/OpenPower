@@ -111,6 +111,7 @@ _FEATURE_SCHEMA_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
         "base.economy",
         (
             "debt_",
+            "diplomatic_aid_transfers",
             "economic_",
             "regional_production",
             "seller_acceptance_profiles",
