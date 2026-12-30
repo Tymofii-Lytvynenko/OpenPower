@@ -1,0 +1,181 @@
+[resources.appliances]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.arms_and_ammunition]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.business_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.cereals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.chemicals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.commodities]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.construction_materials]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.construction_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.dairy]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.drugs_and_raw_plants]
+is_legal = false
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.education_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.electricity]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.fabrics_and_leather]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.financial_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.fossil_fuels]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.government_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.health_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.industrial_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+# ATA 2001 Sum: 0. Uninhabited research zone.
+[resources.iron_and_steel]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.it_and_telecom_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.luxury_commodities]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.machinery_and_instruments]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.meat_and_fish]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.minerals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.non_ferrous_metals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.other_food_and_beverages]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.pharmaceuticals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.plastics_and_rubber]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.precious_stones]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.recreational_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.tobacco]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.tourism_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.transport_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.vegetables_and_fruits]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.vehicles]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.wood_and_paper]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+

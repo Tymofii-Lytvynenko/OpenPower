@@ -1,0 +1,10 @@
+[project]
+name = "openpower-base"
+version = "0.1.0"
+description = "Original OpenPower base game and energy_crisis reference mod."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,258 @@
+# 2001 national GDP allocation: WDI broad sectors with modeled category shares; GDP total source: WDI. Amounts in whole nominal US dollars.
+# 2001 regional allocations: gameplay estimates; fossil_fuels=economic-center proxy, iron_and_steel=economic-center proxy, precious_stones=economic-center proxy.
+
+[resources.appliances]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.arms_and_ammunition]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.business_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.cereals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.chemicals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.commodities]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.construction_materials]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.construction_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.dairy]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.drugs_and_raw_plants]
+is_legal = false
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.education_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.electricity]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.fabrics_and_leather]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+# Precision balance
+# Target: 100,000,000. Current Sum w/o Cereals: 85,968,500.
+[resources.financial_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.fossil_fuels]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.government_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.health_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.industrial_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.iron_and_steel]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.it_and_telecom_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.luxury_commodities]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.machinery_and_instruments]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.meat_and_fish]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.minerals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.non_ferrous_metals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.other_food_and_beverages]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.pharmaceuticals]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.plastics_and_rubber]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.precious_stones]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.recreational_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.tobacco]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.tourism_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.transport_services]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.vegetables_and_fruits]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.vehicles]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[resources.wood_and_paper]
+is_legal = true
+is_gov_controlled = false
+tax_rate = 0.0
+
+[regional_resources."#52F249"]
+appliances = 20330
+arms_and_ammunition = 10227
+business_services = 3072073
+cereals = 3285555
+chemicals = 176737
+commodities = 308225
+construction_materials = 61464
+construction_services = 224801
+dairy = 176099
+drugs_and_raw_plants = 93
+education_services = 2017266
+electricity = 239741
+fabrics_and_leather = 61464
+financial_services = 2977543
+fossil_fuels = 178451
+government_services = 18562751
+health_services = 1690537
+industrial_services = 288377
+iron_and_steel = 357841
+it_and_telecom_services = 2521407
+luxury_commodities = 5666
+machinery_and_instruments = 73428
+meat_and_fish = 349464
+non_ferrous_metals = 49917
+other_food_and_beverages = 3290246
+pharmaceuticals = 49605
+plastics_and_rubber = 64128
+precious_stones = 3069
+recreational_services = 543853
+tobacco = 40936
+tourism_services = 87113
+transport_services = 6165111
+vegetables_and_fruits = 454873
+vehicles = 52607
+wood_and_paper = 216465
+
+[regional_resources."#B6CA28"]
+appliances = 35246
+arms_and_ammunition = 17729
+business_services = 5029644
+cereals = 3910240
+chemicals = 306397
+commodities = 534348
+construction_materials = 106557
+construction_services = 389723
+dairy = 236435
+drugs_and_raw_plants = 110
+education_services = 3132413
+electricity = 415624
+fabrics_and_leather = 106557
+financial_services = 4874878
+fossil_fuels = 309369
+government_services = 28824267
+health_services = 2625067
+industrial_services = 472134
+iron_and_steel = 620364
+it_and_telecom_services = 4128084
+luxury_commodities = 9822
+machinery_and_instruments = 127298
+meat_and_fish = 469202
+non_ferrous_metals = 86538
+other_food_and_beverages = 5704078
+pharmaceuticals = 85996
+plastics_and_rubber = 111174
+precious_stones = 5321
+recreational_services = 890403
+tobacco = 48719
+tourism_services = 142624
+transport_services = 10093611
+vegetables_and_fruits = 541359
+vehicles = 91200
+wood_and_paper = 246106

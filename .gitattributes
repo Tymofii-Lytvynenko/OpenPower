@@ -1,0 +1,6 @@
+* text=auto
+*.ttf binary
+*.mp3 binary
+*.png binary
+*.zip binary
+*.gz binary
