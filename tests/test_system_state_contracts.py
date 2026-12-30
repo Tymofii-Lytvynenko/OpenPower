@@ -1,7 +1,11 @@
 import unittest
 from types import SimpleNamespace
 
+import polars as pl
+
 from src.engine.simulator import Engine
+from src.shared.determinism import DeterministicRuntime
+from src.shared.events import EventBudgetChanged, EventSystemError
 from src.shared.state import GameState
 from src.shared.system_interfaces import ICheckpointedSystem, ISystem, SystemAccess
 from src.shared.system_state import (
@@ -93,13 +97,13 @@ class UnexpectedCheckpointFieldsSystem(CounterCheckpointSystem):
 
 
 class LateRuntimeStateSystem(ISystem):
-    access = SystemAccess()
+    access = SystemAccess(writes=frozenset({"numbers"}))
     runtime_state_contract = {
         "_buffer": SYSTEM_STATE_CACHE,
     }
 
     def __init__(self):
-        self._buffer: list[int] = []
+        self._buffer: list[int] = [7]
 
     @property
     def id(self) -> str:
@@ -111,6 +115,10 @@ class LateRuntimeStateSystem(ISystem):
 
     def update(self, state: GameState, delta_time: float) -> None:
         self._buffer.append(state.globals.get("tick", 0))
+        state.update_table("numbers", pl.DataFrame({"value": [999]}))
+        state.globals["late_mutation"] = True
+        DeterministicRuntime(state.determinism).random()
+        state.events.append(EventBudgetChanged("USA"))
         self.late_value = 1
 
 
@@ -171,11 +179,53 @@ class TestSystemStateContracts(unittest.TestCase):
         self.assertEqual(system.counter, 7)
 
     def test_engine_catches_runtime_state_added_after_registration(self):
-        engine = Engine(dev_mode=False)
-        engine.register_systems([LateRuntimeStateSystem()])
+        for dev_mode in (False, True):
+            with self.subTest(dev_mode=dev_mode):
+                system = LateRuntimeStateSystem()
+                engine = Engine(dev_mode=dev_mode)
+                engine.register_systems([system])
+                state = GameState(tables={"numbers": pl.DataFrame({"value": [1]})})
+                state.globals["tick"] = 4
+                initial_rng_state = state.determinism.rng_state
+                initial_revisions = dict(state.table_revisions)
 
-        with self.assertRaisesRegex(RuntimeError, "undeclared runtime state"):
-            engine.step(GameState(), [], 0.0)
+                # An invalid registration always raises. A violation discovered
+                # during a tick rolls back in both modes; only dev mode re-raises.
+                if dev_mode:
+                    with self.assertRaisesRegex(RuntimeError, "undeclared runtime state"):
+                        engine.step(state, [], 0.1)
+                else:
+                    result = engine.step(state, [], 0.1)
+                    self.assertFalse(result.success)
+                    self.assertEqual(result.tick, 4)
+                    self.assertEqual(len(result.failures), 1)
+                    failure = result.failures[0]
+                    self.assertEqual(failure.system_id, "engine.runtime_state_contract")
+                    self.assertIn("undeclared runtime state", failure.error_message)
+                    self.assertIn("late_value", failure.error_message)
+
+                self.assertEqual(state.globals["tick"], 4)
+                self.assertNotIn("late_mutation", state.globals)
+                self.assertEqual(state.get_table("numbers")["value"].to_list(), [1])
+                self.assertEqual(dict(state.table_revisions), initial_revisions)
+                self.assertEqual(state.determinism.rng_state, initial_rng_state)
+                self.assertEqual(system._buffer, [7])
+                self.assertFalse(hasattr(system, "late_value"))
+                validate_runtime_state_contract(system)
+
+                # The failed gameplay event is discarded, but the failure is
+                # never masked: both modes retain the diagnostic event.
+                self.assertEqual(len(state.events), 1)
+                event = state.events[0]
+                self.assertIsInstance(event, EventSystemError)
+                self.assertEqual(event.system_id, "engine.runtime_state_contract")
+                self.assertIn(system.id, event.error_message)
+                self.assertIn("undeclared runtime state", event.error_message)
+                self.assertIn("late_value", event.error_message)
+                self.assertIn("RuntimeError", event.traceback_text)
+                if not dev_mode:
+                    self.assertEqual(event.error_message, failure.error_message)
+                    self.assertEqual(event.traceback_text, failure.traceback_text)
 
 
 if __name__ == "__main__":

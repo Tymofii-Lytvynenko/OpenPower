@@ -5,7 +5,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from src.client.client_session import ClientSessionProxy
 from src.server import launcher
@@ -15,9 +15,15 @@ from src.server.session import GameSession
 from src.shared.actions import ActionSetPaused
 from src.shared.config import GameConfig
 from src.shared.state import GameState
+from tests.base_runtime_fixture import base_config, shutdown_proxy
 
 
 class TestHeadlessServer(unittest.TestCase):
+    def _base_config(self):
+        storage = tempfile.TemporaryDirectory()
+        self.addCleanup(storage.cleanup)
+        return base_config(Path(storage.name))
+
     def test_missing_mod_dependency_fails_before_world_data_loading(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project_root = Path(temp_dir)
@@ -42,8 +48,7 @@ class TestHeadlessServer(unittest.TestCase):
             data_loader.assert_not_called()
 
     def test_game_session_starts_headlessly_and_serializes_state(self):
-        project_root = Path(__file__).resolve().parent.parent
-        config = GameConfig(project_root)
+        config = self._base_config()
         progress_messages: list[tuple[float, str]] = []
 
         session = GameSession.create_headless(
@@ -90,8 +95,10 @@ class TestHeadlessServer(unittest.TestCase):
         self.assertIn("base.time", round_tripped_state.system_state)
 
     def test_launcher_client_proxy_executes_command_over_delta_ipc(self):
-        config = GameConfig(Path(__file__).resolve().parent.parent)
-        bundle = spawn_local_server(config)
+        config = self._base_config()
+        # Production selects spawn; do not depend on the host's default.
+        with patch.object(launcher, "mp", mp.get_context("spawn")):
+            bundle = spawn_local_server(config)
         proxy = ClientSessionProxy(
             map_data=bundle.map_data,
             action_queue=bundle.action_queue,
@@ -149,37 +156,42 @@ class TestHeadlessServer(unittest.TestCase):
             self.assertEqual(command_result["status"], "processed")
             self.assertTrue(proxy.state.time.is_paused)
         finally:
-            proxy.shutdown()
-            if bundle.process.is_alive():
-                bundle.process.terminate()
-                bundle.process.join(timeout=5.0)
-            self.assertFalse(bundle.process.is_alive())
+            shutdown_proxy(proxy)
 
     def test_launcher_reaps_server_when_client_map_loading_fails(self):
-        process = Mock()
-        process.is_alive.return_value = True
-        config = Mock()
-        config.get_data_dirs.return_value = []
-        config.get_asset_path.return_value = Path("missing-map.png")
+        for still_running in (False, True):
+            with self.subTest(still_running=still_running):
+                process = Mock()
+                process.is_alive.side_effect = [True, still_running]
+                config = Mock()
+                config.get_data_dirs.return_value = []
+                config.get_asset_path.return_value = Path("missing-map.png")
 
-        with (
-            patch.object(launcher.mp, "Queue", return_value=Mock()),
-            patch.object(launcher.mp, "Process", return_value=process),
-            patch.object(
-                launcher,
-                "RegionMapData",
-                side_effect=MemoryError("map allocation failed"),
-            ),
-            self.assertRaisesRegex(MemoryError, "map allocation failed"),
-        ):
-            launcher.spawn_local_server(config)
+                with (
+                    patch.object(launcher.mp, "Queue", return_value=Mock()),
+                    patch.object(launcher.mp, "Process", return_value=process),
+                    patch.object(
+                        launcher,
+                        "RegionMapData",
+                        side_effect=MemoryError("map allocation failed"),
+                    ),
+                    self.assertRaisesRegex(MemoryError, "map allocation failed"),
+                ):
+                    launcher.spawn_local_server(config)
 
-        process.start.assert_called_once_with()
-        process.terminate.assert_called_once_with()
-        process.join.assert_called_once_with(timeout=5.0)
+                process.start.assert_called_once_with()
+                process.terminate.assert_called_once_with()
+                expected_joins = [call(timeout=5.0)]
+                if still_running:
+                    process.kill.assert_called_once_with()
+                    expected_joins.append(call())
+                else:
+                    process.kill.assert_not_called()
+                self.assertEqual(process.join.call_args_list, expected_joins)
+                process.close.assert_called_once_with()
 
     def test_run_server_process_boots_in_a_separate_process(self):
-        project_root = Path(__file__).resolve().parent.parent
+        config = self._base_config()
         ctx = mp.get_context("spawn")
         action_queue = ctx.Queue()
         state_queue = ctx.Queue()
@@ -188,7 +200,7 @@ class TestHeadlessServer(unittest.TestCase):
         process = ctx.Process(
             target=run_server_process,
             args=(
-                str(project_root),
+                config,
                 action_queue,
                 state_queue,
                 progress_queue,

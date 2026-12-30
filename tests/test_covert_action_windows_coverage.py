@@ -113,7 +113,7 @@ def install_ui(monkeypatch, ui=None, *, popup_open=True):
         yield popup_open
 
     monkeypatch.setattr(covert_ui, "imgui", fake)
-    monkeypatch.setattr(covert_ui, "gml_popup_modal", popup)
+    monkeypatch.setattr(covert_ui, "template_popup_modal", popup)
     return fake
 
 
@@ -352,7 +352,7 @@ def test_mission_assassination_omits_sector_and_coup_is_filtered_for_self_target
     categories = next(call[2] for call in ui.calls if call[0] == "combo" and call[1] == "covert.new_mission.type")
     assert "Coup d'Etat" not in categories
     sector_call = next(call for call in ui.calls if call[0] == "combo" and call[1] == "covert.new_mission.sector")
-    assert sector_call[3]["gml_enabled"] is False
+    assert sector_call[3]["layout_enabled"] is False
 
 
 def test_mission_coup_forces_high_complexity_and_empty_or_stale_rosters_do_not_submit(monkeypatch):
@@ -410,7 +410,7 @@ def test_country_and_deployment_helpers_cover_missing_data_and_time_ranges():
 def test_compact_control_style_is_restored_even_when_rendering_raises(monkeypatch):
     ui = install_ui(monkeypatch)
     try:
-        with covert_ui._compact_gml_controls():
+        with covert_ui._compact_template_controls():
             assert ui.style_depth == 1
             raise RuntimeError("simulated control failure")
     except RuntimeError:

@@ -7,9 +7,11 @@ from pathlib import Path
 class TestLayerBoundaries(unittest.TestCase):
     def setUp(self):
         self.project_root = Path(__file__).resolve().parent.parent
+        self.engine_root = self.project_root.parent / "OpenPower-Core"
 
     def test_client_imports(self):
-        client_dir = self.project_root / "src" / "client"
+        client_dir = self.engine_root / "src" / "client"
+        self.assertTrue(client_dir.is_dir(), f"Engine client is missing: {client_dir}")
         for root, _dirs, files in os.walk(client_dir):
             for file in files:
                 if file.endswith(".py"):
@@ -48,8 +50,8 @@ class TestLayerBoundaries(unittest.TestCase):
             self.project_root / "modules/base/systems/demographics/migration_system.py",
         ]
         presentation_files = [
-            self.project_root / "src/client/ui/panels/migration_presenter.py",
-            self.project_root / "src/client/ui/panels/migration_panel.py",
+            self.engine_root / "src/client/ui/panels/migration_presenter.py",
+            self.engine_root / "src/client/ui/panels/migration_panel.py",
         ]
         for path in [*simulation_files, *presentation_files]:
             self.assertTrue(path.is_file(), f"Migration layer module is missing: {path}")

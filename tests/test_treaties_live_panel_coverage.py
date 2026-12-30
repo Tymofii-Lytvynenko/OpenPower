@@ -272,7 +272,7 @@ def test_pressure_panel_shows_live_share_and_dispatches_support(monkeypatch):
     def opened_child(*args, **kwargs):
         yield True
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", opened_child)
+    monkeypatch.setattr(treaties_live, "template_child_frame", opened_child)
     values = presentation_values()
     values[ClientPresentationKeys.TREATY_PRESSURE_SUMMARY] = lambda *_args: {"share": 0.25, "countries": ()}
     state = client_state(tables={}, client_presentation=values)
@@ -467,7 +467,7 @@ def test_content_renders_filters_sections_and_new_treaty_controls(monkeypatch):
     panel._render_recognition = Mock()
     ui = Ui(clicked={"treaties.new_treaty", "treaties.view_selected"})
     monkeypatch.setattr(treaties_live, "draw_required_tables", lambda *_args: True)
-    monkeypatch.setattr(treaties_live, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(treaties_live, "TemplateWidgets", lambda _root: ui)
     monkeypatch.setattr(treaties_live, "_treaty_filter_options", lambda *_args: (
         [("USA", "United States")], [("alliance", "Alliance")],
     ))
@@ -479,7 +479,7 @@ def test_content_renders_filters_sections_and_new_treaty_controls(monkeypatch):
     def opened_child(*_args, **_kwargs):
         yield True
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", opened_child)
+    monkeypatch.setattr(treaties_live, "template_child_frame", opened_child)
     fake_imgui = MagicMock()
     fake_imgui.combo.side_effect = [(False, 0), (False, 0)]
     fake_imgui.begin_tab_bar.return_value = True
@@ -599,7 +599,7 @@ def test_details_window_renders_active_treaty_and_closes_on_request(monkeypatch)
     panel._render_eligibility_list = Mock()
     panel._render_pressure = Mock()
     ui = Ui(clicked={"treaties.details.close"})
-    monkeypatch.setattr(treaties_live, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(treaties_live, "TemplateWidgets", lambda _root: ui)
     monkeypatch.setattr(treaties_live, "draw_required_tables", lambda *_args: True)
     monkeypatch.setattr(treaties_live, "main_pillar_position", lambda _name: (100, 50))
 
@@ -607,7 +607,7 @@ def test_details_window_renders_active_treaty_and_closes_on_request(monkeypatch)
     def opened_child(*_args, **_kwargs):
         yield True
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", opened_child)
+    monkeypatch.setattr(treaties_live, "template_child_frame", opened_child)
 
     @contextmanager
     def opened_window(*_args, **_kwargs):
@@ -655,7 +655,7 @@ def test_details_member_list_handles_populated_empty_and_closed_slots(monkeypatc
     def child_frame(*_args, **_kwargs):
         yield next(opened_states)
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", child_frame)
+    monkeypatch.setattr(treaties_live, "template_child_frame", child_frame)
     state = SimpleNamespace(tables={})
 
     panel._render_details_member_list(ui, state, "lstA", ["CAN", "USA"])
@@ -738,7 +738,7 @@ def test_eligibility_list_renders_sorted_rows_and_removes_ineligible_members(mon
     )
     panel._diplomacy.ineligible_treaty_members = Mock(return_value={"MEX"})
     panel._open_participant_editor = Mock()
-    monkeypatch.setattr(treaties_live, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(treaties_live, "TemplateWidgets", lambda _root: ui)
     monkeypatch.setattr(treaties_live, "resolve_country_name", lambda _state, tag: f"Name {tag}")
 
     @contextmanager
@@ -749,8 +749,8 @@ def test_eligibility_list_renders_sorted_rows_and_removes_ineligible_members(mon
     def row(*_args, **_kwargs):
         yield row_ui
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", opened_child)
-    monkeypatch.setattr(treaties_live, "gml_row", row)
+    monkeypatch.setattr(treaties_live, "template_child_frame", opened_child)
+    monkeypatch.setattr(treaties_live, "template_row", row)
     treaty = {
         "id": "T1",
         "type": "mobility_agreement",
@@ -792,13 +792,13 @@ def test_eligibility_list_handles_no_rows_and_disables_read_only_removal(monkeyp
     panel._open_participant_editor = Mock()
     fake_imgui = MagicMock()
     monkeypatch.setattr(treaties_live, "imgui", fake_imgui)
-    monkeypatch.setattr(treaties_live, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(treaties_live, "TemplateWidgets", lambda _root: ui)
 
     @contextmanager
     def opened_child(*_args, **_kwargs):
         yield True
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", opened_child)
+    monkeypatch.setattr(treaties_live, "template_child_frame", opened_child)
     treaty = {"id": "T1", "type": "mobility_agreement", "source_country_id": "USA"}
     panel._render_eligibility_list(
         treaty,
@@ -950,7 +950,7 @@ def test_content_returns_for_missing_tables_and_notifies_when_creation_is_restri
     panel._render_actions = Mock()
     panel._render_recognition = Mock()
     monkeypatch.setattr(treaties_live, "draw_required_tables", lambda *_args: True)
-    monkeypatch.setattr(treaties_live, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(treaties_live, "TemplateWidgets", lambda _root: ui)
     monkeypatch.setattr(treaties_live, "_treaty_filter_options", lambda *_args: ([], []))
     monkeypatch.setattr(treaties_live, "_matches_treaty_filter", lambda *_args: True)
     fake_imgui = MagicMock()
@@ -963,7 +963,7 @@ def test_content_returns_for_missing_tables_and_notifies_when_creation_is_restri
     def opened_child(*_args, **_kwargs):
         yield True
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", opened_child)
+    monkeypatch.setattr(treaties_live, "template_child_frame", opened_child)
     panel._render_content(state, context)
 
     context.on_notice.assert_called_once_with(
@@ -987,7 +987,7 @@ def test_action_and_details_methods_return_for_nonlocal_or_hidden_views(monkeypa
 
 def _install_details_window(monkeypatch, *, opened, tables_available=True, ui=None):
     ui = ui or Ui()
-    monkeypatch.setattr(treaties_live, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(treaties_live, "TemplateWidgets", lambda _root: ui)
     monkeypatch.setattr(
         treaties_live, "draw_required_tables", lambda *_args: tables_available
     )
@@ -1001,7 +1001,7 @@ def _install_details_window(monkeypatch, *, opened, tables_available=True, ui=No
     def details_window(*_args, **_kwargs):
         yield opened
 
-    monkeypatch.setattr(treaties_live, "gml_child_frame", child_frame)
+    monkeypatch.setattr(treaties_live, "template_child_frame", child_frame)
     monkeypatch.setattr(treaties_live.WindowManager, "window", details_window)
     fake_imgui = MagicMock()
     fake_imgui.get_io.return_value.display_size = SimpleNamespace(x=1280, y=720)

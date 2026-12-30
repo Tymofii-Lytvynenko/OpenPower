@@ -184,7 +184,7 @@ class UnitListPanelTest(unittest.TestCase):
         widgets.button_at.return_value = False
 
         with patch(
-            "src.client.ui.panels.military_panel.GMLWidgets",
+            "src.client.ui.panels.military_panel.TemplateWidgets",
             return_value=widgets,
         ):
             panel._render_content(object(), "USA", True)
@@ -266,7 +266,7 @@ class UnitListPanelTest(unittest.TestCase):
         widgets.button_at.return_value = True
 
         with patch(
-            "src.client.ui.panels.military_panel.GMLWidgets",
+            "src.client.ui.panels.military_panel.TemplateWidgets",
             return_value=widgets,
         ):
             panel._render_content(object(), "USA", True)

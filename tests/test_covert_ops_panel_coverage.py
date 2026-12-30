@@ -94,7 +94,7 @@ def install_panel_ui(monkeypatch, *, window_open=True, child_visible=True, row_c
     FakeUI.calls = []
     FakeRowUI.calls = FakeUI.calls
     monkeypatch.setattr(panel_module, "imgui", native)
-    monkeypatch.setattr(panel_module, "GMLWidgets", FakeUI)
+    monkeypatch.setattr(panel_module, "TemplateWidgets", FakeUI)
 
     @contextmanager
     def window(*_args, **_kwargs):
@@ -109,8 +109,8 @@ def install_panel_ui(monkeypatch, *, window_open=True, child_visible=True, row_c
         yield FakeRowUI("row")
 
     monkeypatch.setattr(panel_module.WindowManager, "window", window)
-    monkeypatch.setattr(panel_module, "gml_child_frame", child)
-    monkeypatch.setattr(panel_module, "gml_row", row)
+    monkeypatch.setattr(panel_module, "template_child_frame", child)
+    monkeypatch.setattr(panel_module, "template_row", row)
     return native
 
 

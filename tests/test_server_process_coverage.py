@@ -277,13 +277,11 @@ def test_server_process_checks_shutdown_between_catch_up_steps(monkeypatch):
     assert state_queue.values == ["packet-1"]
 
 
-def test_real_child_server_process_exits_cleanly_on_shutdown():
+def test_real_child_server_process_exits_cleanly_on_shutdown(tmp_path):
     import multiprocessing
     import queue
     import time
-    from pathlib import Path
-
-    repo_root = Path(__file__).resolve().parents[1]
+    from tests.base_runtime_fixture import base_config
     ctx = multiprocessing.get_context("spawn")
     action_queue = ctx.Queue()
     state_queue = ctx.Queue()
@@ -292,7 +290,7 @@ def test_real_child_server_process_exits_cleanly_on_shutdown():
 
     proc = ctx.Process(
         target=server_process.run_server_process,
-        args=(str(repo_root), action_queue, state_queue, progress_queue),
+        args=(base_config(tmp_path), action_queue, state_queue, progress_queue),
         kwargs={"shutdown_event": shutdown_event},
     )
     proc.start()

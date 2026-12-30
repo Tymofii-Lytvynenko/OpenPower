@@ -102,7 +102,7 @@ def test_controls_convert_percent_and_import_millions_without_touching_snapshot(
     ui.is_item_hovered.return_value = False
     monkeypatch.setattr(panel_module, "imgui", ui)
     widgets = SimpleNamespace(path=lambda slot: slot, arrow_button=lambda *args, **kwargs: False)
-    monkeypatch.setattr(panel_module, "GMLWidgets", lambda _: widgets)
+    monkeypatch.setattr(panel_module, "TemplateWidgets", lambda _: widgets)
     panel._render_global_tax_control("AAA")
     panel._set_market_policy_value("meet_consumption", False)
     panel._render_trade_direction()
@@ -118,7 +118,7 @@ def test_disabled_controls_and_nonfinite_input_cannot_edit_draft(monkeypatch):
     ui = MagicMock()
     ui.input_float.return_value = (True, float("nan"))
     monkeypatch.setattr(panel_module, "imgui", ui)
-    monkeypatch.setattr(panel_module, "GMLWidgets", lambda _: SimpleNamespace(path=lambda slot: slot, arrow_button=lambda *args, **kwargs: False))
+    monkeypatch.setattr(panel_module, "TemplateWidgets", lambda _: SimpleNamespace(path=lambda slot: slot, arrow_button=lambda *args, **kwargs: False))
     panel._render_global_tax_control("AAA")
     assert not panel.has_unsaved_changes
     panel._market_controls_enabled = False

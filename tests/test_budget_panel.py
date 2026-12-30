@@ -44,7 +44,7 @@ def test_budget_row_more_button_routes_to_its_registered_destination(monkeypatch
     # assertion would test a renderer that was removed during the GML transfer.
     panel._draw_more_button(detail_key, "frmIncome", "btnMore", value)
     button.assert_called_once_with("more", test_id=f"budget.navigate.{detail_key}",
-                                   size=(37.0, 12.0), gml_id="Budget_Window/frmInner/frmIncome/btnMore")
+                                   size=(37.0, 12.0), layout_slot="Budget_Window/frmInner/frmIncome/btnMore")
     callback.assert_called_once_with()
     tooltip.assert_called_once_with(panel._standard_row_details(detail_key, value))
 
@@ -141,6 +141,6 @@ def test_personal_tax_slider_displays_and_stores_percent_while_action_uses_ratio
     panel._draw_income_tax_slider(is_own=True)
 
     imgui.slider_float.assert_called_once_with(
-        "##income-tax-rate###budget.income_tax_rate", 20.0, 0.0, 100.0, "%.0f%%", gml_id=None
+        "##income-tax-rate###budget.income_tax_rate", 20.0, 0.0, 100.0, "%.0f%%", layout_slot=None
     )
     assert panel.draft_allocations[panel.PERSONAL_INCOME_TAX_KEY] == 0.72

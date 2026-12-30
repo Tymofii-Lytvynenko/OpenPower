@@ -109,7 +109,7 @@ def _install(monkeypatch, *, imgui=None, window_open=True, child_open=True, tabl
 
     monkeypatch.setattr(module, "imgui", imgui)
     monkeypatch.setattr(module, "WindowManager", SimpleNamespace(window=window))
-    monkeypatch.setattr(module, "gml_child_frame", child_frame)
+    monkeypatch.setattr(module, "template_child_frame", child_frame)
     monkeypatch.setattr(module, "draw_required_tables", lambda *_args: tables_ready)
     monkeypatch.setattr(module, "active_country_tags", lambda state: state.country_tags)
     monkeypatch.setattr(

@@ -482,7 +482,7 @@ class _RecordingWidgets:
 def render_widgets(monkeypatch):
     _RecordingWidgets.combo_results = {}
     _RecordingWidgets.button_results = {}
-    monkeypatch.setattr(panel_module, "GMLWidgets", _RecordingWidgets)
+    monkeypatch.setattr(panel_module, "TemplateWidgets", _RecordingWidgets)
     return _RecordingWidgets
 
 
