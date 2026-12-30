@@ -1248,9 +1248,10 @@ class InternalEconomySystem(ISystem):
         )
 
         # --- 3. NORMALIZATION TO FIT THE POOL ---
-        # Sum all raw demands to find what the population "wants"
+        # Sum each country's demands in the declared resource order. Parallel
+        # horizontal float reductions can otherwise change replay fingerprints.
         res_dfs = res_dfs.with_columns(
-            pl.sum_horizontal(raw_demand_cols).alias("total_raw_demand")
+            pl.concat_list(raw_demand_cols).list.sum().alias("total_raw_demand")
         )
 
         # Create a compression ratio: what they can afford / what they want
