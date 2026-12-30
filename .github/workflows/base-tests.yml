@@ -1,0 +1,63 @@
+name: Base compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Update this SHA in a Base PR whenever adopting another Core revision.
+# Never resolve "main" implicitly: the two repositories evolve independently.
+env:
+  OPENPOWER_CORE_REVISION: "7e7073ae4a8aea4ad0766badd7f010387bf7ab95"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the game without music assets
+        uses: actions/checkout@v4
+        with:
+          path: OpenPower
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/modules/base/assets/music/
+
+      - name: Check out the compatible engine
+        uses: actions/checkout@v4
+        with:
+          repository: Tymofii-Lytvynenko/OpenPower-Core
+          ref: ${{ env.OPENPOWER_CORE_REVISION }}
+          path: OpenPower-Core
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install the locked Core development environment
+        working-directory: OpenPower-Core
+        run: |
+          python -m pip install uv
+          uv sync --locked --python 3.14 --no-dev --extra dev
+
+      - name: Run the Energy Crisis headless scenario
+        working-directory: OpenPower-Core
+        env:
+          OPENPOWER_MOD_DIRS: ${{ github.workspace }}/OpenPower/modules
+          OPENPOWER_USER_DATA_DIR: ${{ runner.temp }}/openpower-user-data
+        run: |
+          .venv/bin/python main.py sim run \
+            --mods energy_crisis --days 3 --seed 42 --player UKR \
+            --actions ../OpenPower/modules/energy_crisis/scenarios/policy_response.json \
+            --output "${{ runner.temp }}/energy-crisis" --no-export-tables
+
+      - name: Run Base tests against the paired Core
+        working-directory: OpenPower
+        run: xvfb-run -a ../OpenPower-Core/.venv/bin/python -m pytest -q

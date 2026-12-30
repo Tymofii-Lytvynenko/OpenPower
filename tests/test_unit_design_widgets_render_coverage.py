@@ -49,7 +49,7 @@ def test_read_only_rows_clamp_values_skip_missing_and_show_hover_help(monkeypatc
         ("frmStats/lblArmor", "Armor", "design.stats.armor.label"),
     ]
     assert [call[0][0] for call in progress_calls] == [0.0, 1.0]
-    assert [call[1]["gml_id"] for call in progress_calls] == [
+    assert [call[1]["layout_slot"] for call in progress_calls] == [
         "resolved:frmStats/frmGunRange",
         "resolved:frmStats/frmStealth",
     ]

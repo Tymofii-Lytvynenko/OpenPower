@@ -3,13 +3,13 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 
-from src.client.ui.layouts.gml_layout import GMLLayoutSession, get_gml_layout
+from src.client.ui.layouts.template_layout import TemplateLayoutSession, TemplateWindowLayout
 from src.client.ui.panels.military.map_information import (
     region_control,
     selected_unit_composition,
 )
-from src.client.ui.panels.military.map_information_windows import MapInformationWindows
 from src.client.ui.panels.shared.unit_categories import unit_category
+from tests.test_support.template_layout import component
 
 
 def world(unit_type="infantry", equipment_quantity=9, owner="UKR"):
@@ -69,21 +69,36 @@ def test_passive_role_metadata_matches_authoritative_catalog_categories():
         assert unit_category(role) == (None if authoritative == "X" else authoritative)
 
 
-def test_source_window_dimensions_and_instance_only_dynamic_width():
-    small = get_gml_layout("Small_Unit_Info_Window")
-    sphere = get_gml_layout("Sphere_Control_Window")
-    assert (small.width, small.height) == (86, 51)
-    assert (sphere.width, sphere.height) == (145, 56)
-    session = GMLLayoutSession(sphere, (10, 20), (250, 56))
-    path = "Sphere_Control_Window/frmMilitaryCountry/lblCountry"
+def test_template_instance_only_dynamic_width():
+    # Runtime templates are supplied by a module; public Base does not ship
+    # imported source layouts. A synthetic template tests the actual geometry
+    # API rather than depending on an installed copy of another game.
+    root = "Sphere_Control_Window"
+    country = f"{root}/frmMilitaryCountry"
+    path = f"{country}/lblCountry"
+    sphere = TemplateWindowLayout(
+        template=root,
+        width=140,
+        height=60,
+        sections=(),
+        components=(
+            component(root, rect=(0, 0, 140, 60)),
+            component(country, parent=root, rect=(60, 30, 60, 16)),
+            component(path, parent=country, kind="label", rect=(10, 0, 30, 12)),
+        ),
+    )
+    session = TemplateLayoutSession(sphere, (10, 20), (250, 60))
     original = session.rect_for(path)
     session.resize_component(path, width=130)
     assert session.rect_for(path).width == 130
     assert session.rect_for(path).x == original.x
-    assert GMLLayoutSession(sphere, (10, 20), (145, 56)).rect_for(path).width == 25
+    assert sphere.component(path).local_rect.width == 30
+    assert TemplateLayoutSession(sphere, (10, 20), (140, 60)).rect_for(path).width == 30
 
 
 def test_composition_suppressed_for_multiple_selection_drag_or_invisible_projection():
+    from src.client.ui.panels.military.map_information_windows import MapInformationWindows
+
     windows = MapInformationWindows("UKR")
     with patch("src.client.ui.panels.military.map_information_windows.WindowManager.window") as begin:
         windows.render_selected_unit(world(), set(), lambda _: None, 720)

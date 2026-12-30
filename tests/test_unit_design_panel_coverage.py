@@ -83,7 +83,7 @@ def make_panel_for_content(
     monkeypatch.setattr(panel_module, "draw_required_tables", lambda *_args: True)
     monkeypatch.setattr(panel_module, "unit_type_options_for_roles", lambda _roles, _state: options)
     monkeypatch.setattr(panel_module, "capabilities_for_design", lambda _design, _state: {"attack": 1.0})
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: layout)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: layout)
     tables = {}
     if all_designs is not None:
         tables["unit_designs"] = SimpleNamespace(to_dicts=lambda: list(all_designs))
@@ -118,7 +118,7 @@ def test_render_draws_source_frame_and_opens_editor_only_when_available(
         yield True
 
     monkeypatch.setattr(panel_module.WindowManager, "window", window)
-    monkeypatch.setattr(panel_module, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(panel_module, "TemplateWidgets", lambda _root: ui)
     monkeypatch.setattr(panel, "_draw_source_frames", Mock())
     monkeypatch.setattr(panel, "_render_content", Mock(return_value=editor_available))
     panel._editor.render = Mock()
@@ -132,7 +132,7 @@ def test_render_draws_source_frame_and_opens_editor_only_when_available(
 def test_draw_source_frames_adds_three_frames_and_separator(monkeypatch):
     ui = make_ui()
     separator = Mock()
-    monkeypatch.setattr(panel_module, "draw_gml_separator", separator)
+    monkeypatch.setattr(panel_module, "draw_template_separator", separator)
     monkeypatch.setattr(
         panel_module,
         "GAMETHEME",
@@ -250,7 +250,7 @@ def test_render_content_uses_source_button_when_design_creation_is_unavailable(m
         "base.military.default_role_profiles": {"infantry": SimpleNamespace(domain="ground")},
         "base.military.canonical_role": lambda value: str(value or "").strip().lower(),
     }[key])
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: None)
 
     panel._render_content(client_state(tables={}), make_context(own=False), ui)
 
@@ -263,7 +263,7 @@ def test_source_text_uses_plain_imgui_without_active_layout(monkeypatch):
     ui = make_ui()
     imgui = make_imgui()
     monkeypatch.setattr(panel_module, "imgui", imgui)
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: None)
 
     UnitDesignPanel._source_text(ui, "slot", 12)
 
@@ -271,11 +271,11 @@ def test_source_text_uses_plain_imgui_without_active_layout(monkeypatch):
     ui.text.assert_not_called()
 
 
-def test_source_text_uses_gml_slot_when_active_layout_exists(monkeypatch):
+def test_source_text_uses_layout_slot_when_active_layout_exists(monkeypatch):
     ui = make_ui()
     imgui = make_imgui()
     monkeypatch.setattr(panel_module, "imgui", imgui)
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: object())
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: object())
 
     UnitDesignPanel._source_text(ui, "slot", "value")
 
@@ -324,7 +324,7 @@ def test_render_statistics_falls_back_to_flow_rows_without_layout(monkeypatch):
     panel = UnitDesignPanel()
     ui = make_ui()
     render_rows = Mock()
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: None)
     monkeypatch.setattr(panel_module, "render_capability_rows", render_rows)
 
     state = client_state()
@@ -355,7 +355,7 @@ def test_render_statistics_with_layout_handles_missing_rect_and_child_frame(
     rows = Mock()
     scrollbar = Mock()
     monkeypatch.setattr(panel_module, "DESIGN_METRICS", tuple((f"key{i}", "Name", f"label{i}") for i in range(12)))
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: session)
     monkeypatch.setattr(panel_module, "render_capability_rows", rows)
     monkeypatch.setattr(panel, "_update_statistics_scroll", Mock())
     monkeypatch.setattr(panel, "_render_statistics_scrollbar", scrollbar)
@@ -364,8 +364,8 @@ def test_render_statistics_with_layout_handles_missing_rect_and_child_frame(
     def child_frame(*_args, **_kwargs):
         yield child_open
 
-    monkeypatch.setattr(panel_module, "gml_child_frame", child_frame)
-    monkeypatch.setattr(panel_module, "use_gml_layout", lambda _session: nullcontext())
+    monkeypatch.setattr(panel_module, "template_child_frame", child_frame)
+    monkeypatch.setattr(panel_module, "use_template_layout", lambda _session: nullcontext())
     monkeypatch.setattr(panel_module, "imgui", make_imgui())
 
     panel_state = client_state()
@@ -411,7 +411,7 @@ def test_update_statistics_scroll_respects_hover_bounds_and_wheel_direction(
         mouse_pos=SimpleNamespace(x=mouse[0], y=mouse[1]),
         mouse_wheel=wheel,
     )
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: session)
     monkeypatch.setattr(panel_module, "imgui", imgui)
 
     panel._update_statistics_scroll(ui, max_first_row)
@@ -441,7 +441,7 @@ def test_render_statistics_scrollbar_draws_thumb_and_maps_pointer(
     imgui.is_item_active.return_value = active
     imgui.get_io.return_value.mouse_pos.y = mouse_y
     monkeypatch.setattr(panel_module, "DESIGN_METRICS", tuple((f"key{i}", "Name", f"Label{i}") for i in range(12)))
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: session)
     monkeypatch.setattr(panel_module, "imgui", imgui)
 
     panel._render_statistics_scrollbar(ui, max_first_row)
@@ -457,7 +457,7 @@ def test_render_statistics_scrollbar_draws_thumb_and_maps_pointer(
 def test_render_overview_uses_flow_layout_when_geometry_is_unavailable(monkeypatch):
     panel = UnitDesignPanel()
     flow = Mock()
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: None)
     monkeypatch.setattr(panel, "_render_overview_flow", flow)
     ui = make_ui()
 
@@ -472,7 +472,7 @@ def test_render_overview_returns_when_container_rect_is_missing(monkeypatch):
     flow = Mock()
     ui = make_ui()
     ui.rect.return_value = None
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: object())
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: object())
     monkeypatch.setattr(panel, "_render_overview_flow", flow)
 
     panel._render_overview({"id": "d1"}, ui, SimpleNamespace())
@@ -486,7 +486,7 @@ def test_render_overview_shows_no_design_guidance_for_empty_selection(monkeypatc
     ui.rect.return_value = SimpleNamespace(x=5.0, y=10.0, width=140.0, height=100.0)
     session = SimpleNamespace(window_position=(100.0, 200.0))
     imgui = make_imgui()
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: session)
     monkeypatch.setattr(panel_module, "imgui", imgui)
 
     panel._render_overview(None, ui, SimpleNamespace())
@@ -502,7 +502,7 @@ def test_render_overview_can_return_to_design_list(monkeypatch):
     ui.rect.return_value = SimpleNamespace(x=5.0, y=10.0, width=140.0, height=100.0)
     ui.button_at.return_value = True
     imgui = make_imgui()
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: SimpleNamespace(window_position=(10.0, 20.0)))
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: SimpleNamespace(window_position=(10.0, 20.0)))
     monkeypatch.setattr(panel_module, "imgui", imgui)
 
     panel._render_overview({"id": "tank-1", "display_name": "Main tank"}, ui, SimpleNamespace())
@@ -527,7 +527,7 @@ def test_render_overview_renders_fixed_profile_and_capability_rules(monkeypatch)
     ui = make_ui()
     ui.rect.return_value = SimpleNamespace(x=5.0, y=10.0, width=140.0, height=100.0)
     imgui = make_imgui()
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: SimpleNamespace(window_position=(10.0, 20.0)))
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: SimpleNamespace(window_position=(10.0, 20.0)))
     monkeypatch.setattr(panel_module, "imgui", imgui)
     panel._render_overview(design, ui, client_state())
 

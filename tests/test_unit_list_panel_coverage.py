@@ -121,7 +121,7 @@ def test_render_uses_fallback_viewport_and_returns_window_state(monkeypatch):
 
     monkeypatch.setattr(panel_module.WindowManager, "window", window)
     widgets = Mock()
-    monkeypatch.setattr(panel_module, "GMLWidgets", Mock(return_value=widgets))
+    monkeypatch.setattr(panel_module, "TemplateWidgets", Mock(return_value=widgets))
     panel = UnitListPanel()
     panel._render_content = Mock()
 
@@ -142,7 +142,7 @@ def test_render_returns_false_without_constructing_widgets(monkeypatch):
 
     monkeypatch.setattr(panel_module.WindowManager, "window", window)
     widgets = Mock()
-    monkeypatch.setattr(panel_module, "GMLWidgets", widgets)
+    monkeypatch.setattr(panel_module, "TemplateWidgets", widgets)
 
     assert UnitListPanel().render(object(), PanelRenderContext(target_tag="USA", is_own_country=True)) is False
     widgets.assert_not_called()
@@ -156,7 +156,7 @@ def test_movement_denial_report_closes_when_panel_switches_to_foreign_country(mo
         yield True
 
     monkeypatch.setattr(panel_module.WindowManager, "window", window)
-    monkeypatch.setattr(panel_module, "GMLWidgets", lambda _root: Mock())
+    monkeypatch.setattr(panel_module, "TemplateWidgets", lambda _root: Mock())
     panel = UnitListPanel()
     panel._movement_denial_open = True
     panel._render_content = Mock()
@@ -520,7 +520,7 @@ def test_wheel_scroll_clamps_and_moves_only_inside_roster(monkeypatch):
     ui = FakeUI(rects={"frmInner/frmList/frmList": SimpleNamespace(x=10, y=20, width=100, height=100)})
     io = SimpleNamespace(mouse_pos=SimpleNamespace(x=30, y=60), mouse_wheel=1.0)
     monkeypatch.setattr(panel_module, "imgui", fake_imgui(get_io=Mock(return_value=io)))
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: SimpleNamespace(window_position=(0, 0)))
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: SimpleNamespace(window_position=(0, 0)))
     panel._first_visible_row = 4
 
     panel._apply_wheel_scroll(ui, 10)
@@ -542,7 +542,7 @@ def test_wheel_scroll_resets_when_no_overflow_and_ignores_missing_layout(monkeyp
     assert panel._first_visible_row == 0
 
     panel._first_visible_row = 2
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: None)
     panel._apply_wheel_scroll(ui, 10)
     assert panel._first_visible_row == 2
 
@@ -554,7 +554,7 @@ def test_scrollbar_draws_track_and_maps_click_to_row(monkeypatch):
         get_io=Mock(return_value=SimpleNamespace(mouse_pos=SimpleNamespace(y=260))),
     )
     monkeypatch.setattr(panel_module, "imgui", fake)
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: SimpleNamespace(window_position=(100, 200)))
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: SimpleNamespace(window_position=(100, 200)))
     ui = FakeUI(clicked={"unit_list.scrollbar"}, rects={
         "frmInner/frmList/scrList": SimpleNamespace(x=5, y=10, width=12, height=100),
     })
@@ -571,11 +571,11 @@ def test_scrollbar_draws_track_and_maps_click_to_row(monkeypatch):
 def test_scrollbar_handles_missing_layout_and_disabled_track(monkeypatch):
     panel = UnitListPanel()
     ui = FakeUI(rects={"frmInner/frmList/scrList": SimpleNamespace(x=0, y=0, width=10, height=8)})
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: None)
     panel._render_scrollbar(ui, 0)
     assert ui.calls == []
 
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: SimpleNamespace(window_position=(0, 0)))
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: SimpleNamespace(window_position=(0, 0)))
     fake = fake_imgui(get_window_draw_list=Mock(return_value=Mock()))
     monkeypatch.setattr(panel_module, "imgui", fake)
     panel._render_scrollbar(ui, 0)
@@ -665,7 +665,7 @@ def test_row_selection_and_markers_use_layout_coordinates(monkeypatch):
     draw = Mock()
     fake = fake_imgui(get_window_draw_list=Mock(return_value=draw))
     monkeypatch.setattr(panel_module, "imgui", fake)
-    monkeypatch.setattr(panel_module, "active_gml_layout", lambda: SimpleNamespace(window_position=(100, 200)))
+    monkeypatch.setattr(panel_module, "active_template_layout", lambda: SimpleNamespace(window_position=(100, 200)))
     rect = SimpleNamespace(x=10, y=20, width=30, height=16)
     ui = FakeUI(rects={"row": rect, "marker": rect})
 
@@ -705,7 +705,7 @@ def test_blocked_route_status_opens_read_only_current_denial_report(monkeypatch)
         route_summary="Blocked: Transit access was denied.",
     )]
     ui = FakeUI(clicked={"unit.movement.denial.close"})
-    monkeypatch.setattr(panel_module, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(panel_module, "TemplateWidgets", lambda _root: ui)
 
     @contextmanager
     def window(*_args, **_kwargs):
@@ -716,7 +716,7 @@ def test_blocked_route_status_opens_read_only_current_denial_report(monkeypatch)
         yield True
 
     monkeypatch.setattr(panel_module.WindowManager, "window", window)
-    monkeypatch.setattr(panel_module, "gml_child_frame", child)
+    monkeypatch.setattr(panel_module, "template_child_frame", child)
 
     panel._render_movement_denial(object(), "USA")
 

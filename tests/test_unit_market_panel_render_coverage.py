@@ -44,8 +44,8 @@ def test_render_centers_window_filters_roles_and_returns_closed_state(monkeypatc
     monkeypatch.setattr(market_module, "imgui", imgui)
     monkeypatch.setattr(market_module, "WindowManager", SimpleNamespace(window=window))
     ui = Mock()
-    gml_widgets = Mock(return_value=ui)
-    monkeypatch.setattr(market_module, "GMLWidgets", gml_widgets)
+    template_widgets = Mock(return_value=ui)
+    monkeypatch.setattr(market_module, "TemplateWidgets", template_widgets)
 
     panel = UnitMarketPanel()
     panel._presenter.market_listings_for_country = Mock(return_value=[])
@@ -53,7 +53,7 @@ def test_render_centers_window_filters_roles_and_returns_closed_state(monkeypatc
     assert panel.render(client_state(), SimpleNamespace(target_tag=" usa ")) is False
     assert window_calls[0][1]["x"] == 0.0
     assert window_calls[0][1]["y"] == 0.0
-    gml_widgets.assert_not_called()
+    template_widgets.assert_not_called()
 
     display_size["value"] = SimpleNamespace(x=800, y=500)
     opened["value"] = True
@@ -138,7 +138,7 @@ def test_source_frames_and_type_selector_reset_changed_selection(monkeypatch):
     imgui.combo.assert_called_once_with(
         "##unit_market.type", 0, ["Infantry", "Armor"],
         test_id="unit_market.type",
-        gml_id="Unit_Buy_Used_Window/frmBorder/frmInner/frmDesignList/cboUnitType",
+        layout_slot="Unit_Buy_Used_Window/frmBorder/frmInner/frmDesignList/cboUnitType",
     )
 
 
@@ -166,7 +166,7 @@ def test_quantity_drawing_helpers_handle_missing_layout_and_empty_text(monkeypat
     monkeypatch.setattr(market_module, "imgui", imgui)
     ui = Mock()
     ui.rect.return_value = _rect()
-    monkeypatch.setattr(market_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(market_module, "active_template_layout", lambda: None)
     panel = UnitMarketPanel()
 
     panel._draw_quantity_mask(ui, "quantity", False, False)
@@ -181,7 +181,7 @@ def test_quantity_drawing_helpers_handle_missing_layout_and_empty_text(monkeypat
     ui.rect.return_value = None
     panel._quantity_selection_start = 0
     panel._quantity_selection_end = 2
-    monkeypatch.setattr(market_module, "active_gml_layout", lambda: SimpleNamespace(window_position=(0, 0)))
+    monkeypatch.setattr(market_module, "active_template_layout", lambda: SimpleNamespace(window_position=(0, 0)))
     panel._draw_quantity_selection(ui, "quantity", "123")
     UnitMarketPanel._draw_quantity_arrow(ui, "up", down=False, enabled=True)
     panel._draw_quantity_caret(ui, "quantity", "123")
@@ -200,7 +200,7 @@ def test_quantity_mask_selection_caret_and_arrow_draw_at_scrolled_positions(monk
     imgui.get_color_u32.side_effect = lambda value: ("color", value)
     monkeypatch.setattr(market_module, "imgui", imgui)
     session = SimpleNamespace(window_position=(100.0, 200.0))
-    monkeypatch.setattr(market_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(market_module, "active_template_layout", lambda: session)
     ui = Mock()
     ui.rect.return_value = _rect(width=50.0, height=16.0)
     panel = UnitMarketPanel()
@@ -234,7 +234,7 @@ def test_render_capabilities_handles_missing_layout_rect_and_closed_child(monkey
     panel = UnitMarketPanel()
     panel._saved_capabilities = Mock(return_value={})
     ui = Mock()
-    monkeypatch.setattr(market_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(market_module, "active_template_layout", lambda: None)
     panel._render_capabilities(ui, None, {}, client_state())
 
     session = SimpleNamespace(
@@ -242,7 +242,7 @@ def test_render_capabilities_handles_missing_layout_rect_and_closed_child(monkey
         rect_for=Mock(),
         resize_component=Mock(),
     )
-    monkeypatch.setattr(market_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(market_module, "active_template_layout", lambda: session)
     panel._render_capabilities(ui, {"design_id": "D"}, {"D": {"design": "saved"}}, client_state())
     session.layout.component.assert_called_once_with(
         "Unit_Buy_Used_Window/frmDesignView/frmUnitSpecs/frmList",
@@ -261,7 +261,7 @@ def test_render_capabilities_handles_missing_layout_rect_and_closed_child(monkey
     imgui.begin_child.assert_called_once_with(
         "unit_market.capabilities", (120.0, 210.0), child_flags=1,
         test_id="unit_market.capabilities",
-        gml_id="Unit_Buy_Used_Window/frmDesignView/frmUnitSpecs/frmList",
+        layout_slot="Unit_Buy_Used_Window/frmDesignView/frmUnitSpecs/frmList",
     )
     imgui.end_child.assert_called_once_with()
 
@@ -278,7 +278,7 @@ def test_render_capabilities_draws_each_source_metric_when_child_is_open(monkeyp
         rect_for=Mock(return_value=rect),
         resize_component=Mock(),
     )
-    monkeypatch.setattr(market_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(market_module, "active_template_layout", lambda: session)
     monkeypatch.setattr(market_module, "DESIGN_METRICS", [
         ("armor", "Armor", "Armor"),
         ("speed", "Speed", "Speed"),

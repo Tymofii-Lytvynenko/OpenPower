@@ -242,11 +242,11 @@ def test_render_positions_window_and_opens_planner_only_for_available_content(
     ):
         result = panel.render(_strategic_ui_state(), context)
 
-    max_x = max(0.0, viewport_width - panel._GML_SIZE[0] - panel._VIEWPORT_MARGIN)
+    max_x = max(0.0, viewport_width - panel._LAYOUT_SIZE[0] - panel._VIEWPORT_MARGIN)
     expected_x = (
         max_x
         if viewport_width < 1000
-        else min(max(panel._INITIAL_POSITION[0], viewport_width - panel._GML_SIZE[0] * 2.0), max_x)
+        else min(max(panel._INITIAL_POSITION[0], viewport_width - panel._LAYOUT_SIZE[0] * 2.0), max_x)
     )
     assert window.call_args.kwargs["x"] == expected_x
     assert window.call_args.kwargs["y"] == 0.0

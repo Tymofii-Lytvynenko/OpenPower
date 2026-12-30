@@ -66,7 +66,7 @@ def test_render_submits_authoritative_design_and_cancel_closes(monkeypatch):
     ui.toggle.return_value = (False, False)
     ui.path.side_effect = lambda path: path
     ui.button.side_effect = [True, False]
-    monkeypatch.setattr(editor_module, "GMLWidgets", Mock(return_value=ui))
+    monkeypatch.setattr(editor_module, "TemplateWidgets", Mock(return_value=ui))
     open_state = {"value": True}
 
     @contextmanager
@@ -122,7 +122,7 @@ def test_render_skips_closed_editor_and_disables_submission_outside_own_country(
     ui.toggle.return_value = (False, False)
     ui.path.side_effect = lambda path: path
     ui.button.side_effect = [False, True]
-    monkeypatch.setattr(editor_module, "GMLWidgets", Mock(return_value=ui))
+    monkeypatch.setattr(editor_module, "TemplateWidgets", Mock(return_value=ui))
 
     @contextmanager
     def opened_window(*_args, **_kwargs):
@@ -219,7 +219,7 @@ def test_model_and_maintenance_placeholders_use_layout_and_handle_missing_slots(
     imgui = _imgui_mock(monkeypatch)
     rect = SimpleNamespace(x=4.0, y=8.0, width=120.0, height=40.0)
     session = SimpleNamespace(window_position=(100.0, 200.0))
-    monkeypatch.setattr(editor_module, "active_gml_layout", Mock(side_effect=[None, session, None, session]))
+    monkeypatch.setattr(editor_module, "active_template_layout", Mock(side_effect=[None, session, None, session]))
     ui = Mock()
     ui.rect.side_effect = [None, rect, None, rect]
     ui.path.side_effect = lambda path: path

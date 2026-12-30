@@ -156,14 +156,14 @@ def install_child_frame(monkeypatch, opened=True):
     def child_frame(*args, **kwargs):
         yield opened
 
-    monkeypatch.setattr(production_module, "gml_child_frame", child_frame)
+    monkeypatch.setattr(production_module, "template_child_frame", child_frame)
 
 
 def test_render_composes_panel_sections_and_centers_window(monkeypatch):
     fake_imgui = FakeImGui()
     monkeypatch.setattr(production_module, "imgui", fake_imgui)
     ui = FakeUI(width=520.0)
-    monkeypatch.setattr(production_module, "GMLWidgets", lambda _root: ui)
+    monkeypatch.setattr(production_module, "TemplateWidgets", lambda _root: ui)
     window_calls = []
 
     @contextmanager
@@ -208,7 +208,7 @@ def test_render_skips_widget_construction_when_window_is_closed(monkeypatch):
 
     monkeypatch.setattr(production_module.WindowManager, "window", window)
     widgets = Mock()
-    monkeypatch.setattr(production_module, "GMLWidgets", widgets)
+    monkeypatch.setattr(production_module, "TemplateWidgets", widgets)
     panel = UnitProductionPanel()
     panel._presenter = Mock()
     panel._presenter.designs_for_country.return_value = []
@@ -223,7 +223,7 @@ def test_render_falls_back_to_main_viewport_when_io_size_is_empty(monkeypatch):
     fake_imgui.get_io = lambda: SimpleNamespace(display_size=SimpleNamespace(x=0.0, y=0.0))
     fake_imgui.get_main_viewport = lambda: SimpleNamespace(size=SimpleNamespace(x=1000.0, y=700.0))
     monkeypatch.setattr(production_module, "imgui", fake_imgui)
-    monkeypatch.setattr(production_module, "GMLWidgets", lambda _root: FakeUI())
+    monkeypatch.setattr(production_module, "TemplateWidgets", lambda _root: FakeUI())
     window = []
 
     @contextmanager
@@ -256,7 +256,7 @@ def test_right_pane_fit_scales_only_when_available_width_is_smaller(monkeypatch)
         rect_for=Mock(return_value=SimpleNamespace(x=300.0, width=500.0)),
         scale_subtree_x=Mock(),
     )
-    monkeypatch.setattr(production_module, "active_gml_layout", lambda: session)
+    monkeypatch.setattr(production_module, "active_template_layout", lambda: session)
 
     UnitProductionPanel._fit_right_pane_to_window(ui)
 
@@ -264,7 +264,7 @@ def test_right_pane_fit_scales_only_when_available_width_is_smaller(monkeypatch)
     session.window_size = (900.0, 500.0)
     UnitProductionPanel._fit_right_pane_to_window(ui)
     assert session.scale_subtree_x.call_count == 1
-    monkeypatch.setattr(production_module, "active_gml_layout", lambda: None)
+    monkeypatch.setattr(production_module, "active_template_layout", lambda: None)
     UnitProductionPanel._fit_right_pane_to_window(ui)
     assert session.scale_subtree_x.call_count == 1
 

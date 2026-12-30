@@ -458,7 +458,7 @@ def test_economic_panel_keeps_live_metrics_and_attaches_historical_tooltips(
 ):
     widgets = []
 
-    class FakeGMLWidgets:
+    class FakeTemplateWidgets:
         def __init__(self, _layout):
             self.calls = []
             widgets.append(self)
@@ -486,7 +486,7 @@ def test_economic_panel_keeps_live_metrics_and_attaches_historical_tooltips(
         def begin_popup(*_args, **_kwargs):
             return False
 
-    monkeypatch.setattr(economic_panel_module, "GMLWidgets", FakeGMLWidgets)
+    monkeypatch.setattr(economic_panel_module, "TemplateWidgets", FakeTemplateWidgets)
     monkeypatch.setattr(economic_panel_module, "imgui", FakeImGui())
     panel = EconomicHealthPanel()
     panel._render_source_rate_control = lambda *_args, **_kwargs: None
